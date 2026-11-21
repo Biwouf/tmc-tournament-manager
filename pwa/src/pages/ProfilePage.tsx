@@ -23,6 +23,8 @@ import { NameSexSheet, PasswordSheet, RankSheet } from '../components/account/Ac
 import CoursePushSettings from '../components/courses/CoursePushSettings';
 import { LivePushSettings } from '../components/live/LivePush';
 import NewsPushSettings from '../components/actu/NewsPushSettings';
+import InterviewPushSettings from '../components/interviews/InterviewPushSettings';
+import InterviewInvite from '../components/interviews/InterviewInvite';
 
 type Sheet = 'name' | 'rank' | 'password' | null;
 
@@ -322,6 +324,9 @@ export default function ProfilePage() {
   return (
     <div className="mx-auto w-full max-w-lg px-4 pb-8 pt-4">
       <h1 className="sr-only">{T.title}</h1>
+      <div className="mb-4 flex flex-col gap-2 empty:hidden">
+        {data?.is_member && <InterviewInvite clubId={clubId} userId={user?.id ?? null} />}
+      </div>
       <section className={`${cardClass} flex flex-col items-center gap-2 px-4 py-6 text-center`}>
         {user && (profile ? (
           // `aria-disabled` plutôt que `disabled` : le focus peut revenir au rond après le recadrage.
@@ -428,6 +433,7 @@ export default function ProfilePage() {
               <CoursePushSettings clubId={clubId} userId={user.id} />
               <LivePushSettings clubId={clubId} userId={user.id} />
               <NewsPushSettings clubId={clubId} userId={user.id} />
+              <InterviewPushSettings clubId={clubId} userId={user.id} />
             </ul>
           )}
         </>
