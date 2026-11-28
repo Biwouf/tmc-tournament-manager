@@ -217,6 +217,23 @@ test('tenup-lookup: club already on feelike answers at once, without reading or 
   assert.deepEqual(await res.json(), { ok: true, tenup_club_id: '60820110', already_on_feelike: true, name: 'MOISSAC TENNIS CLUB' });
 });
 
+test('tenup-lookup: no JSON-LD image → the installation photo becomes the banner (Balma, 28/11/2026)', async () => {
+  const { w, ask } = await setup();
+  const profile = await workerProfile();
+  const photo = 'https://cmsclub.fft.fr/60/31/0127/installation-photo?format=auto';
+  w.worker = async () => Response.json({ ...profile, club: { ...profile.club, banner: '', installation_image: photo } });
+  const fetched = [];
+  w.image = async (href) => { fetched.push(href); return new Response(WEBP, { headers: { 'content-length': String(WEBP.length) } }); };
+  const body = await (await ask({ url: URL_ROOT })).json();
+  assert.ok(fetched.includes(photo), 'installation photo fetched');
+  assert.match(body.banner_url, /\/_lookup\/60820110\/\d+-banner\.webp$/);
+  // Une bannière présente l'emporte toujours.
+  w.cache = null; fetched.length = 0;
+  w.worker = async () => Response.json({ ...profile, club: { ...profile.club, installation_image: photo } });
+  await ask({ url: URL_ROOT });
+  assert.ok(fetched.includes(profile.club.banner) && !fetched.includes(photo));
+});
+
 test('tenup-lookup: images controlled (host, signature, size); unreadable ones are dropped', async () => {
   const { w, ask } = await setup();
   w.image = async () => new Response(new TextEncoder().encode('<svg onload="alert(1)"/>'));

@@ -15,10 +15,17 @@ const fixture = (name) => readFile(new URL(`./fixtures/tenup-profile/${name}.htm
 const doc = async (name) => new JSDOM(await fixture(name)).window.document;
 
 test('identity: JSON-LD present, courts summed over the installation cards', async () => {
-  assert.deepEqual(extractTenupClubIdentity(await doc('60820110-club')), { found: true, courts: 7 });
-  assert.deepEqual(extractTenupClubIdentity(await doc('57950125-club')), { found: true, courts: 17 }, 'two installations');
-  assert.deepEqual(extractTenupClubIdentity(await doc('60310304-club')), { found: true, courts: 17 });
-  assert.deepEqual(extractTenupClubIdentity(new JSDOM('<main><h1>Page</h1></main>').window.document), { found: false, courts: null });
+  const cms = /^https:\/\/cmsclub\.fft\.fr\//;
+  const moissac = extractTenupClubIdentity(await doc('60820110-club'));
+  assert.deepEqual({ ...moissac, photo: undefined }, { found: true, courts: 7, photo: undefined });
+  assert.match(moissac.photo, cms, 'photo of the first installation card');
+  const two = extractTenupClubIdentity(await doc('57950125-club'));
+  assert.deepEqual([two.found, two.courts], [true, 17], 'two installations');
+  assert.match(two.photo, /^https:\/\/cmsclub\.fft\.fr\/57\/95\/0125\/3a38b80e/, 'the first card');
+  assert.equal(extractTenupClubIdentity(await doc('60310304-club')).courts, 17);
+  assert.deepEqual(extractTenupClubIdentity(new JSDOM('<main><h1>Page</h1></main>').window.document), { found: false, courts: null, photo: '' });
+  const foreign = new JSDOM('<main><img alt="Photo de l\'installation X" src="https://evil.example/x.jpg"></main>').window.document;
+  assert.equal(extractTenupClubIdentity(foreign).photo, '', 'only a cmsclub image is kept');
 });
 
 test('identity read: only « Le club », other pages skipped, valid profile; 404 and no JSON-LD refused', async () => {
@@ -47,6 +54,7 @@ test('identity read: only « Le club », other pages skipped, valid profile; 404
     assert.equal(result.club.name, 'MOISSAC TENNIS CLUB');
     assert.equal(result.club.street, 'Avenue du Sarlac');
     assert.equal(result.club.courts_count, 7);
+    assert.match(result.club.installation_image, /^https:\/\/cmsclub\.fft\.fr\//, 'photo fallback read on the same page');
     assert.deepEqual(result.club.sports, ['Tennis', 'Padel', 'Pickleball']);
     assert.deepEqual([result.board, result.offers, result.courts], [[], [], []]);
     assert.equal('installation' in result.club, false);

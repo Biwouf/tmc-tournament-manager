@@ -30,11 +30,11 @@ export async function readTenupClubProfile(page, url, { pages: only, budget, now
     // Les cartes « Installations » (nombre de terrains) arrivent après l'en-tête ; 3 s au plus.
     await page.locator('main a[href*="/installations/"]').first().waitFor({ timeout: Math.min(3_000, left()) }).catch(() => {});
     const { installation: _installation, ...club } = await evaluate(extractTenupClubHome);
-    const { found, courts } = await evaluate(extractTenupClubIdentity);
+    const { found, courts, photo } = await evaluate(extractTenupClubIdentity);
     if (!found) throw new Error('Club profile not found');
     return {
       url, pages: { club: 'ok', equipe: 'skipped', offres: 'skipped', installation: 'skipped' },
-      club: { ...club, installation_image: '', courts_count: courts }, board: [], offers: [], courts: [],
+      club: { ...club, installation_image: photo, courts_count: courts }, board: [], offers: [], courts: [],
     };
   }
 

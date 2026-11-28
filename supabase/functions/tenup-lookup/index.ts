@@ -294,7 +294,8 @@ Deno.serve(async (req: Request) => {
     const stamp = Date.now();
     const [logoPath, bannerPath, pimped] = await Promise.all([
       copyImage(admin, tenupId, profile.club.logo, 'logo', stamp),
-      copyImage(admin, tenupId, profile.club.banner, 'banner', stamp),
+      // Pas d'image dans le JSON-LD (Balma) : la photo de la première carte « Installations ».
+      copyImage(admin, tenupId, profile.club.banner || (profile.club.installation_image ?? ''), 'banner', stamp),
       pimpLogo(admin, callWorker, tenupId, profile.club.logo, stamp),
     ]);
     const logo: LogoOutcome = logoPath ? pimped : {};

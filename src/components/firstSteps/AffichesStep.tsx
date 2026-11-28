@@ -134,7 +134,12 @@ const ENCODE_ERROR = 'La vidéo n’a pas pu être créée. Réessayez, ou tél�
 type ComposerProps = Omit<SeasonProps, 'saisonId' | 'empty'> & { entries: RencontreEntry[] };
 
 function Composer({ club, config, state, complete, next, entries, bg, retry, eyebrow }: ComposerProps) {
-  const { groupes, weekend, selectedIds, selected, atMax, toggle, takeAll, selectedMatches } = usePosterSelection(entries);
+  const { groupes, weekend, selectedIds: draftIds, selected, atMax, toggle, takeAll, selectedMatches: draftMatches } = usePosterSelection(entries);
+  // Retours du 28/11/2026 : on coche au calme, la story et l'affiche ne suivent qu'à « Appliquer » (ou « Fermer »).
+  const [applied, setApplied] = useState(() => ({ ids: draftIds, matches: draftMatches }));
+  const { ids: selectedIds, matches: selectedMatches } = applied;
+  const pending = draftIds.join(',') !== selectedIds.join(',');
+  const apply = () => setApplied({ ids: draftIds, matches: draftMatches });
   const list = bg.status === 'ready' ? bg.list : [];
   const [chosen, setChosen] = useState<string | null>(null);
   const background = list.find((b) => b.image === chosen)
@@ -282,7 +287,7 @@ function Composer({ club, config, state, complete, next, entries, bg, retry, eye
   const posterDisabled = !n || !background || posterBusy;
 
   let lede: string;
-  if (!n) lede = 'Cochez les rencontres à annoncer : la story et l’affiche se préparent aussitôt.';
+  if (!n) lede = 'Cochez les rencontres à annoncer, puis appliquez : la story et l’affiche se préparent aussitôt.';
   else if (ready) lede = mode === 'share'
     ? 'Envoyez-la sur Instagram, Facebook ou WhatsApp depuis le menu de partage.'
     : 'Elle est dans vos téléchargements : publiez-la en story depuis votre téléphone.';
@@ -297,14 +302,14 @@ function Composer({ club, config, state, complete, next, entries, bg, retry, eye
       <span>{n ? <><strong>{n} rencontre{n > 1 ? 's' : ''}</strong> · {storyDates(selectedMatches)}</> : <strong>Aucune rencontre cochée</strong>}</span>
       {video.exporting
         ? <button type="button" className="fs-link fs-link-small" onClick={video.cancel}>Annuler</button>
-        : n > 0 && <button type="button" className="fs-link fs-link-small fs-link-brand" aria-expanded={editing} aria-controls="fs-story-edit" onClick={() => setEditing((e) => !e)}>{editing ? 'Fermer' : 'Modifier'}</button>}
+        : n > 0 && <button type="button" className="fs-link fs-link-small fs-link-brand" aria-expanded={editing} aria-controls="fs-story-edit" onClick={() => { if (editing) apply(); setEditing((e) => !e); }}>{editing ? 'Fermer' : 'Modifier'}</button>}
     </div>
 
     {(editing || !n) && !video.exporting && (
       <div id="fs-story-edit" className="fs-group">
         <fieldset className="fs-fieldset">
           <legend className="fs-label">Rencontres à annoncer</legend>
-          <p className="fs-note" aria-live="polite">{selectedIds.length} / {MAX_POSTER_MATCHES} sélectionnées</p>
+          <p className="fs-note" aria-live="polite">{draftIds.length} / {MAX_POSTER_MATCHES} sélectionnées</p>
           {groupes.map((groupe) => (
             <div key={groupe.key} className="fs-group">
               <div className="fs-poster-group">
@@ -330,6 +335,10 @@ function Composer({ club, config, state, complete, next, entries, bg, retry, eye
               </div>
             </div>
           ))}
+          <div className="fs-actions">
+            <button type="button" className="fs-btn fs-btn-p fs-btn-small" disabled={!pending || !draftIds.length}
+              onClick={() => { apply(); setEditing(false); }}>Appliquer</button>
+          </div>
         </fieldset>
 
         <fieldset className="fs-fieldset">
