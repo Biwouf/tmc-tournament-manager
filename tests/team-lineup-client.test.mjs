@@ -25,8 +25,14 @@ const candidates = [
 const base = { captains: [{ prenom: 'Romain', nom: 'Escaffre' }], updated_at: null, updated_by: null,
   min_players: 3, simples: 3, doubles: 1, format: '3S1D', genre: 'hommes' };
 let lineup; let saved = []; let saveError = null; let candidatesError = null;
+// P1-c : profil de la personne connectée (photo, année) et signatures demandées au bucket `avatars`.
+let myProfile = null; let signed = [];
 const mocks = {
-  '/lib/supabase.ts': { supabase: { rpc: async (name, args) => {
+  '/hooks/useCourses.ts': { useCourseContext: () => ({ data: myProfile ? { profile: myProfile } : undefined }) },
+  '/lib/supabase.ts': { supabase: {
+    storage: { from: () => ({ createSignedUrls: async names => { signed.push(names);
+      return { data: names.map(path => ({ path, signedUrl: `https://cdn.test/${path}?t=1`, error: null })), error: null }; } }) },
+    rpc: async (name, args) => {
     if (name === 'team_compo_get') return { data: lineup, error: null };
     if (name === 'team_compo_candidates') return candidatesError ? { data: null, error: candidatesError } : { data: candidates, error: null };
     if (name === 'team_compo_save') {
@@ -289,4 +295,58 @@ test('Zoom iOS : les champs des feuilles de compo font 16 px (pas de zoom au foc
   const scan = readFileSync(resolve(src, 'components/teamMatches/TeamCompoSheet.tsx'), 'utf8');
   assert.match(editor.match(/<input ref=\{searchRef\}[\s\S]*?\/>/)[0], /text-base/);
   assert.match(scan.match(/const field = '[^']*'/)[0], /text-base/);
+});
+
+test('Photos (P1-c) : ronds de 36 px en un seul appel, invité en pointillé, « Vous » en anneau, classement à droite', async () => {
+  myProfile = { avatar_path: 'me/v1', birth_year: 1990 };
+  signed = [];
+  lineup = { ...base, version: 1, can_edit: false, players: [
+    { id: 'p1', user_id: null, is_guest: false, prenom: 'Romain', nom: 'Escaffre', initials: 'RE', classement: '30', is_captain: true, is_me: false, sex: null, avatar_path: 'u1/v1', tone: 3 },
+    { id: 'p2', user_id: null, is_guest: false, prenom: 'Nicolas', nom: 'Fabre', initials: 'NF', classement: '15/5', is_captain: false, is_me: false, sex: null, avatar_path: null, tone: 2 },
+    { id: 'p3', user_id: null, is_guest: false, prenom: 'Thomas', nom: 'Delmas', initials: 'TD', classement: '15/4', is_captain: false, is_me: true, sex: null, avatar_path: 'me/v1', tone: 1 },
+    { id: 'p4', user_id: null, is_guest: true, prenom: 'Paul', nom: 'Girard', initials: 'PG', classement: null, is_captain: false, is_me: false, sex: null, avatar_path: null, tone: null },
+  ] };
+  const unmount = await render();
+  try {
+    await act(async () => { await new Promise(r => setTimeout(r, 30)); });
+    assert.deepEqual(signed, [['u1/v1-128', 'me/v1-128']], 'un seul appel, variante 128 px');
+    const items = [...document.querySelectorAll('li')];
+    assert.equal(items[0].querySelector('img').getAttribute('src'), 'https://cdn.test/u1/v1-128?t=1');
+    assert.equal(items[1].querySelector('img'), null, 'sans photo : initiales');
+    assert.equal(items[1].querySelector('[aria-hidden=true]').textContent, 'NF');
+    assert.equal(items[1].querySelector('[aria-hidden=true]').style.background, 'rgb(224, 236, 223)', 'couleur reçue du serveur');
+    assert.ok(items[2].querySelector('.avatar-ring'), '« Vous » en anneau');
+    assert.match(items[3].querySelector('[aria-hidden=true]').className, /border-dashed/);
+    assert.equal(items[0].lastElementChild.textContent, '30', 'classement à côté du nom, à droite');
+    // Photo déjà posée : pas d'incitation, la carte « Vous jouez » habituelle.
+    assert.equal(document.body.textContent.includes('Ajouter ma photo'), false);
+  } finally { await unmount(); myProfile = null; }
+});
+
+test('« Vous jouez » sans photo : Ajouter ma photo ouvre la feuille de Mon compte, Plus tard masque pour cette rencontre', async () => {
+  globalThis.localStorage = window.localStorage; localStorage.clear();
+  myProfile = { avatar_path: null, birth_year: 1990 };
+  lineup = { ...base, version: 1, can_edit: false, players: [
+    { id: 'p3', user_id: null, is_guest: false, prenom: 'Thomas', nom: 'Delmas', initials: 'TD', classement: null, is_captain: false, is_me: true, sex: null, avatar_path: null, tone: 1 },
+  ] };
+  let unmount = await render({ rencontreId: 'r1' });
+  try {
+    assert.match(document.body.textContent, /Ajoutez votre photo : elle s’affichera dans la compo de l’équipe\./);
+    const add = [...document.querySelectorAll('a')].find(a => a.textContent === 'Ajouter ma photo');
+    assert.equal(add.getAttribute('href'), '/profil?photo=1&returnTo=%2F');
+    await click(button('Plus tard'));
+    assert.equal(document.body.textContent.includes('Ajouter ma photo'), false);
+    assert.match(document.body.textContent, /Vous jouez cette rencontre/);
+  } finally { await unmount(); }
+  unmount = await render({ rencontreId: 'r1' });
+  try { assert.equal(document.body.textContent.includes('Ajouter ma photo'), false, 'mémorisé pour cette rencontre'); } finally { await unmount(); }
+  unmount = await render({ rencontreId: 'r2' });
+  try { assert.match(document.body.textContent, /Ajouter ma photo/, 'une autre rencontre le propose'); } finally { await unmount(); }
+  // Mineur : jamais d'incitation ; année inconnue : proposée (la feuille la demandera).
+  myProfile = { avatar_path: null, birth_year: new Date().getFullYear() - 15 };
+  unmount = await render({ rencontreId: 'r3' });
+  try { assert.equal(document.body.textContent.includes('Ajouter ma photo'), false); } finally { await unmount(); }
+  myProfile = { avatar_path: null, birth_year: null };
+  unmount = await render({ rencontreId: 'r3' });
+  try { assert.match(document.body.textContent, /Ajouter ma photo/); } finally { await unmount(); myProfile = null; }
 });

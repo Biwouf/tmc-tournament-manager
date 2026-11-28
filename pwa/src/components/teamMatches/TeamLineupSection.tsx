@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import Avatar from '../Avatar';
+import { useAvatarUrls } from '../../hooks/useAvatarUrls';
+import { useCourseContext } from '../../hooks/useCourses';
+import { isMinor } from '../../lib/minor';
+import { ACCOUNT_COPY } from '../../../../shared/accountCopy.mjs';
 import { fromHere } from '../layout/useGoBack';
 import TeamLineupEditor from './TeamLineupEditor';
 import TeamSheet from './TeamSheet';
@@ -8,20 +13,22 @@ import TennisBall from '../TennisBall';
 import { COMPO_COPY as T, playersLabel, updatedLine } from '../../../../shared/teamCompoCopy.mjs';
 import { LINEUP_SUMMARIES_KEY, fetchLineup, fullName, lineupEditable, lineupKey, outOfGenreLabel, type LineupPlayer, type TeamLineup } from '../../lib/teamLineup';
 
-/** Pastille d'initiales : moi en rouge plein, membre en gris, sans compte en pointillé. */
-function Initials({ player }: { player: LineupPlayer }) {
-  const tone = player.is_me ? 'bg-primary text-primary-foreground'
-    : player.is_guest ? 'border border-dashed border-muted-foreground text-muted-foreground' : 'bg-muted text-foreground';
-  return <span aria-hidden className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold ${tone}`}>{player.initials}</span>;
+/** Photos de la compo, par chemin (`useAvatarUrls`, un seul appel de signature pour la fiche). */
+type Photos = Map<string, string>;
+
+/** Rond de profil (P1-c) : photo si visible, sinon initiales colorées ; moi en anneau, sans compte en pointillé. */
+function PlayerAvatar({ player, photos }: { player: LineupPlayer; photos: Photos }) {
+  return <Avatar size={36} person={{ id: player.id, prenom: player.prenom, nom: player.nom }} tone={player.tone}
+    guest={player.is_guest} ring={player.is_me} src={player.avatar_path ? photos.get(player.avatar_path) : undefined} />;
 }
 
-function PlayerLine({ player, genre }: { player: LineupPlayer; genre: string }) {
+function PlayerLine({ player, genre, photos }: { player: LineupPlayer; genre: string; photos: Photos }) {
   const tags = [player.is_me && T.you, player.is_captain && T.captain].filter(Boolean) as string[];
   // Le sexe n'arrive qu'à qui peut modifier (ou en mixte, sans mention) : la mention suit ce qu'on reçoit.
   const note = [player.is_guest && T.guest, outOfGenreLabel(player.sex, genre)].filter(Boolean).join(' · ');
   const label = [fullName(player), ...tags, note, player.classement].filter(Boolean).join(', ');
   return <li aria-label={label} className={`flex min-h-14 items-center gap-3 px-4 py-2 ${player.is_me ? 'bg-primary/5' : ''}`}>
-    <Initials player={player} />
+    <PlayerAvatar player={player} photos={photos} />
     <span className="min-w-0 flex-1">
       <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="text-[15px] font-medium">{fullName(player)}</span>
@@ -39,10 +46,10 @@ const INLINE_MAX = 6;
 const GROUP_ORDER = ['female', 'male', 'none'] as const;
 
 /** Liste des joueurs ; en compétition mixte, groupée Dames / Messieurs / Sexe non précisé. */
-function PlayerList({ players, genre, grouped }: { players: LineupPlayer[]; genre: string; grouped: boolean }) {
+function PlayerList({ players, genre, grouped, photos }: { players: LineupPlayer[]; genre: string; grouped: boolean; photos: Photos }) {
   const list = (items: LineupPlayer[], label: string) => <ul aria-label={label}
     className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
-    {items.map(player => <PlayerLine key={player.id} player={player} genre={genre} />)}
+    {items.map(player => <PlayerLine key={player.id} player={player} genre={genre} photos={photos} />)}
   </ul>;
   if (!grouped) return list(players, `Compo, ${playersLabel(players.length)}`);
   return <div className="space-y-3">{GROUP_ORDER.map(key => {
@@ -94,6 +101,15 @@ export default function TeamLineupSection({ clubId, rencontreId, signedIn, start
     queryFn: () => fetchLineup(clubId, rencontreId),
   });
   const loaded = !!query.data;
+  // Incitation « Vous jouez » (§5.6) : sans photo, pas mineur ; « Plus tard » vaut pour cette rencontre.
+  const context = useCourseContext();
+  const profile = context.data?.profile;
+  const laterKey = `compo-photo-later:${rencontreId}`;
+  const [later, setLater] = useState(() => { try { return localStorage.getItem(laterKey) === '1'; } catch { return false; } });
+  // Ma propre photo reste en initiales si je suis mineur (comme dans le hub) ; les autres : règle du serveur.
+  const ownHidden = isMinor(profile?.birth_year) === true;
+  const photos = useAvatarUrls((query.data?.players ?? []).map(p => (p.is_me && ownHidden ? null : p.avatar_path)), 36);
+  const postpone = () => { setLater(true); try { localStorage.setItem(laterKey, '1'); } catch { /* best effort */ } };
   useEffect(() => {
     if (!saved && !(welcomed && loaded)) return;
     const timer = setTimeout(() => { setSaved(false); setWelcomed(false); }, 4000);
@@ -142,13 +158,28 @@ export default function TeamLineupSection({ clubId, rencontreId, signedIn, start
     setSaved(true);
   };
   const reload = () => { setEditing(false); void query.refetch(); };
-  const me = players.some(p => p.is_me);
+  const mine = players.find(p => p.is_me);
+  const me = !!mine;
+  const nudge = !!mine && !!profile && !profile.avatar_path && isMinor(profile.birth_year) !== true && !later;
   const grouped = lineup.genre === 'mixte';
   const freshness = lineup.updated_at ? updatedLine(lineup.updated_at, lineup.updated_by, now) : null;
   const truncated = players.length > INLINE_MAX;
 
   return <section aria-labelledby="compo-title" className="space-y-3">
-    {me && <div className="flex items-center gap-3 rounded-2xl border border-primary/40 bg-primary/5 p-4">
+    {nudge && mine && <div className="flex items-start gap-3 rounded-2xl border border-primary/40 bg-primary/5 p-4">
+      <Avatar size={40} person={{ id: mine.id, prenom: mine.prenom, nom: mine.nom }} tone={mine.tone} />
+      <div className="min-w-0 flex-1">
+        <p className="font-bold">{T.youPlayTitle}</p>
+        <p className="text-sm text-muted-foreground">{ACCOUNT_COPY.photoNudgeCompo}</p>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {/* La feuille photo de Mon compte : envoi, échec et « Annuler » au même endroit ; Retour ramène ici. */}
+          <Link to={`/profil?photo=1&returnTo=${encodeURIComponent(location.pathname)}`}
+            className="flex min-h-11 items-center rounded-xl bg-primary px-4 font-bold text-primary-foreground">{ACCOUNT_COPY.photoNudgeCompoCta}</Link>
+          <button type="button" onClick={postpone} className="min-h-11 px-3 font-bold text-primary">{ACCOUNT_COPY.photoNudgeLater}</button>
+        </div>
+      </div>
+    </div>}
+    {me && !nudge && <div className="flex items-center gap-3 rounded-2xl border border-primary/40 bg-primary/5 p-4">
       <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary"><TennisBall className="h-6 w-6" /></span>
       <span><span className="block font-bold">{T.youPlayTitle}</span><span className="block text-sm text-muted-foreground">{when}</span></span>
     </div>}
@@ -169,13 +200,13 @@ export default function TeamLineupSection({ clubId, rencontreId, signedIn, start
       {lineup.can_edit && <button ref={chooseRef} onClick={openEditor} className={`min-h-12 w-full rounded-xl p-3 font-semibold ${started ? 'border border-border bg-card' : 'bg-primary text-primary-foreground'}`}>{T.choose}</button>}
     </div> : <>
       {/* Liste tronquée : pas d'intertitres, dont les compteurs ne diraient pas ce qu'on voit. */}
-      <PlayerList players={truncated ? players.slice(0, INLINE_MAX) : players} genre={lineup.genre} grouped={grouped && !truncated} />
+      <PlayerList players={truncated ? players.slice(0, INLINE_MAX) : players} genre={lineup.genre} grouped={grouped && !truncated} photos={photos} />
       {truncated && <button onClick={() => setShowAll(true)} className="min-h-12 w-full rounded-xl border border-border bg-card p-3 font-semibold">{T.seeAll(players.length)}</button>}
       <p className="text-sm text-muted-foreground">{T.note}</p>
     </>}
     {showAll && <TeamSheet title={T.sheetList(players.length)} onClose={() => setShowAll(false)}>
       {freshness && <p className="-mt-3 mb-3 text-sm text-muted-foreground">{freshness}</p>}
-      <PlayerList players={players} genre={lineup.genre} grouped={grouped} />
+      <PlayerList players={players} genre={lineup.genre} grouped={grouped} photos={photos} />
     </TeamSheet>}
     {editing && <TeamLineupEditor clubId={clubId} rencontreId={rencontreId} lineup={lineup} onClose={() => setEditing(false)} onSaved={done} onReload={reload} />}
   </section>;

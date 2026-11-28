@@ -89,7 +89,7 @@ async function handler(name, options = {}) {
     // `crypto` / `TextEncoder` : `contact-form` hache l'IP du visiteur avec les API web
     // standard, présentes dans Deno mais pas dans un contexte `vm` nu.
     exports: {}, Request, Response, AbortSignal, console, crypto, TextEncoder, URL, File, FormData, createClient: () => client,
-    require: (name) => { if (!shared[name]) throw new Error(`Unexpected import: ${name}`); return shared[name]; },
+    require: (name) => shared[name] ?? sharedRequire(name),
     Webhook: class { verify(body, headers) {
       effects.push('verify-signature');
       if (headers['webhook-signature'] !== 'valid-test-signature') throw new Error('Invalid signature');

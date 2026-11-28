@@ -3,22 +3,17 @@ import { PhotoNeedsNetwork, decodePhoto } from './decodePhoto';
 import { supabase } from './supabase';
 import { courseRpc, type CourseContext } from './courses';
 import { ACCOUNT_COPY as T } from '../../../shared/accountCopy.mjs';
+// Règle des mineurs : module à part, lu aussi par la compo et le header sans le code de la photo.
+export { currentYear, isMinor } from './minor';
 
 const BUCKET = 'avatars';
 const MIN_SIDE = 200;
 const PREVIEW_SIDE = 1280;
 export const MAX_ZOOM = 4;
 
-/** Même règle que `is_minor` en base ; `null` : année inconnue, à demander avant la première photo. */
-export function isMinor(birthYear: number | null | undefined): boolean | null {
-  if (birthYear == null) return null;
-  return currentYear() - birthYear <= 18;
-}
 /** Écran à souris : « Prendre une photo » y ouvrirait le même sélecteur que « Choisir ». */
 export const mousePointer = () =>
   typeof window.matchMedia === 'function' && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-export const currentYear = () =>
-  Number(new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', year: 'numeric' }).format(new Date()));
 
 // ── Recadrage ───────────────────────────────────────────────────────────────
 

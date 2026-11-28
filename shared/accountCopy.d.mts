@@ -109,6 +109,11 @@ export const ACCOUNT_COPY: {
   photoRemoveFailed: string;
   photoNudgeTitle: string;
   photoNudgeText: string;
+  photoNudgeCompo: string;
+  photoNudgeCompoCta: string;
+  photoNudgeLater: string;
+  photoRemovedByClub: (club: string, motif: string) => string;
+  photoRemovedByClubTitle: string;
   photoAddAria: string;
   photoSending: string;
   photoRemoveAnytime: string;

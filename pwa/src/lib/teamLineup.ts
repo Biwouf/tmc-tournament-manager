@@ -7,6 +7,10 @@ export type LineupSex = 'female' | 'male' | null;
 export type LineupPlayer = {
   id: string; user_id: string | null; is_guest: boolean; prenom: string; nom: string; initials: string;
   classement: string | null; is_captain: boolean; is_me: boolean; sex: LineupSex;
+  /** Photo (P1-c) : seulement si le lecteur peut la voir (co-membre, majeur), sinon `null`. */
+  avatar_path?: string | null;
+  /** Couleur des initiales (1 à 6) tirée de user_id côté serveur ; `null` pour un invité. */
+  tone?: number | null;
 };
 export type TeamLineup = {
   players: LineupPlayer[]; captains: { prenom: string; nom: string }[]; version: number;
@@ -25,7 +29,7 @@ export type LineupEntry = { user_id: string } | { id: string; classement?: strin
 /** Résumé d'une rencontre pour sa carte dans la liste (`team_compo_summaries`, connectés seulement). */
 export type LineupSummary = {
   rencontre_id: string; count: number; is_me: boolean; updated_at: string;
-  preview: { initials: string; prenom: string; is_guest: boolean; is_me: boolean }[];
+  preview: { initials: string; prenom: string; is_guest: boolean; is_me: boolean; avatar_path?: string | null; tone?: number | null }[];
 };
 
 /** Compo portée par une carte : `null` = pas encore saisie, `'locked'` = visiteur. */

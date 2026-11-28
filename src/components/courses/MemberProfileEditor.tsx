@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   courseError,
   readCourses,
@@ -14,10 +14,13 @@ export default function MemberProfileEditor({
   guestId,
   onClose,
   onSaved,
+  children,
 }: {
   clubId: string;
   onClose: () => void;
   onSaved: () => void;
+  /** Réglages en plus, propres à l'écran appelant (année de naissance dans Membres). */
+  children?: ReactNode;
 } & (
   { userId: string; guestId?: never } | { guestId: string; userId?: never }
 )) {
@@ -131,6 +134,7 @@ export default function MemberProfileEditor({
           </button>
         </form>
       )}
+      {children}
       <button className="course-button" disabled={busy} onClick={onClose}>
         Fermer
       </button>

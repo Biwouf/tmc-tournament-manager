@@ -1,6 +1,6 @@
 // Supabase Edge Function — club-members
 // Gestion des membres d'un club par un admin de ce club : lister, changer un rôle,
-// retirer, relancer une invitation.
+// retirer, relancer une invitation, retirer une photo de profil (P1-c du brief compte/profil).
 // Spec : docs/specs/MULTI_TENANT.md (§4, §4.2) + docs/briefs/PR5bis_gestion_membres.md
 //
 // Pourquoi une function et pas des policies RLS sur `club_members` (PR5-bis §4) :
@@ -15,6 +15,8 @@
 // `invite-user` : les functions Deno sont indépendantes, c'est le patron maison.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { emailBrandFromConfig, renderEmail } from '../_shared/email-template.ts';
+import { ACCOUNT_COPY } from '../../../shared/accountCopy.mjs';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -26,7 +28,7 @@ const CORS_HEADERS = {
 const CLUB_ROLES = ['admin', 'manager', 'member'] as const;
 type ClubRole = (typeof CLUB_ROLES)[number];
 
-const ACTIONS = ['list', 'set-role', 'remove', 'resend-invite'] as const;
+const ACTIONS = ['list', 'set-role', 'remove', 'resend-invite', 'remove-avatar'] as const;
 type Action = (typeof ACTIONS)[number];
 
 interface RequestBody {
@@ -35,6 +37,7 @@ interface RequestBody {
   user_id?: string;
   role?: string;
   redirectTo?: string;
+  reason?: string;
 }
 
 function jsonResponse(status: number, body: unknown): Response {
@@ -42,6 +45,52 @@ function jsonResponse(status: number, body: unknown): Response {
     status,
     headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
   });
+}
+
+// E-mail à la personne dont la photo a été retirée (brief §7, `photoRemovedByClub`). Ne lève jamais :
+// le retrait est fait, la réponse dit seulement si l'e-mail est parti.
+async function notifyAvatarRemoved(
+  db: ReturnType<typeof createClient>, clubId: string, userId: string, reason: string,
+): Promise<boolean> {
+  const apiKey = Deno.env.get('BREVO_API_KEY');
+  const from = Deno.env.get('SIGNUP_FROM_EMAIL') || Deno.env.get('CONTACT_FROM_EMAIL');
+  if (!apiKey || !from) {
+    console.warn('[club-members] BREVO_API_KEY ou expéditeur absent : aucun e-mail de retrait de photo.');
+    return false;
+  }
+  try {
+    const [{ data: account }, { data: club }, { data: settings }] = await Promise.all([
+      db.auth.admin.getUserById(userId),
+      db.from('clubs').select('name').eq('id', clubId).maybeSingle(),
+      db.from('club_settings').select('config').eq('club_id', clubId).maybeSingle(),
+    ]);
+    const email = account?.user?.email;
+    if (!email || !club?.name) return false;
+    const text = ACCOUNT_COPY.photoRemovedByClub(club.name, reason);
+    const rendered = renderEmail(emailBrandFromConfig(club.name, settings?.config?.brand), {
+      title: ACCOUNT_COPY.photoRemovedByClubTitle,
+      paragraphs: [text],
+      footer: 'Cet e-mail concerne votre compte dans l’application de votre club.',
+    });
+    const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: { 'api-key': apiKey, 'Content-Type': 'application/json', accept: 'application/json' },
+      signal: AbortSignal.timeout(10000),
+      body: JSON.stringify({
+        sender: { email: from, name: club.name },
+        to: [{ email }],
+        subject: ACCOUNT_COPY.photoRemovedByClubTitle,
+        textContent: rendered.text,
+        htmlContent: rendered.html,
+      }),
+    });
+    await response.body?.cancel();
+    if (!response.ok) console.error('[club-members] remove-avatar Brevo error', { status: response.status });
+    return response.ok;
+  } catch (e) {
+    console.error('[club-members] remove-avatar e-mail error', String(e));
+    return false;
+  }
 }
 
 Deno.serve(async (req: Request) => {
@@ -179,7 +228,10 @@ Deno.serve(async (req: Request) => {
     // `profiles` n'a pas de FK depuis `club_members` (elle pointe `auth.users`) :
     // PostgREST ne sait pas embarquer les noms, on les lit en une requête à part.
     const names = new Map<string, { prenom: string; nom: string }>();
-    const details = new Map<string, { sex: string | null; classement: string | null }>();
+    type Details = {
+      sex: string | null; classement: string | null; birth_year: number | null; avatar_path: string | null;
+    };
+    const details = new Map<string, Details>();
     if (ids.length) {
       const { data: profileRows, error: profilesErr } = await supabaseAdmin
         .from('profiles')
@@ -196,9 +248,9 @@ Deno.serve(async (req: Request) => {
         });
       }
       const { data: detailRows, error: detailsErr } = await supabaseAdmin
-        .from('profile_details').select('user_id, sex, classement').in('user_id', ids);
+        .from('profile_details').select('user_id, sex, classement, birth_year, avatar_path').in('user_id', ids);
       if (detailsErr) return jsonResponse(500, { success: false, error: 'Chargement des profils impossible.' });
-      for (const row of detailRows ?? []) details.set(row.user_id, { sex: row.sex, classement: row.classement });
+      for (const row of (detailRows ?? []) as (Details & { user_id: string })[]) details.set(row.user_id, row);
       for (const row of (profileRows ?? []) as { id: string; prenom: string; nom: string }[]) {
         names.set(row.id, { prenom: row.prenom, nom: row.nom });
       }
@@ -232,6 +284,10 @@ Deno.serve(async (req: Request) => {
         nom: profileRow?.nom ?? '',
         sex: details.get(m.user_id)?.sex ?? null,
         classement: details.get(m.user_id)?.classement ?? null,
+        // Année : corrigée par l'admin (`club_member_set_birth_year`). Chemin de la photo : le BO
+        // la signe avec la session de l'admin, donc la règle de lecture (mineurs) s'applique.
+        birth_year: details.get(m.user_id)?.birth_year ?? null,
+        avatar_path: details.get(m.user_id)?.avatar_path ?? null,
         role: m.role,
         created_at: m.created_at,
         status: account?.last_sign_in_at ? 'active' : 'pending',
@@ -371,6 +427,34 @@ Deno.serve(async (req: Request) => {
       });
     }
     return jsonResponse(200, { success: true });
+  }
+
+  // --- remove-avatar ---
+  // La base décide (club_member_remove_avatar, appelée avec le JWT de l'admin : admin d'un club actif
+  // de la personne, jamais sa propre photo, motif obligatoire, journal) ; ici, les fichiers partent
+  // par l'API Storage (jamais de DELETE SQL : le fichier physique resterait), puis l'e-mail.
+  if (action === 'remove-avatar') {
+    const reason = body.reason?.trim() ?? '';
+    const { data: oldPath, error: rpcErr } = await supabaseAuthClient.rpc('club_member_remove_avatar', {
+      p_club: clubId, p_user: targetId, p_reason: reason,
+    });
+    if (rpcErr) {
+      const known = rpcErr.message.includes('FORBIDDEN') ? 'Vous ne pouvez pas retirer cette photo.'
+        : rpcErr.message.includes('VALIDATION_ERROR') ? 'Choisissez un motif.' : null;
+      if (!known) console.error('[club-members] remove-avatar error', { clubId, targetId, message: rpcErr.message });
+      return jsonResponse(known ? 400 : 500, { success: false, error: known ?? 'Retrait de la photo impossible.' });
+    }
+    if (!oldPath) return jsonResponse(400, { success: false, error: 'Cette personne n’a plus de photo.' });
+
+    // Déjà illisible des autres (ce n'est plus la photo en cours) : un échec ici ne bloque rien.
+    const { error: storageErr } = await supabaseAdmin.storage.from('avatars')
+      .remove([`${oldPath}-512`, `${oldPath}-128`]);
+    if (storageErr) console.error('[club-members] remove-avatar storage error', { clubId, targetId, message: storageErr.message });
+
+    return jsonResponse(200, {
+      success: true,
+      email_sent: await notifyAvatarRemoved(supabaseAdmin, clubId, targetId!, reason),
+    });
   }
 
   // --- resend-invite ---

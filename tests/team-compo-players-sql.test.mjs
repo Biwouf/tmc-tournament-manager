@@ -269,3 +269,50 @@ test('Classement d’un invité : facultatif à l’ajout, modifiable, gardé pa
     await assert.rejects(db.exec(`UPDATE team_match_players SET guest_classement='30' WHERE user_id='${id(103)}'`), /check/);
   } finally { await db.close(); }
 });
+
+// P1-c du brief compte/profil (2026112810) : photo et couleur par joueur, sans changer qui lit la compo.
+async function withAvatars() {
+  const f = await setup();
+  await f.db.exec(`CREATE SCHEMA storage;
+    CREATE TABLE storage.buckets(id text PRIMARY KEY,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
+    CREATE TABLE storage.objects(id uuid DEFAULT gen_random_uuid(),bucket_id text,name text);
+    ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;`);
+  await f.db.exec(await text('supabase/migrations/2026112530_avatars.sql'));
+  await f.db.exec(await text('supabase/migrations/2026112810_avatars_compo_bo.sql'));
+  const year = new Date().getFullYear();
+  // 102 (capitaine) et 103 majeurs avec photo ; 101 mineur avec une photo d'avant la correction de l'année.
+  for (const [user, born] of [[102, year - 40], [103, year - 30], [101, year - 15]])
+    await f.db.exec(`INSERT INTO profile_details(user_id,birth_year,avatar_path) VALUES ('${id(user)}',${born},'${id(user)}/${id(900 + user)}')
+      ON CONFLICT (user_id) DO UPDATE SET birth_year=excluded.birth_year,avatar_path=excluded.avatar_path`);
+  return f;
+}
+const pathOf = user => `${id(user)}/${id(900 + user)}`;
+
+test('Photos de la compo : co-membre majeur seulement ; non-membre et autre club en initiales ; invité sans couleur', async () => {
+  const { db, get, save } = await withAvatars();
+  try {
+    const { avatarTone } = await import('../shared/accountCopy.mjs');
+    await save(id(102), [{ user_id: id(101) }, { user_id: id(102) }, { user_id: id(103) }, { prenom: 'Paul', nom: 'Girard' }], 0);
+    const photos = r => Object.fromEntries(r.players.map(p => [p.prenom, p.avatar_path]));
+    assert.deepEqual(photos(await get(id(104))), { Alain: null, Romain: pathOf(102), Claire: pathOf(103), Paul: null }, 'mineur jamais montré');
+    assert.deepEqual(photos(await get(id(101))), { Alain: pathOf(101), Romain: pathOf(102), Claire: pathOf(103), Paul: null }, 'le mineur voit la sienne');
+    for (const user of [301, 201]) assert.ok((await get(id(user))).players.every(p => p.avatar_path === null), String(user));
+    // Couleur : la même que `avatarTone` de la PWA, sans exposer user_id à un simple lecteur.
+    const r = await get(id(301));
+    assert.ok(r.players.every(p => p.user_id === null));
+    assert.deepEqual(r.players.map(p => p.tone), [avatarTone(id(101)), avatarTone(id(103)), avatarTone(id(102)), null]);
+    // Les noms restent lisibles quoi qu'il arrive à la photo.
+    assert.deepEqual(r.players.map(p => p.prenom), ['Alain', 'Claire', 'Romain', 'Paul']);
+  } finally { await db.close(); }
+});
+
+test('Photos de la liste : dans les aperçus, mêmes règles que la fiche', async () => {
+  const { db, as, save } = await withAvatars();
+  try {
+    await save(id(102), [{ user_id: id(101) }, { user_id: id(102) }, { user_id: id(103) }], 0);
+    const preview = async user => (await as(user, 'SELECT team_compo_summaries($1,$2) AS r', [C1, [FUTURE]])).rows[0].r[0].preview;
+    assert.deepEqual((await preview(id(103))).map(p => [p.prenom, p.avatar_path]),
+      [['Claire', pathOf(103)], ['Romain', pathOf(102)], ['Alain', null]]);
+    assert.ok((await preview(id(301))).every(p => p.avatar_path === null && p.tone >= 1 && p.tone <= 6));
+  } finally { await db.close(); }
+});

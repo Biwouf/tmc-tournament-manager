@@ -28,15 +28,25 @@ function Photo({ src }: { src: string }) {
 /**
  * Rond d'une personne ; `null` (nom pas encore connu) : rond neutre, sans initiales provisoires.
  * `src` : URL signée de la photo (`useAvatarUrls`) ; sans elle, les initiales.
+ * `tone` : couleur reçue du serveur quand l'identifiant n'est pas connu (compo, P1-c) ; `guest` : invité
+ * sans compte, en pointillé ; `ring` : « Vous », anneau couleur primaire (la photo reste visible).
  * Décoratif (`aria-hidden`) : le nom est écrit à côté, ou le bouton qui l'entoure a son libellé.
  */
-export default function Avatar({ person, size, src }: { person: AvatarPerson | null; size: AvatarSize; src?: string }) {
+export default function Avatar({ person, size, src, tone, guest, ring, className = '' }: {
+  person: AvatarPerson | null; size: AvatarSize; src?: string; tone?: number | null; guest?: boolean; ring?: boolean; className?: string;
+}) {
   if (!person) return <span aria-hidden="true" className="inline-block shrink-0 rounded-full bg-muted" style={{ width: size, height: size }} />;
   const text = initials(person.prenom, person.nom);
+  if (guest) return (
+    <span aria-hidden="true" style={{ width: size, height: size, fontSize: Math.round(size * 0.36) }}
+      className={`inline-flex shrink-0 select-none items-center justify-center rounded-full border border-dashed border-muted-foreground bg-card font-bold text-muted-foreground ${className}`}>
+      {text}
+    </span>
+  );
   return (
     <span aria-hidden="true"
-      className="relative inline-flex shrink-0 select-none items-center justify-center overflow-hidden rounded-full font-bold"
-      style={{ ...TONES[avatarTone(person.id)], width: size, height: size, fontSize: Math.round(size * 0.4) }}>
+      className={`relative inline-flex shrink-0 select-none items-center justify-center overflow-hidden rounded-full font-bold ${ring ? 'avatar-ring' : ''} ${className}`}
+      style={{ ...TONES[tone ?? avatarTone(person.id)], width: size, height: size, fontSize: Math.round(size * 0.4) }}>
       {text}
       {/* Même fichier re-signé (seul le jeton change) : la photo déjà affichée reste en place. */}
       {src && <Photo key={src.split('?')[0]} src={src} />}

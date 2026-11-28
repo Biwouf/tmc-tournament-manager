@@ -38,6 +38,9 @@ export type Profile = {
   /** Photo `{user}/{version}`, année de naissance et e-mail (migration 2026112530). */
   avatar_path?: string | null;
   birth_year?: number | null;
+  /** Motif du dernier retrait de la photo par un club, et ce club (effacés à la photo suivante). */
+  avatar_removed_reason?: string | null;
+  avatar_removed_club?: string | null;
   email?: string | null;
 };
 export type CourseContext = {

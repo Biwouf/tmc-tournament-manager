@@ -53,10 +53,11 @@ URL.createObjectURL = () => `blob:local-${++urls}`;
 URL.revokeObjectURL = () => {};
 
 /** `server.files` : objets reçus par Storage ; `xhr.fail` : nombre d'envois qui échouent ensuite. */
-function api({ birth_year = 1985, avatar_path = null, member = true } = {}) {
+function api({ birth_year = 1985, avatar_path = null, member = true, removed = null } = {}) {
   const calls = [];
   const server = {
-    profile: { prenom: 'Léa', nom: 'Martin', sex: 'female', classement: '30/1', revision: 1, avatar_path, birth_year, email: 'lea@example.test' },
+    profile: { prenom: 'Léa', nom: 'Martin', sex: 'female', classement: '30/1', revision: 1, avatar_path, birth_year, email: 'lea@example.test',
+      avatar_removed_reason: removed?.reason ?? null, avatar_removed_club: removed?.club ?? null },
     files: new Map(avatar_path ? [[`${avatar_path}-512`, 'image/webp'], [`${avatar_path}-128`, 'image/webp']] : []),
     removed: [], fail: 0, lockedYear: false,
   };
@@ -122,6 +123,8 @@ function loader(mock) {
     if (file.endsWith('/lib/supabase.ts')) return { supabase: mock.supabase };
     if (file.endsWith('/hooks/useAuth.ts')) return { useAuth };
     if (file.endsWith('/contexts/ClubContext.tsx')) return { useClub: () => ({ clubId: 'club-a', club: { name: 'CAC Tennis' } }) };
+    if (file.endsWith('/layout/HeaderActionContext.tsx')) return { useHeaderActionState: () => null, useHeaderSlot: () => ({ setSlot: () => {} }) };
+    if (file.endsWith('/hooks/useClubConfig.ts')) return { useClubConfig: () => ({ config: { brand: {} } }) };
     if (file.endsWith('/lib/coursePush.ts')) return { coursePushSupported: () => false, disableCoursePush: async () => {} };
     if (cache.has(file)) return cache.get(file).exports;
     const module = { exports: {} };
@@ -174,12 +177,14 @@ function toastTimers() {
   };
 }
 
-async function mount(mock) {
+async function mount(mock, entry = '/profil', page = 'pages/ProfilePage.tsx') {
   const load = loader(mock);
-  const Page = load('pages/ProfilePage.tsx').default;
+  const Page = load(page).default;
   const root = createRoot(document.getElementById('root'));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
-  await act(async () => root.render(h(QueryClientProvider, { client }, h(MemoryRouter, { initialEntries: ['/profil'] }, h(Page)))));
+  const { useLocation } = req('react-router-dom');
+  function Probe() { mount.seen = useLocation(); return null; }
+  await act(async () => root.render(h(QueryClientProvider, { client }, h(MemoryRouter, { initialEntries: [entry] }, h(Page), h(Probe)))));
   await flush();
   await flush();
   return { load, close: async () => { await act(async () => root.unmount()); client.clear(); } };
@@ -214,7 +219,7 @@ test('sans photo : pastille, carte « Ajoutez une photo » et ligne Photo ouvren
   try {
     assert.ok(rond().querySelector('svg'), 'pastille appareil photo');
     assert.match(document.body.textContent, /Ajoutez une photo/);
-    assert.doesNotMatch(document.body.textContent, /compos\./, 'pas de promesse sur les compos avant P1-c');
+    assert.match(document.body.textContent, /Vos coéquipiers vous reconnaîtront dans les compos\./, 'promesse rétablie avec P1-c');
     assert.equal(rond().getAttribute('aria-label'), 'Ajouter une photo de profil');
     assert.equal(row('Photo').getAttribute('aria-label'), 'Photo, Ajouter');
     for (const trigger of [() => rond(), () => button('Ajouter'), () => row('Photo')]) {
@@ -575,4 +580,37 @@ test('corbeille : une version laissée par une app fermée part à la prochaine 
     assert.deepEqual(names(mock, 'remove').map((c) => c.names), [[`${stale}-512`, `${stale}-128`]]);
     assert.equal(localStorage.getItem(`avatar-trash:${ME}`), null);
   } finally { await screen.close(); }
+});
+
+// ── P1-c ────────────────────────────────────────────────────────────────
+
+test('P1-c : « Ajouter ma photo » de la fiche rencontre ouvre la feuille une fois, le retour est gardé', async () => {
+  const mock = api();
+  const page = await mount(mock, '/profil?photo=1&returnTo=%2Fmatches-equipes%2Fr');
+  try {
+    assert.ok(dialog()?.hasAttribute('open'), 'feuille ouverte');
+    assert.match(dialog().textContent, /Choisir une photo/);
+    assert.equal(mount.seen.search, '?returnTo=%2Fmatches-equipes%2Fr', 'photo=1 retiré, returnTo gardé');
+  } finally { await page.close(); }
+});
+
+test('P1-c : photo retirée par un club, le motif à la place de l’incitation, jusqu’à la photo suivante', async () => {
+  const mock = api({ removed: { reason: 'Contenu inapproprié', club: 'TC Grisolles' } });
+  const page = await mount(mock);
+  try {
+    assert.match(document.body.textContent, /TC Grisolles a retiré votre photo \(motif : Contenu inapproprié\)\. Vous pouvez en ajouter une autre\./);
+    assert.doesNotMatch(document.body.textContent, /Ajoutez une photo/);
+  } finally { await page.close(); }
+});
+
+test('P1-c : header, le rond de compte porte la photo (128 px) ; mineur en initiales', async () => {
+  for (const [birth_year, photo] of [[1985, true], [YEAR - 15, false]]) {
+    const mock = api({ avatar_path: OLD, birth_year });
+    const page = await mount(mock, '/actu', 'components/layout/AppHeader.tsx');
+    try {
+      const account = document.querySelector('button[aria-label="Mon compte"]');
+      assert.ok(account);
+      assert.equal(account.querySelector('img')?.getAttribute('src') ?? null, photo ? `https://x.test/${OLD}-128?t=1` : null);
+    } finally { await page.close(); }
+  }
 });

@@ -17,9 +17,11 @@ const { QueryClient, QueryClientProvider } = req('@tanstack/react-query');
 const { MemoryRouter, Routes, Route, useLocation } = req('react-router-dom');
 const src = resolve(new URL('../pwa/src', import.meta.url).pathname);
 
-let lineup; let signIns = [];
+let lineup; let signIns = []; let signed = [];
 const mocks = {
   '/lib/supabase.ts': { supabase: {
+    storage: { from: () => ({ createSignedUrls: async names => { signed.push(names);
+      return { data: names.map(path => ({ path, signedUrl: `https://cdn.test/${path}`, error: null })), error: null }; } }) },
     rpc: async name => ({ data: name === 'team_compo_get' ? lineup : [], error: null }),
     auth: { signInWithPassword: async creds => { signIns.push(creds); return { error: null }; } },
   } },
@@ -218,5 +220,23 @@ test('Fiche : avant la rencontre la compo prime, après son heure la photo des f
     assert.match(photo().className, /bg-primary/, 'la photo devient l’action principale');
     assert.doesNotMatch(button('Choisir les joueurs').className, /bg-primary/);
     assert.match(document.body.textContent, /Photographiez les feuilles de match des deux équipes, ou ajoutez les matchs à la main\./);
+  } finally { await unmount(); }
+});
+
+test('Facepile (P1-c) : photos des cartes en un seul appel de signature, 26 px en 128 px, invité en pointillé', async () => {
+  const Summary = load(resolve(src, 'components/matchesEquipes/TeamCompoSummary.tsx')).default;
+  signed = [];
+  const card = (id, preview) => ({ rencontre_id: id, count: 4, is_me: false, preview, updated_at: '' });
+  const a = card('r1', [{ initials: 'JM', prenom: 'Julien', is_guest: false, is_me: true, avatar_path: 'u1/v1', tone: 1 },
+    { initials: 'NF', prenom: 'Nicolas', is_guest: false, is_me: false, avatar_path: null, tone: 2 }]);
+  const b = card('r2', [{ initials: 'CD', prenom: 'Claire', is_guest: false, is_me: false, avatar_path: 'u3/v2', tone: 4 },
+    { initials: 'PG', prenom: 'Paul', is_guest: true, is_me: false, avatar_path: null, tone: null }]);
+  const unmount = await mount(h('div', null, h(Summary, { compo: a }), h(Summary, { compo: b })));
+  try {
+    await act(async () => { await new Promise(r => setTimeout(r, 30)); });
+    assert.deepEqual(signed, [['u1/v1-128', 'u3/v2-128']], 'une page = un appel');
+    assert.deepEqual([...document.querySelectorAll('img')].map(i => i.getAttribute('src')), ['https://cdn.test/u1/v1-128', 'https://cdn.test/u3/v2-128']);
+    assert.ok(document.querySelector('.avatar-ring img'), 'moi : anneau, photo visible');
+    assert.match([...document.querySelectorAll('span')].find(x => x.textContent === 'PG').className, /border-dashed/);
   } finally { await unmount(); }
 });
