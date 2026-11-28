@@ -11,7 +11,7 @@ import {
 import { tidyCase } from '../lib/tenupSiteImport';
 import { dataUrlToBlob, paletteFromUrl, prepareSignupImage, SIGNUP_IMAGE_TYPES } from '../lib/signupImage';
 import Turnstile, { type TurnstileHandle } from '../components/signup/Turnstile';
-import { AlreadyStep, ConfirmStep, FindStep, LogoChoicePanel } from '../components/signup/TenupSteps';
+import { AlreadyStep, ConfirmStep, FindStep } from '../components/signup/TenupSteps';
 import OtpCodeInput from '../components/OtpCodeInput';
 import { CODE_MESSAGES, MAX_CODE_TRIES, resendAnnouncement, resendWait, verifyEmailCode } from '../lib/emailCode';
 import { magicLinkRedirect, requestMagicLink, MAGIC_LINK_MESSAGES } from '../lib/magicLink';
@@ -412,7 +412,6 @@ function Tunnel() {
 
   const position = stepPosition(draft);
   const keepTitle = `Gardez ${(draft.mode === 'tenup' && draft.shortName.trim()) || name || 'votre club'}`;
-  const logoPanel = !mobile && step === 'confirm' && draft.mode === 'tenup' && draft.tenup !== null && tenupLogo(draft.tenup, draft.logoChoice).retouched;
 
   return (
     <div className="fl">
@@ -444,7 +443,8 @@ function Tunnel() {
 
           {step === 'confirm' && draft.tenup && (
             <ConfirmStep draft={{ ...draft, tenup: draft.tenup }} update={update} title={title} error={alert}
-              slugCheck={slugCheck} setSlugCheck={setSlugCheck} onConfirm={() => go('account')} onNotMine={notMine} mobile={mobile}
+              slugCheck={slugCheck} setSlugCheck={setSlugCheck} onConfirm={() => go('account')} onNotMine={notMine}
+              onPickPhoto={event => void pickImage(event, 'photo')} photoBusy={busy}
               teams={teams?.id === draft.tenup.tenup_club_id ? teams.count : null} />
           )}
 
@@ -665,12 +665,6 @@ function Tunnel() {
           )}
         </section>
 
-        {/* W3 : sur ordinateur, l'écran 02 montre le logo retouché à la place de l'aperçu (maquette 07b). */}
-        {logoPanel ? (
-          <section className="fl-preview fl-preview-logo" aria-label="Votre logo">
-            <LogoChoicePanel tenup={draft.tenup!} choice={draft.logoChoice} onChange={logoChoice => update({ logoChoice })} />
-          </section>
-        ) : (
         <section className={`fl-preview${preview.open ? ' open' : ''}`} data-tab={preview.tab} aria-label="Aperçu de votre club"
           style={{ backgroundImage: `radial-gradient(ellipse 60% 55% at 70% 0%, ${alpha(draft.color, 0.32)}, transparent 70%), radial-gradient(ellipse 50% 40% at 10% 100%, ${alpha(draft.color, 0.16)}, transparent 70%)` }}>
           <div className="fl-preview-top">
@@ -694,7 +688,6 @@ function Tunnel() {
             <div className="fl-app-slot"><AppPreview data={previewData} /></div>
           </div>
         </section>
-        )}
       </main>
     </div>
   );

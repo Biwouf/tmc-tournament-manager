@@ -40,8 +40,9 @@ export function extractTenupClubHome(document) {
 }
 
 /** Onboarding Ten'Up d'abord (lecture d'identité) : la page est-elle bien celle d'un club (JSON-LD
- * `SportsActivityLocation`, sinon « introuvable »), et combien de terrains annoncent ses cartes
- * « Installations » (« 11 terrains », une carte par installation ; `null` sans carte). */
+ * `SportsActivityLocation`, sinon « introuvable »), combien de terrains annoncent ses cartes
+ * « Installations » (« 11 terrains », une carte par installation ; `null` sans carte) et la photo
+ * de la première carte (repli quand le JSON-LD n'a pas d'image, Balma 28/11/2026 ; `''` sans photo). */
 export function extractTenupClubIdentity(document) {
   const text = (el) => el?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
   const found = [...document.querySelectorAll('script[type="application/ld+json"]')].some((script) => {
@@ -49,7 +50,11 @@ export function extractTenupClubIdentity(document) {
   });
   const counts = [...document.querySelectorAll('main [data-slot="badge"] p')]
     .map((p) => /^(\d+)\s+terrains?$/.exec(text(p))).filter(Boolean).map((m) => Number(m[1]));
-  return { found, courts: counts.length ? counts.reduce((a, b) => a + b, 0) : null };
+  const photo = [...document.querySelectorAll('main img[alt]')].find((img) => /^Photo de l.installation/.test(img.getAttribute('alt')));
+  // Seule une image du CMS des clubs passe la validation de l'Edge : sinon rien, plutôt qu'un profil refusé.
+  const src = photo?.getAttribute('src') ?? '';
+  const cms = (() => { try { const u = new URL(src); return u.protocol === 'https:' && u.hostname === 'cmsclub.fft.fr' && !u.port && src.length <= 500; } catch { return false; } })();
+  return { found, courts: counts.length ? counts.reduce((a, b) => a + b, 0) : null, photo: cms ? src : '' };
 }
 
 /** « Équipe & contact » : only the « Équipe dirigeante » (the board). Teachers and volunteers

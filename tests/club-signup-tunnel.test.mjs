@@ -655,7 +655,7 @@ test('P1 écran 01 : envoi vide ou mauvais lien → message sous le champ, focus
   } finally { await t.unmount(); }
 });
 
-test('P1 écran 01 : lecture en cours — bouton occupé, champ en lecture seule, ligne d’attente après 3 s', async () => {
+test('P1 écran 01 : lecture en cours — bouton occupé, champ en lecture seule, étapes de lecture positives', async () => {
   let release;
   const t = await renderTunnel({ turnstileToken: 'jeton', respond: network({ lookup: () => new Promise(r => { release = () => r(json(200, MOISSAC)); }) }) });
   try {
@@ -669,8 +669,11 @@ test('P1 écran 01 : lecture en cours — bouton occupé, champ en lecture seule
     const status = t.container.querySelector('.fl-slow');
     assert.equal(status.getAttribute('role'), 'status');
     assert.equal(status.textContent, '');
-    await t.settle(3100);
-    assert.equal(status.textContent, 'Ten’Up met un peu de temps à répondre…');
+    await t.settle(1600);
+    assert.equal(status.textContent, 'Nous ouvrons la page de votre club sur Ten’Up…');
+    await t.settle(3500);
+    assert.equal(status.textContent, 'Nous récupérons votre logo et la photo du club…');
+    assert.doesNotMatch(t.container.textContent, /trop de temps|met un peu de temps/);
     await t.act(async () => release());
     await t.settle(10);
     assert.match(t.container.textContent, /C’est bien votre club\u00a0\?/);
@@ -982,23 +985,23 @@ test('W3 mobile : retouché par défaut, ligne avant / après, bascule au clavie
   } finally { await t.unmount(); }
 });
 
-test('W3 ordinateur : panneau « Nous avons retouché votre logo » à la place de l’aperçu ; rien quand le logo n’a pas été modifié', async () => {
+test('W3 ordinateur : ligne « Logo retouché » dans le formulaire, l’aperçu du site reste à droite et suit la couleur ; rien quand le logo n’a pas été modifié', async () => {
   const t = await renderTunnel({ turnstileToken: 'jeton', respond: network({ lookup: () => json(200, MOISSAC_W3) }) });
   try {
     await t.type('fl-tenup-url', LINK, { paste: true });
     await t.click(t.button('Trouver mon club'));
     await t.settle();
-    assert.equal(t.container.querySelector('.fl-logo-row'), null, 'pas de ligne sur ordinateur');
-    const panel = t.container.querySelector('.fl-logo-panel');
-    assert.ok(panel);
-    assert.match(panel.textContent, /Le logo Ten’Up fait 200 × 200 px, sur un carré noir\. Nous l’avons détouré, recadré et agrandi, sans toucher au dessin\./);
-    assert.match(panel.textContent, /L’original reste disponible dans Configuration › Identité\./);
-    const radios = [...panel.querySelectorAll('[role="radiogroup"] [role="radio"]')];
-    assert.deepEqual(radios.map(r => r.querySelector('strong').textContent), ['Original Ten’Up', 'Retouché · utilisé ✓']);
-    assert.match(radios[0].textContent, /JPEG 200 px · fond noir/);
-    await t.click(radios[0]);
+    const row = t.container.querySelector('.fl-logo-row');
+    assert.ok(row, 'la ligne, comme sur mobile');
+    assert.equal(t.container.querySelector('.fl-logo-panel'), null, 'plus de panneau à la place de l’aperçu');
+    assert.ok(t.container.querySelector('.fl-preview .fl-site-slot'), 'aperçu du site affiché');
+    const radios = [...row.querySelectorAll('[role="radiogroup"] [role="radio"]')];
+    assert.deepEqual(radios.map(r => r.textContent), ['Retouché', 'Original']);
+    await t.click(radios[1]);
     assert.equal(t.container.querySelector('.fl-card-logo img').getAttribute('src'), MOISSAC.logo_url);
-    assert.match(panel.querySelector('[aria-checked="true"]').textContent, /Original Ten’Up · utilisé ✓/);
+    const swatch = t.container.querySelector('.fl-swatches [role="radio"][aria-checked="false"]');
+    await t.click(swatch);
+    assert.ok(t.container.querySelector('.fl-preview .fl-site-slot'), 'toujours là après le choix de couleur');
   } finally { await t.unmount(); }
 
   for (const lookup of [{ ...MOISSAC, logo_verdict: 'unchanged' }, { ...MOISSAC, logo_verdict: 'monogram' }]) {
@@ -1019,6 +1022,22 @@ test('W3 ordinateur : panneau « Nous avons retouché votre logo » à la place 
       await u.settle(10);
       assert.equal(u.requests.find(r => r.kind === 'signup').form.get('logo_variant'), null, 'rien à choisir');
     } finally { await u.unmount(); }
+  }
+});
+
+test('écran 02 : photo du club toujours modifiable — « Ajouter » sans photo Ten’Up, « Changer » sinon', async () => {
+  const { banner_url: _b, ...noBanner } = MOISSAC;
+  for (const [lookup, label] of [[MOISSAC, 'Changer la photo'], [noBanner, 'Ajouter une photo']]) {
+    const t = await renderTunnel({ turnstileToken: 'jeton', respond: network({ lookup: () => json(200, lookup) }) });
+    try {
+      await t.type('fl-tenup-url', LINK, { paste: true });
+      await t.click(t.button('Trouver mon club'));
+      await t.settle();
+      const pick = t.container.querySelector('.fl-card-photo');
+      assert.equal(pick.textContent, label);
+      const input = pick.querySelector('input[type="file"]');
+      assert.match(input.getAttribute('accept'), /image\/webp/);
+    } finally { await t.unmount(); }
   }
 });
 

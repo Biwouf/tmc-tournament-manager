@@ -1018,7 +1018,7 @@ en mode lien). Le parcours `admin.feelike.pro` via `/etc/hosts` reste à passer.
 | Cache `tenup_lookup_cache` de moins de 24 h | `200`, `cached: true`, `read_at` = date de la lecture d'origine ; ni lecture ni décompte |
 | `tenup_lookup_throttle` : 20 lectures / h / IP (empreinte SHA-256 de `cf-connecting-ip`, réécrit par Cloudflare ; `x-forwarded-for` seulement à défaut — `_shared/client-ip.ts`, aussi utilisé par `club-signup`) | `429 throttled` |
 | Worker `kind: 'club-identity'` (page « Le club » seule, budget 8 s), délai client 10 s | `404 not_found` (404 Ten'Up, page sans JSON-LD) ; `504 tenup_unavailable` (délai, Queue-it, worker occupé ou en erreur, réponse hors schéma, worker non configuré) |
-| Logo et bandeau copiés de `cmsclub.fft.fr` dans `content-images/_lookup/<id>/<ts>-logo.<ext>` et `-banner` (signature PNG / JPEG / WebP, ≤ 5 Mo) | image illisible : champ absent, pas d'erreur |
+| Logo et bandeau copiés de `cmsclub.fft.fr` dans `content-images/_lookup/<id>/<ts>-logo.<ext>` et `-banner` (signature PNG / JPEG / WebP, ≤ 5 Mo). Sans image dans le JSON-LD, le bandeau est la photo de la première carte « Installations » de la même page (`installation_image`, image `cmsclub` seulement ; Balma, 28/11/2026) | image illisible : champ absent, pas d'erreur |
 
 Réponse (`LookupResult` du brief §4.3) : `ok`, `tenup_club_id`, `name` (tel quel Ten'Up),
 `street?`, `postal_code?`, `city?`, `sports`, `courts?` (total des cartes « Installations »),
@@ -1101,7 +1101,7 @@ lance pas la lecture. Turnstile invisible (`interaction-only`) : envoyé avant l
 
 | Réponse | Rendu |
 |---|---|
-| en cours | « Recherche de votre club… » + spinner, `aria-busy`, champ en lecture seule ; après 3 s, `role="status"` « Ten’Up met un peu de temps à répondre… » |
+| en cours | « Recherche de votre club… » + spinner, `aria-busy`, champ en lecture seule ; ligne `role="status"` qui avance (1,5 s « Nous ouvrons la page de votre club sur Ten’Up… », 5 s logo et photo, 9 s retouche du logo, 14 s « Presque prêt… » ; retours du 28/11/2026, plus de « ça traîne ») |
 | `200` libre | 02 |
 | `200` `already_on_feelike` | 01b |
 | `404` | message + « Saisir à la main » |
@@ -1192,12 +1192,12 @@ réponse gagnent `logo_verdict`, `logo_clean_url` / `logo_clean_path`, `logo_var
 inchangée.
 
 **Écran 02** : la pastille montre `avatar-256` (retouché) ou l'original selon `draft.logoChoice`
-(`clean` par défaut, gardé au rechargement) ; couleurs tirées de `logo_palette`. Mobile (< 720 px) :
+(`clean` par défaut, gardé au rechargement) ; couleurs tirées de `logo_palette`. Mobile et ordinateur :
 sous la carte, vignettes avant → après, « Logo retouché pour l’app » + ce qui a été fait
 (`logoChangesText` : « Fond noir retiré, recadré et net. »), bascule `Retouché | Original`
-(`role="radiogroup"`, un arrêt de tabulation, flèches). Ordinateur : le panneau « Nous avons retouché
-votre logo pour l’app » remplace l'aperçu (deux cartes radio Original / Retouché, puces, icône
-Android avant / après). Rien quand le logo n'a pas été modifié ; monogramme → initiales, rien
+(`role="radiogroup"`, un arrêt de tabulation, flèches). Depuis le 28/11/2026, plus de panneau
+« Nous avons retouché votre logo » à la place de l'aperçu sur ordinateur : l'aperçu du site reste
+visible et suit la couleur choisie. Rien quand le logo n'a pas été modifié ; monogramme → initiales, rien
 non plus. Le choix suit dans l'aperçu (03) et part dans `club-signup` (`logo_variant`), seulement
 quand le logo a été retouché.
 
@@ -1323,7 +1323,8 @@ tentative par seconde dans ses 10 s) quand le worker répond 429 ; la lecture «
 
 **Écran 04** (`AppReadyStep`, étape `equipes` d'un club dont `tenup_club_id` est connu ; sinon l'étape
 d'avant) : lecture d'office, « N équipes trouvées dans M championnats. Importer mes équipes · Choisir »,
-`progressbar` « Import des équipes · N sur M » (dite toutes les 15 s au plus), aperçu compact de 3
+`progressbar` « Import des équipes · N sur M » (dite toutes les 15 s au plus) et, dessous, « Voir le
+détail » (`details`) qui liste chaque équipe et son état (28/11/2026), aperçu compact de 3
 rencontres visible sans clic sous 720 px, « Quand vous voulez » (affiche, site — coché s'il est publié —,
 bureau), « Partager l'app » (fenêtre de §12 ; **secondaire tant qu'aucune équipe n'est importée**),
 « Aller au tableau de bord » (étape faite si des équipes existent, puis `finished_at`). Chapô :
@@ -1344,3 +1345,19 @@ un code d'une autre longueur ne se saisit pas) ; redéployer `club-signup`, `sen
 `tenup-lookup`, `contact-form`, `course-email-dispatch`, `signup-email-dispatch` ; BO. Contrôle : envoyer
 un code, attendre 10 min 30, vérifier le refus. `LOOKUP_HMAC_SECRET` existe déjà ; sans lui, pas de
 jeton de reprise.
+
+### 14.10 Retours sur le tunnel (28/11/2026, `feat/onboarding-retours`)
+
+- **Lecture Ten'Up** : la ligne `role="status"` avance (page du club, logo et photo, retouche du logo,
+  « Presque prêt ») au lieu d'un « Ten’Up met un peu de temps à répondre » affiché à chaque lecture.
+- **Écran 02** : `LogoChoiceRow` sous la carte sur tous les écrans, l'aperçu du site reste à droite
+  (`LogoChoicePanel` retiré). Pastille « Ajouter une photo » / « Changer la photo » toujours présente
+  sur le bandeau : le fichier (`prepareSignupImage`) part en `photo` et l'emporte sur le bandeau lu
+  (règle déjà en place dans `club-signup`).
+- **Photo** : repli sur la photo d'installation de la page « Le club » (worker `club-identity` →
+  `installation_image`, `tenup-lookup` s'en sert quand `banner` est vide). Worker à redéployer.
+- **Import des équipes** (écran 04) : « Voir le détail » sous la barre.
+- **Vos affiches** : on coche au calme ; la story, l'affiche et le résumé ne suivent qu'à « Appliquer »
+  (ou « Fermer »), une vidéo déjà encodée reste valable tant que rien n'est appliqué.
+- **Dernière étape** : « Prochaine étape : l’aperçu de votre site, à relire avant de le publier, puis
+  votre bureau. »

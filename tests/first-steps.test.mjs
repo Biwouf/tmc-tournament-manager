@@ -674,6 +674,13 @@ test('onboarding P2: one tap imports, progress « N sur M », encounters appear 
   assert.equal(bar.getAttribute('aria-labelledby'), 'fs-import-label');
   assert.equal(document.getElementById('fs-import-label').textContent, 'Import des équipes · 2 sur 2');
   assert.deepEqual(['aria-valuemin', 'aria-valuemax', 'aria-valuenow'].map(a => bar.getAttribute(a)), ['0', '2', '2']);
+  // Retours du 28/11/2026 : « Voir le détail » sous la barre, équipe par équipe.
+  const detail = document.querySelector('.fs-import-detail');
+  assert.equal(detail.querySelector('summary').textContent, 'Voir le détail');
+  const lines = [...detail.querySelectorAll('li')].map(li => li.textContent);
+  assert.equal(lines.length, 2, 'every team, not only the failures');
+  assert.match(lines[0], /^✓TC ALPHA 1 · Pyrénées Interclubs2 rencontres créées$/);
+  assert.match(lines[1], /^!TC ALPHA 3 · .*Équipe introuvable dans la poule/);
   assert.deepEqual(events(), [['teams_import_started', {}], ['teams_imported', { count: 1 }]]);
   // TC ALPHA 3 n'est pas dans la poule simulée : un échec, avec sa reprise.
   assert.match(text(), /TC ALPHA 3 · Pyrénées InterclubsÉquipe introuvable dans la poule/);
@@ -832,6 +839,9 @@ test('posters (W1): the story preview plays at once, 3 s of preview complete the
     assert.equal(document.querySelector('.fs-poster img').getAttribute('src'), bg.image);
     await act(async () => document.querySelectorAll('.fs-choice input')[1].click()); await flush();
     assert.match(text(), /2 \/ 8 sélectionnées/);
+    // Retours du 28/11/2026 : la story ne suit qu'au clic sur « Appliquer ».
+    assert.match(text(), /avec votre rencontre de /, 'not applied yet');
+    await click('Appliquer'); await flush();
     assert.match(text(), /avec vos 2 rencontres de \p{L}+ et \p{L}+\./u);
     assert.equal(document.querySelectorAll('.fs-poster .va-cell').length, 2);
     // 3 s d'aperçu : étape terminée, sans encodage ni affiche.
@@ -866,11 +876,16 @@ test('posters (W1): the story preview plays at once, 3 s of preview complete the
     assert.match(downloads()[2], /^affiche-rencontres-\d{4}-\d{2}-\d{2}\.jpg$/);
     assert.equal(log.filter(l => l[0] === 'download')[2][2], JPEG.slice(0, 16));
     assert.deepEqual(events().slice(-1), [['poster_generated', {}]]);
+    // « Appliquer » a fermé la liste ; rouverte, les actions restent à l'écran.
+    assert.ok(!buttonNamed('Télécharger l’affiche (image)').closest('.fs-sticky'), 'list closed: not sticky');
+    await click('Modifier');
     assert.ok(buttonNamed('Télécharger l’affiche (image)').closest('.fs-sticky'), 'actions stay on screen');
     assert.ok(!buttonNamed('Publier en actu'), 'no actu from the first steps');
     assert.equal(db.actus.length, 0);
-    // Une nouvelle coche invalide la vidéo encodée.
+    // Une coche seule ne touche pas la vidéo encodée ; appliquée, elle l'invalide.
     await act(async () => document.querySelectorAll('.fs-choice input')[1].click()); await flush();
+    assert.ok(buttonNamed('Télécharger · MP4, 3 Mo'), 'not applied: the encoded video stays');
+    await click('Appliquer'); await flush();
     assert.ok(buttonNamed('Télécharger la vidéo · MP4'), 'stale video dropped');
     assert.match(text(), /Votre story du week-end, déjà en route\./);
     await click('Suivant : première actu →');
