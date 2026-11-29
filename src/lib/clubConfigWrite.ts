@@ -1006,16 +1006,37 @@ function formatIssue(group: GroupSpec, issue: { path: PropertyKey[]; message: st
   return `« ${item?.label ?? String(head)} » ${issue.message}.`;
 }
 
+/**
+ * Message affiché SOUS le champ fautif (brief admin du site, « erreurs au champ ») : le libellé
+ * est déjà à côté, on ne le répète pas, et on donne la correction attendue (WCAG 3.3.3).
+ */
+function fieldIssueMessage(message: string): string {
+  if (message === 'est obligatoire') return 'Ce champ est obligatoire.';
+  if (message === 'n’est pas un montant valide') return 'Chiffres seulement. Exemple : 250';
+  return `Cette valeur ${message}.`;
+}
+
 export type ValidationResult =
   | { valid: true; value: GroupValue }
-  | { valid: false; errors: string[] };
+  | {
+      valid: false;
+      errors: string[];
+      /** Une erreur par champ, au chemin de l'état du panneau : `hero_title`, `partners.0.logo`.
+       *  Le premier problème d'un champ l'emporte. */
+      fieldErrors: Record<string, string>;
+    };
 
 /** Exposée à part pour valider AVANT d'uploader : inutile d'envoyer une image au Storage
  *  pour un panneau que l'écriture refusera. */
 export function validateClubConfigGroup(group: GroupSpec, value: GroupValue): ValidationResult {
   const parsed = groupSchema(group).safeParse(value);
   if (parsed.success) return { valid: true, value: parsed.data as GroupValue };
-  return { valid: false, errors: parsed.error.issues.map((issue) => formatIssue(group, issue)) };
+  const fieldErrors: Record<string, string> = {};
+  for (const issue of parsed.error.issues) {
+    const path = issue.path.map(String).join('.');
+    fieldErrors[path] ??= fieldIssueMessage(issue.message);
+  }
+  return { valid: false, errors: parsed.error.issues.map((issue) => formatIssue(group, issue)), fieldErrors };
 }
 
 // ── Lecture → état de formulaire ─────────────────────────────────────────────

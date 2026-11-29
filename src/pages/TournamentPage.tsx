@@ -11,6 +11,13 @@ import { supabase } from '../lib/supabase';
 import { useClub } from '../contexts/ClubContext';
 import { formatIsoDateFr } from '../lib/dates';
 import PageHeader from '../components/layout/PageHeader';
+import SaveBar, { type SaveBarLabels } from '../components/ui/SaveBar';
+
+const TOURNAMENT_SAVE_LABELS: SaveBarLabels = {
+  dirty: () => 'Modifications non sauvegardées',
+  publish: 'Sauvegarder',
+  publishing: 'Sauvegarde...',
+};
 
 interface Props {
   user: User;
@@ -238,20 +245,11 @@ export default function TournamentPage({ user }: Props) {
         </div>
       </footer>
 
-      {isDirty && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 shadow-lg backdrop-blur lg:left-[var(--sidebar-w,0px)]">
-          <div className="container mx-auto flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-            <p className="text-sm text-foreground">Modifications non sauvegardées</p>
-            <button
-              onClick={handleSave}
-              disabled={saving}
-              className="inline-flex items-center rounded-lg bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {saving ? 'Sauvegarde...' : 'Sauvegarder'}
-            </button>
-          </div>
-        </div>
-      )}
+      <SaveBar
+        state={!isDirty ? 'clean' : saving ? 'saving' : 'dirty'}
+        onPublish={handleSave}
+        labels={TOURNAMENT_SAVE_LABELS}
+      />
     </div>
   );
 }

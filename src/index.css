@@ -92,6 +92,12 @@
     @apply border-border;
   }
 
+  /* Un champ atteint au clavier ne passe jamais sous la barre d'enregistrement fixe
+     (`SaveBar` publie sa hauteur tant qu'elle est visible ; WCAG 2.4.11). */
+  html {
+    scroll-padding-bottom: var(--savebar-h, 0px);
+  }
+
   body {
     @apply bg-background text-foreground antialiased;
     font-family: "Manrope", "Segoe UI", sans-serif;
