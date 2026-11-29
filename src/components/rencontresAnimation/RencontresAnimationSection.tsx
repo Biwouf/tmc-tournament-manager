@@ -23,7 +23,7 @@ const PREVIEW_H = 560;
 
 export default function RencontresAnimationSection({ ready, fileName, exportRequest, ...input }: Props) {
   const video = useRencontresVideo(input);
-  const { tl, storyParts, palette, texts, assets, fontsReady, encoderOk, exporting, progress, exportError, canExport } = video;
+  const { tl, storyParts, palette, texts, assets, fontsReady, encoderOk, exporting, progress, exportError, canExport, compoLoading } = video;
   const [T, setT] = useState(0);
   const [playing, setPlaying] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   /** Étape de la publication en story, affichée sous le bouton. */
@@ -92,7 +92,7 @@ export default function RencontresAnimationSection({ ready, fileName, exportRequ
 
   // Export demandé par le panneau : on attend l'affiche, les polices, les images et la détection de
   // l'encodeur, puis on le lance une fois (ou le message « navigateur non compatible » s'affiche).
-  const settled = ready && !!assets && fontsReady && encoderOk !== null && !exporting;
+  const settled = ready && !!assets && fontsReady && encoderOk !== null && !exporting && !compoLoading;
   const runRequestedExport = useEffectEvent(() => {
     handledRequest.current = exportRequest;
     if (!encoderOk) return;
@@ -121,7 +121,11 @@ export default function RencontresAnimationSection({ ready, fileName, exportRequ
     <div ref={rootRef} className="rounded-xl border border-border bg-card p-5 space-y-4">
       <div>
         <h2 className="text-lg leading-7 font-semibold tracking-tight text-foreground">Animation vidéo</h2>
-        <p className="text-sm text-muted-foreground">Story 1080 × 1920 : une date par jour, 3 rencontres au plus par écran, récap si elles en occupent plusieurs.</p>
+        <p className="text-sm text-muted-foreground">
+          {input.compo
+            ? 'Story 1080 × 1920 : une date par jour, puis un écran par rencontre avec sa compo, récap s’il y a plusieurs rencontres.'
+            : 'Story 1080 × 1920 : une date par jour, 3 rencontres au plus par écran, récap si elles en occupent plusieurs.'}
+        </p>
       </div>
 
       <div className="flex flex-col items-start gap-3">
@@ -155,6 +159,7 @@ export default function RencontresAnimationSection({ ready, fileName, exportRequ
           )}
         </div>
         {partsNote && canPublishStory && !exporting && <p className="text-xs text-muted-foreground">{partsNote}</p>}
+        {compoLoading && <p className="text-xs text-muted-foreground">Chargement des compos…</p>}
         {storyStep && <p className="text-sm font-medium">{storyStep}</p>}
         {progress && (
           <div className="max-w-xl space-y-1">

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import vm from 'node:vm';
-import { buildRencontresTimeline, buildRencontresStoryParts, shareableStory, splitOpponent, dayParts, toAnimRencontre } from '../src/components/rencontresAnimation/timeline.ts';
+import { buildRencontresTimeline, buildRencontresStoryParts, shareableStory, splitOpponent, dayParts, toAnimRencontre, lineupSeconds } from '../src/components/rencontresAnimation/timeline.ts';
+import { sortByRanking } from '../shared/tennisRankings.ts';
 
 let id = 0;
 const r = (date, time, opponent, location = 'home', extra = {}) => ({
@@ -111,6 +112,93 @@ test('Onboarding (W1): under 30 s the whole story is shared; above, only the fir
   assert.deepEqual(first.tl.days.map((d) => d.date), ['2026-11-21']);
   assert.ok(first.tl.total <= 30);
   assert.equal(first.fullSeconds, buildRencontresTimeline(eight).total);
+});
+
+const player = (firstName, lastName, ranking, isCaptain = false) => ({ firstName, lastName, ranking, isCaptain });
+const squad = (n) => Array.from({ length: n }, (_, i) => player(`P${i}`, `NOM${i}`, '15/2'));
+const withCompo = (ms, n = 3) => ms.map((m) => ({ ...m, compo: squad(n) }));
+
+test('Rankings sort from best to worst: -15 … 0, 1/6 … 15, 15/1 … 40, NC, then unranked', () => {
+  const order = ['-15', '-4/6', '-2/6', '0', '1/6', '5/6', '15', '15/1', '15/5', '30', '30/1', '30/5', '40', 'NC'];
+  const shuffled = [...order].reverse().flatMap((r, i) => (i === 3 ? [null, r, ''] : [r]));
+  assert.deepEqual(sortByRanking(shuffled, (r) => r), [...order, null, '']);
+  assert.deepEqual(sortByRanking(['nc', ' 15/1 ', 'Top', '40/1', '40'], (r) => r), ['Top', ' 15/1 ', '40', '40/1', 'nc']);
+  // tri stable : à classement égal, l'ordre reçu (par nom, `team_compo_get`) est gardé
+  const ps = [player('A', 'ALPHA', '30'), player('B', 'BRAVO', '15'), player('C', 'CHARLIE', '30')];
+  assert.deepEqual(sortByRanking(ps, (p) => p.ranking).map((p) => p.lastName), ['BRAVO', 'ALPHA', 'CHARLIE']);
+});
+
+test('Compo off: the story is the current one, whatever compo data the matches carry', () => {
+  const day = (date, n) => Array.from({ length: n }, (_, i) => r(date, '09:00', `CLUB${i} TC 1`));
+  for (const ms of [day('2026-11-08', 1), day('2026-11-08', 3), [...day('2026-11-07', 3), ...day('2026-11-08', 3)], [...day('2026-11-14', 4), ...day('2026-11-15', 4)]]) {
+    const base = buildRencontresTimeline(ms);
+    assert.deepEqual(buildRencontresTimeline(withCompo(ms)), base);
+    assert.deepEqual(buildRencontresTimeline(withCompo(ms), { compo: false }), base);
+    assert.deepEqual(base.lineups, []);
+    assert.ok(base.days.every((d) => d.matches.every((m) => !('players' in m))));
+    assert.deepEqual(buildRencontresStoryParts(withCompo(ms)), buildRencontresStoryParts(ms));
+  }
+  // repères de la story d'origine (2 jours de 3) : cartes, balayages, durée
+  const tl = buildRencontresTimeline([...day('2026-11-07', 3), ...day('2026-11-08', 3)]);
+  assert.deepEqual(tl.cards.map((c) => +c.s.toFixed(2)), [3.2, 3.7, 4.2, 12, 12.5, 13]);
+  assert.deepEqual(tl.wipes.map((w) => +w.toFixed(2)), [9.7, 18.5, 25.5]);
+  assert.equal(tl.total.toFixed(1), '30.2');
+});
+
+test('Compo on: one screen per match, 0.7 + 0.28 × players + 3.6 s, 2.9 s without compo, 0.3 s wipe before each', () => {
+  assert.equal(lineupSeconds(3).toFixed(2), '5.14');
+  assert.equal(lineupSeconds(0), 2.9);
+  const one = buildRencontresTimeline(withCompo([r('2026-11-29', '14:00', 'A TC 1')]), { compo: true });
+  assert.deepEqual(one.cards, []);
+  assert.equal(one.lineups.length, 1);
+  const [L] = one.lineups;
+  // la grosse date (0,9 → 2,9 s) : le balayage part à 2,8 s, pendant sa réduction
+  assert.deepEqual([one.days[0].compact, one.wipes[0], +L.start.toFixed(2), +(L.end - L.start).toFixed(2)], [2.9, 2.8, 3.1, 5.14]);
+  assert.equal(L.dayLabel, 'Dimanche 29 novembre');
+  assert.equal(one.recap, null);
+  assert.equal(one.total.toFixed(2), '12.94');
+
+  const none = buildRencontresTimeline([r('2026-11-29', '14:00', 'A TC 1'), r('2026-11-29', '09:00', 'B TC 1')], { compo: true });
+  assert.deepEqual(none.lineups.map((l) => [l.m.opp.name, l.m.time, l.m.players, +(l.end - l.start).toFixed(2)]), [['B', '9h', [], 2.9], ['A', '14h', [], 2.9]]);
+  assert.ok(none.recap, 'two match screens: recap');
+  assert.deepEqual(none.lineups.map((l) => +l.start.toFixed(2)), [3.1, 6.3]);
+});
+
+test('Compo on: players sorted by ranking, guests by first name, captain kept', () => {
+  const m = { ...r('2026-11-29', '09:00', 'A TC 1'), compo: [player('Léa', 'MARTIN', '30/1'), player('Zoé', '', null), player('Ana', 'DURAND', '15/3', true)] };
+  const tl = buildRencontresTimeline([m], { compo: true });
+  assert.deepEqual(tl.lineups[0].m.players, [
+    { first: 'Ana', last: 'DURAND', rank: '15/3', captain: true },
+    { first: 'Léa', last: 'MARTIN', rank: '30/1', captain: false },
+    { first: 'Zoé', last: '', rank: '', captain: false },
+  ]);
+  // le récap reprend les mêmes joueurs (visages)
+  const two = buildRencontresTimeline([m, r('2026-11-29', '14:00', 'B TC 1')], { compo: true });
+  assert.deepEqual(two.recap.items.filter((it) => it.type === 'row').map((it) => it.m.players.length), [3, 0]);
+});
+
+test('Compo on, Facebook story: split between two match screens, each part opening on its day', () => {
+  // 4 rencontres de 4 joueurs le même jour : 37 s → 2 parties de 2 écrans
+  const four = withCompo(['09:00', '09:00', '14:00', '14:00'].map((t, i) => r('2026-11-29', t, `CLUB${i} TC 1`)), 4);
+  assert.ok(buildRencontresTimeline(four, { compo: true }).total > 30);
+  const parts = buildRencontresStoryParts(four, undefined, { compo: true });
+  assert.equal(parts.length, 2);
+  assert.ok(parts.every((p) => p.total <= 30 && p.days.length === 1 && p.days[0].start === 0.9 && p.cards.length === 0));
+  assert.deepEqual(parts.map((p) => p.lineups.map((l) => l.m.opp.name)), [['CLUB0', 'CLUB1'], ['CLUB2', 'CLUB3']]);
+
+  // deux jours : aucune partie ne commence sans l'intro de son jour
+  const twoDays = withCompo([...['09:00', '14:00', '16:00'].map((t, i) => r('2026-11-28', t, `S${i} TC 1`)), ...['09:00', '14:00'].map((t, i) => r('2026-11-29', t, `D${i} TC 1`))], 4);
+  const p2 = buildRencontresStoryParts(twoDays, undefined, { compo: true });
+  assert.ok(p2.length >= 2);
+  assert.deepEqual(p2.flatMap((p) => p.lineups.map((l) => l.m.opp.name)), ['S0', 'S1', 'S2', 'D0', 'D1']);
+  for (const p of p2) {
+    assert.ok(p.total <= 30);
+    for (const d of p.days) assert.ok(p.lineups.filter((l) => l.dayLabel === d.label).every((l) => l.start > d.start));
+  }
+
+  // partage W1 : la première partie, avec la durée de la vidéo entière
+  const share = shareableStory(four, undefined, { compo: true });
+  assert.deepEqual([share.parts, share.tl, share.fullSeconds], [2, parts[0], buildRencontresTimeline(four, { compo: true }).total]);
 });
 
 // `encodeAnimation.ts` sans navigateur : WebCodecs, canvas et muxer simulés, rendu neutralisé.

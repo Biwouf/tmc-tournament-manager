@@ -43,6 +43,8 @@ export default function PosterPanel({
   const [genStatus, setGenStatus] = useState<'idle' | 'loading' | 'done'>('idle');
   /** « Générer aussi la vidéo » (pleine page) : coché par défaut, l'export suit la génération. */
   const [withVideo, setWithVideo] = useState(true);
+  /** « Afficher la compo » dans la story : un écran par rencontre avec ses joueurs. */
+  const [withCompo, setWithCompo] = useState(true);
   const [videoRequest, setVideoRequest] = useState(0);
   const [dataUrl, setDataUrl] = useState<string | null>(null);
   const posterRef = useRef<HTMLDivElement>(null);
@@ -117,6 +119,12 @@ export default function PosterPanel({
         <label className="mt-2 flex items-center gap-2 text-sm">
           <input type="checkbox" checked={withVideo} onChange={(e) => setWithVideo(e.target.checked)} />
           Générer aussi la vidéo dans la foulée
+        </label>
+      )}
+      {!onClose && (
+        <label className="mt-1 flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={withCompo} onChange={(e) => setWithCompo(e.target.checked)} />
+          Afficher la compo dans la vidéo
         </label>
       )}
 
@@ -257,6 +265,7 @@ export default function PosterPanel({
             homeName={config.brand.city || config.brand.short_name || config.brand.name}
             fileName={`story-rencontres-${weekendFileDate(weekend)}`}
             exportRequest={videoRequest}
+            compo={withCompo}
           />
         </div>
       )}

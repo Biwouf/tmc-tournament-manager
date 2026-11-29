@@ -3,7 +3,9 @@
 // (`RencontresAnimationSection`, avec lecteur et publication Facebook) et par l'étape « Vos
 // affiches » des premiers pas (aperçu animé et partage à 4 Mb/s depuis W1) : une seule implémentation.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { TeamMatch } from '../../types';
+import { useClub } from '../../contexts/ClubContext';
+import { fetchLineup } from '../../lib/teamLineup';
+import type { TeamMatch, TeamMatchPlayer } from '../../types';
 import { toBitmap } from '../programmeAnimation/bitmaps';
 import { ExportCancelled, exportMp4, pickEncoderConfig } from '../programmeAnimation/exportMp4';
 import { loadAnimationFonts } from '../programmeAnimation/fonts';
@@ -22,6 +24,8 @@ export type RencontresVideoInput = {
   clubName: string;
   /** Nom posé dans le bloc du club sur chaque carte (la ville du club). */
   homeName: string;
+  /** « Afficher la compo » : un écran par rencontre avec sa compo, chargée ici. */
+  compo?: boolean;
 };
 
 // Réexporté pour l'étape « Vos affiches » : elle reconnaît une annulation sans charger le worker.
@@ -29,7 +33,41 @@ export { ExportCancelled };
 
 const TITLE = 'Prochaines rencontres';
 
-export function useRencontresVideo({ matches, partnerLogos, color, logo, logoInverse, clubName, homeName }: RencontresVideoInput) {
+/** Compo de chaque rencontre (`TeamMatch.id` = id de la rencontre), un appel par rencontre
+ *  (8 au plus sur l'affiche). Une compo qui ne se charge pas reste absente : « Compo à venir ». */
+function useCompos(matches: TeamMatch[], enabled: boolean) {
+  const { clubId } = useClub();
+  const key = enabled && clubId ? `${clubId}|${matches.map((m) => m.id).join(',')}` : '';
+  const [loaded, setLoaded] = useState<{ key: string; compos: Map<string, TeamMatchPlayer[]> } | null>(null);
+  useEffect(() => {
+    if (!key) return;
+    let alive = true;
+    const [club, ids] = key.split('|');
+    Promise.allSettled(ids.split(',').map((id) => fetchLineup(club, id))).then((res) => {
+      if (!alive) return;
+      const compos = new Map<string, TeamMatchPlayer[]>();
+      res.forEach((r, i) => {
+        if (r.status === 'rejected') return console.warn('Compo non chargée pour la story', ids.split(',')[i], r.reason);
+        compos.set(ids.split(',')[i], r.value.players.map((p) => ({
+          firstName: p.prenom, lastName: p.nom, ranking: p.classement, isCaptain: p.is_captain,
+        })));
+      });
+      setLoaded({ key, compos });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [key]);
+  const ready = !key || loaded?.key === key;
+  const withCompo = useMemo(
+    () => (key && loaded?.key === key ? matches.map((m) => ({ ...m, compo: loaded.compos.get(m.id) })) : matches),
+    [matches, key, loaded],
+  );
+  return { matches: withCompo, ready };
+}
+
+export function useRencontresVideo({ matches: rawMatches, partnerLogos, color, logo, logoInverse, clubName, homeName, compo = false }: RencontresVideoInput) {
+  const { matches, ready: compoReady } = useCompos(rawMatches, compo);
   const [assets, setAssets] = useState<FrameAssets | null>(null);
   const [fontsReady, setFontsReady] = useState(false);
   const [encoderOk, setEncoderOk] = useState<boolean | null>(null);
@@ -38,9 +76,9 @@ export function useRencontresVideo({ matches, partnerLogos, color, logo, logoInv
   const [exportError, setExportError] = useState('');
   const cancelRef = useRef(false);
 
-  const tl = useMemo(() => buildRencontresTimeline(matches), [matches]);
+  const tl = useMemo(() => buildRencontresTimeline(matches, { compo }), [matches, compo]);
   // Story Facebook : 30 s au plus par story, au-delà la vidéo part en plusieurs parties.
-  const storyParts = useMemo(() => buildRencontresStoryParts(matches), [matches]);
+  const storyParts = useMemo(() => buildRencontresStoryParts(matches, undefined, { compo }), [matches, compo]);
   const palette = useMemo(() => animationPalette(color), [color]);
   const texts = useMemo(
     () => ({ kicker: clubName.toLocaleUpperCase('fr-FR'), title: TITLE, homeName: homeName.toLocaleUpperCase('fr-FR') }),
@@ -115,8 +153,9 @@ export function useRencontresVideo({ matches, partnerLogos, color, logo, logoInv
 
   return {
     tl, storyParts, palette, texts, assets, fontsReady, encoderOk,
-    exporting, progress, exportError, setExportError,
-    canExport: !!assets && fontsReady && encoderOk === true && !exporting,
+    exporting, progress, exportError, setExportError, compoLoading: !compoReady,
+    // Avec la compo, on attend son chargement : la vidéo exportée est celle de l'aperçu.
+    canExport: !!assets && fontsReady && encoderOk === true && !exporting && compoReady,
     encode, run, download,
     cancel: () => { cancelRef.current = true; },
   };

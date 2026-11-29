@@ -11,7 +11,7 @@ import {
   font, grain, measure, rr, shadow, shine, textLine, withAlpha,
   type Ctx2D, type FrameAssets,
 } from '../programmeAnimation/renderFrame';
-import { BEAT, type AnimDay, type RencontreCard, type RencontresTimeline } from './timeline';
+import { BEAT, type AnimDay, type AnimPlayer, type LineupScreen, type RencontreCard, type RencontresTimeline } from './timeline';
 
 export type RencontresTexts = {
   /** Surtitre : nom du club en majuscules. */
@@ -34,6 +34,35 @@ function icon(g: Ctx2D, d: string, x: number, y: number, size: number, color: st
   g.scale(size / 24, size / 24);
   g.fillStyle = color;
   g.fill(p);
+  g.restore();
+}
+
+/* ---------- Photo de joueur : une silhouette sur fond teinté, tant qu'il n'y a pas de photo ---------- */
+const TINTS = [['#efe6e7', '#c9babd'], ['#e9e4ea', '#bdb3c2'], ['#ece7df', '#c7bcab'], ['#e3e9ea', '#b2c0c3'], ['#eee3e0', '#cdb4ad'], ['#e6e6e6', '#bcbcbc']];
+const tint = (p: AnimPlayer, i: number) => TINTS[(i + p.last.length) % TINTS.length];
+
+/** Visage rond cerclé (`ring`), pour le récap. */
+function avatar(g: Ctx2D, cx: number, cy: number, r: number, [a, b]: string[], ring: string, ringW: number) {
+  g.save();
+  g.beginPath();
+  g.arc(cx, cy, r + ringW, 0, Math.PI * 2);
+  g.fillStyle = ring;
+  g.fill();
+  g.beginPath();
+  g.arc(cx, cy, r, 0, Math.PI * 2);
+  g.clip();
+  const gr = g.createLinearGradient(cx - r, cy - r, cx + r * 0.4, cy + r);
+  gr.addColorStop(0, a);
+  gr.addColorStop(1, b);
+  g.fillStyle = gr;
+  g.fillRect(cx - r, cy - r, 2 * r, 2 * r);
+  g.fillStyle = 'rgba(255,255,255,0.92)';
+  g.beginPath();
+  g.arc(cx, cy - r * 0.18, r * 0.36, 0, Math.PI * 2);
+  g.fill();
+  g.beginPath();
+  g.ellipse(cx, cy + r * 0.95, r * 0.78, r * 0.62, 0, 0, Math.PI * 2);
+  g.fill();
   g.restore();
 }
 
@@ -425,6 +454,33 @@ function card(g: Ctx2D, c: RencontreCard, ctx: Ctx) {
   g.restore();
 }
 
+/** Visages d'une ligne du récap, à gauche du badge (`right`) ; renvoie leur bord gauche. */
+function recapFaces(g: Ctx2D, players: AnimPlayer[], T: number, at: number, right: number, y: number, RH: number) {
+  const np = players.length, fr = Math.min(23, RH / 2 - 14), step = fr * 2 - 12, shown = Math.min(np, 4), more = np - shown;
+  const nf = shown + (more ? 1 : 0), left = right - 16 - (step * (nf - 1) + 2 * fr), fy = y + RH / 2;
+  for (let j = 0, fx = left + fr; j < nf; j++, fx += step) {
+    const k = M.pop(T, at + j * 0.06, 0.4);
+    if (k <= 0) continue;
+    g.save();
+    g.globalAlpha = clamp(k * 2, 0, 1);
+    around(g, fx, fy, () => g.scale(k, k));
+    if (j < shown) avatar(g, fx, fy, fr, tint(players[j], j), '#fff', 3);
+    else {
+      g.beginPath();
+      g.arc(fx, fy, fr + 3, 0, Math.PI * 2);
+      g.fillStyle = '#fff';
+      g.fill();
+      g.beginPath();
+      g.arc(fx, fy, fr, 0, Math.PI * 2);
+      g.fillStyle = INK;
+      g.fill();
+      textLine(g, { text: `+${more}`, f: font(800, 17, PROMPT), lh: 26, color: '#fff', x: fx - fr, w: 2 * fr, top: fy - 13, align: 'center' });
+    }
+    g.restore();
+  }
+  return left;
+}
+
 /* ---------- Récap (plusieurs écrans) ---------- */
 function recap(g: Ctx2D, { tl, T, pal }: Ctx) {
   const R = tl.recap;
@@ -481,8 +537,10 @@ function recap(g: Ctx2D, { tl, T, pal }: Ctx) {
           textLine(g, { text: bt, f: bf, lh: 27, color: fg, x: bx + 46, w: btw + 1, top: by + 8, ls: 1.44 });
           g.restore();
         }
+        // visages de la compo (4 au plus, puis « +N »), en cascade avec les badges
+        const facesX = m.players?.length ? recapFaces(g, m.players, T, R.badges + i * 0.08, bx, y, RH) : bx;
         // équipe VS adversaire, puis compétition · catégorie
-        const mx = x + 18 + 74 + 18, mw = bx - 18 - mx, top = y + (RH - 72.5) / 2;
+        const mx = x + 18 + 74 + 18, mw = facesX - 18 - mx, top = y + (RH - 72.5) / 2;
         const teamF = font(800, 22, PROMPT), vsF = font(800, 22, PROMPT, true), oppF = font(800, 30, PROMPT);
         const bl = baseline(g, oppF, top, 45);
         let cx = mx;
@@ -502,6 +560,211 @@ function recap(g: Ctx2D, { tl, T, pal }: Ctx) {
         textLine(g, { text: `${m.comp} · ${tagCap}`, f: font(600, 17, MANROPE), lh: 25.5, color: MUTED, x: mx, w: mw, top: top + 47, ell: true });
       });
     }
+  });
+}
+
+/* ---------- Écran d'une rencontre et de sa compo (option `compo`) ---------- */
+/** 0 → 1 pendant les écrans de compo : l'en-tête général remonte en s'effaçant. */
+function lineupFocus(tl: RencontresTimeline, T: number) {
+  let f = 0;
+  for (const L of tl.lineups) f = Math.max(f, Math.min(M.enter(T, L.start - 0.15, 0.35), 1 - M.draw(T, L.end - 0.1, 0.3)));
+  return clamp(f, 0, 1);
+}
+
+/** Haut de l'écran : compétition, ÉQUIPE n, VS ADVERSAIRE (chute + impact), sous-titre, date · heure et lieu. */
+function lineupHead(g: Ctx2D, L: LineupScreen, { tl, T, pal }: Ctx) {
+  const { W } = tl, { m } = L;
+  const hit = L.start + 0.35, fall = clamp((T - (hit - 0.2)) / 0.2, 0, 1);
+  const tS = T < hit ? 2.6 - 1.6 * Easing.easeInQuad(fall) : 1 + 0.08 * Math.exp(-(T - hit) * 9) * Math.cos((T - hit) * 34);
+  const kk = M.enter(T, L.start + 0.05, 0.35), ek = M.pop(T, L.start + 0.12, 0.4);
+
+  g.save();
+  g.globalAlpha = kk;
+  textLine(g, { text: m.comp.toLocaleUpperCase('fr-FR'), f: font(700, 28, PROMPT), lh: 42, color: '#fff', x: 40, w: W - 80, top: 300 - (1 - kk) * 14, align: 'center', ls: 4.2, ell: true });
+  g.restore();
+
+  if (ek > 0) {
+    const tf = font(800, 26, PROMPT);
+    g.font = tf;
+    const tw = measure(g, m.team, 3.1) + 44, tx = (W - tw) / 2, ty = 362;
+    g.save();
+    around(g, W / 2, ty + 27, () => g.scale(ek, ek));
+    fillRR(g, tx, ty, tw, 54, 27, '#fff');
+    textLine(g, { text: m.team, f: tf, lh: 54, color: pal.red, x: tx + 22, w: tw - 44 + 4, top: ty, ls: 3.1 });
+    g.restore();
+  }
+
+  // VS ADVERSAIRE, qui tombe comme le VS des cartes ; nom réduit s'il ne tient pas
+  const a = clamp(fall * 2, 0, 1);
+  if (a > 0) {
+    const vf = font(800, 64, PROMPT, true);
+    g.font = vf;
+    const vw = measure(g, 'VS', -1.9) + 26;
+    let ns = 104;
+    g.font = font(800, ns, PROMPT);
+    const nw0 = measure(g, m.opp.name, -0.03 * ns);
+    if (vw + nw0 > W - 100) ns = Math.floor((ns * (W - 100 - vw)) / nw0);
+    const nf = font(800, ns, PROMPT);
+    g.font = nf;
+    const nw = measure(g, m.opp.name, -0.03 * ns), x0 = (W - vw - nw) / 2, top = 432 + (104 - ns) / 2;
+    g.save();
+    g.globalAlpha = a;
+    around(g, W / 2, top + ns / 2, () => g.scale(tS, tS));
+    for (const [dy, color, vc] of [[10, pal.shadeA(0.3, 12), pal.shadeA(0.3, 12)], [0, '#fff', 'rgba(255,255,255,0.55)']] as const) {
+      textLine(g, { text: 'VS', f: vf, lh: ns, color: vc, x: x0, w: vw, top: top + dy + (ns - 64) * 0.55, ls: -1.9 });
+      textLine(g, { text: m.opp.name, f: nf, lh: ns, color, x: x0 + vw, w: nw + 2, top: top + dy, ls: -0.03 * ns });
+    }
+    g.restore();
+    if (m.opp.sub) {
+      g.save();
+      g.globalAlpha = M.enter(T, hit + 0.15, 0.3);
+      textLine(g, { text: m.opp.sub, f: font(700, 24, PROMPT), lh: 36, color: '#fff', x: 40, w: W - 80, top: 548, align: 'center', ls: 6, ell: true });
+      g.restore();
+    }
+  }
+
+  const ik = M.pop(T, hit + 0.25, 0.4);
+  if (ik > 0) {
+    const pf = font(800, 26, PROMPT), when = `${L.dayLabel}${m.time ? ' · ' + m.time : ''}`.toLocaleUpperCase('fr-FR');
+    const where = m.home ? 'AU CLUB' : 'DÉPLACEMENT';
+    g.font = pf;
+    const w1 = measure(g, when, 1.5) + 48, w2 = 26 + 30 + 12 + measure(g, where, 1.5) + 26, ph = 58, y = 606;
+    let x = (W - w1 - 16 - w2) / 2;
+    g.save();
+    around(g, W / 2, y + ph / 2, () => g.scale(ik, ik));
+    g.save();
+    shadow(g, pal.shadeA(0.3, 10), 20, 0, 8);
+    fillRR(g, x, y, w1, ph, ph / 2, '#fff');
+    g.restore();
+    textLine(g, { text: when, f: pf, lh: ph, color: pal.red, x: x + 24, w: w1 - 48 + 4, top: y, ls: 1.5 });
+    x += w1 + 16;
+    g.save();
+    shadow(g, pal.shadeA(0.3, 10), 20, 0, 8);
+    fillRR(g, x, y, w2, ph, ph / 2, m.home ? pal.dark : INK);
+    g.restore();
+    icon(g, m.home ? HOUSE : PLANE, x + 26, y + (ph - 30) / 2, 30, '#fff');
+    textLine(g, { text: where, f: pf, lh: ph, color: '#fff', x: x + 26 + 30 + 12, w: w2 - 94 + 4, top: y, ls: 1.5 });
+    g.restore();
+  }
+
+  // intertitre LA COMPO entre deux filets
+  const lk = M.enter(T, L.start + 0.6, 0.35);
+  if (lk > 0) {
+    const lf = font(800, 30, PROMPT);
+    g.font = lf;
+    const lw = measure(g, 'LA COMPO', 9), rw = 120 * lk, y = 712;
+    g.save();
+    g.globalAlpha = lk;
+    g.fillStyle = 'rgba(255,255,255,0.6)';
+    g.fillRect((W - lw) / 2 - 24 - rw, y + 22, rw, 2);
+    g.fillRect((W + lw) / 2 + 24, y + 22, rw, 2);
+    textLine(g, { text: 'LA COMPO', f: lf, lh: 45, color: '#fff', x: (W - lw) / 2, w: lw + 2, top: y, ls: 9 });
+    g.restore();
+  }
+}
+
+/** Compo pas encore saisie (ou pas chargée) : cadre en pointillé à la place des joueurs. */
+function lineupPending(g: Ctx2D, L: LineupScreen, { tl, T }: Ctx) {
+  const { W } = tl, k = M.pop(T, L.start + 0.75, 0.45), y = 900, h = 300;
+  if (k <= 0) return;
+  withAlpha(g, clamp(k * 1.5, 0, 1), (g) => {
+    g.save();
+    around(g, W / 2, y + h / 2, () => g.scale(0.9 + 0.1 * k, 0.9 + 0.1 * k));
+    g.beginPath();
+    rr(g, 90, y, W - 180, h, 28);
+    g.setLineDash([14, 12]);
+    g.strokeStyle = 'rgba(255,255,255,0.7)';
+    g.lineWidth = 3;
+    g.stroke();
+    g.setLineDash([]);
+    textLine(g, { text: 'COMPO À VENIR', f: font(800, 56, PROMPT, true), lh: 70, color: '#fff', x: 90, w: W - 180, top: y + (h - 70) / 2, align: 'center', ls: -1 });
+    g.restore();
+  });
+}
+
+/** Carte d'un joueur : photo (silhouette), numéro, classement, CAPITAINE, prénom + NOM. */
+function playerCard(g: Ctx2D, p: AnimPlayer, i: number, st: number, x: number, y: number, cw: number, ch: number, { T, pal }: Ctx) {
+  const rk = M.pop(T, st + 0.35, 0.4), photoH = ch - 112;
+  g.save();
+  shadow(g, pal.shadeA(0.4, 10), 50, 0, 22);
+  fillRR(g, x, y, cw, ch, 28, '#fff');
+  g.restore();
+  g.save();
+  clipRR(g, x, y, cw, ch, 28);
+  const [a, b] = tint(p, i), gr = g.createLinearGradient(x, y, x + cw * 0.4, y + photoH);
+  gr.addColorStop(0, a);
+  gr.addColorStop(1, b);
+  g.fillStyle = gr;
+  g.fillRect(x, y, cw, photoH);
+  const sx = x + cw / 2, sr = photoH * 0.2;
+  g.fillStyle = 'rgba(255,255,255,0.9)';
+  g.beginPath();
+  g.arc(sx, y + photoH * 0.42, sr, 0, Math.PI * 2);
+  g.fill();
+  g.beginPath();
+  g.ellipse(sx, y + photoH + sr * 0.9, sr * 2.1, sr * 1.75, 0, 0, Math.PI * 2);
+  g.fill();
+  textLine(g, { text: String(i + 1).padStart(2, '0'), f: font(800, 56, PROMPT, true), lh: 64, color: pal.red, x: x + 22, w: 120, top: y + 14, ls: -1.5 });
+  if (rk > 0 && p.rank) {
+    const rf = font(800, 28, PROMPT);
+    g.font = rf;
+    const rw = measure(g, p.rank) + 36, rx = x + cw - 20 - rw, ry = y + 22;
+    g.save();
+    around(g, rx + rw / 2, ry + 22, () => g.scale(rk, rk));
+    fillRR(g, rx, ry, rw, 44, 22, INK);
+    textLine(g, { text: p.rank, f: rf, lh: 44, color: '#fff', x: rx + 18, w: rw - 36 + 2, top: ry });
+    g.restore();
+  }
+  if (p.captain && rk > 0) {
+    const cf = font(800, 17, PROMPT);
+    g.font = cf;
+    const bw = measure(g, 'CAPITAINE', 2.5) + 28, bx = x + cw - 20 - bw, by = y + photoH - 50;
+    g.save();
+    g.globalAlpha = clamp(rk * 2, 0, 1);
+    fillRR(g, bx, by, bw, 34, 8, pal.red);
+    textLine(g, { text: 'CAPITAINE', f: cf, lh: 34, color: '#fff', x: bx + 14, w: bw - 28 + 3, top: by, ls: 2.5 });
+    g.restore();
+  }
+  g.fillStyle = pal.red;
+  g.fillRect(x, y + photoH, cw, 5);
+  // Invité sans nom : le prénom seul, en grand.
+  const big = (p.last || p.first).toLocaleUpperCase('fr-FR'), small = p.last ? p.first : '';
+  if (small) textLine(g, { text: small, f: font(600, 26, PROMPT), lh: 34, color: MUTED, x: x + 16, w: cw - 32, top: y + photoH + 16, align: 'center', ell: true });
+  textLine(g, { text: big, f: font(800, 44, PROMPT), lh: 52, color: INK, x: x + 16, w: cw - 32, top: y + photoH + (small ? 48 : 30), align: 'center', ls: -0.5, ell: true });
+  shine(g, clamp((T - st - 0.5) / 0.5, 0, 1), x, y, ch, 90, cw + 200);
+  g.restore();
+}
+
+/** Grille des joueurs : 2 colonnes jusqu'à 4, 3 au-delà ; entrée une à une, en alternance par les côtés. */
+function lineupPlayers(g: Ctx2D, L: LineupScreen, ctx: Ctx) {
+  const { T } = ctx, players = L.m.players ?? [], n = players.length;
+  const cols = n <= 4 ? 2 : 3, rows = Math.ceil(n / cols), gap = 28, gridTop = 790, gridBottom = 1650;
+  const cw = (980 - gap * (cols - 1)) / cols, ch = Math.min(380, (gridBottom - gridTop - gap * (rows - 1)) / rows);
+  const gridY = gridTop + Math.max(0, (gridBottom - gridTop - (rows * ch + gap * (rows - 1))) / 2) * 0.6;
+  players.forEach((p, i) => {
+    const r = Math.floor(i / cols), inRow = Math.min(cols, n - r * cols), c = i % cols;
+    const x = 50 + (980 - (inRow * cw + (inRow - 1) * gap)) / 2 + c * (cw + gap), y = gridY + r * (ch + gap);
+    const st = L.start + 0.7 + i * 0.28, k = M.enter(T, st, 0.5);
+    if (k <= 0) return;
+    const o = M.draw(T, L.end - 0.45 + i * 0.05, 0.35), dir = i % 2 ? 1 : -1, land = decay(T, st + 0.45, 10);
+    g.save();
+    around(g, x + cw / 2, y + ch / 2, () => {
+      g.translate((1 - k) * dir * 520 + o * dir * 600, (1 - k) * 80 - land * 10);
+      g.rotate((1 - k) * dir * 10 * RAD);
+      g.scale(0.9 + 0.1 * k, 0.9 + 0.1 * k);
+    });
+    withAlpha(g, clamp(k * 1.6, 0, 1) * (1 - o), (g) => playerCard(g, p, i, st, x, y, cw, ch, ctx));
+    g.restore();
+  });
+}
+
+function lineup(g: Ctx2D, L: LineupScreen, ctx: Ctx) {
+  const { T } = ctx;
+  if (T < L.start - 0.05 || T > L.end + 0.1) return;
+  withAlpha(g, 1 - M.draw(T, L.end - 0.4, 0.35), (g) => {
+    lineupHead(g, L, ctx);
+    if (L.m.players?.length) lineupPlayers(g, L, ctx);
+    else lineupPending(g, L, ctx);
   });
 }
 
@@ -690,15 +953,20 @@ export function renderRencontresFrame(g: Ctx2D, tl: RencontresTimeline, T: numbe
   });
   for (const d of tl.days) bigDate(g, d, ctx);
   for (const c of tl.cards) card(g, c, ctx);
+  for (const L of tl.lineups) lineup(g, L, ctx);
   recap(g, ctx);
   cta(g, ctx);
   impactFX(g, ctx);
   g.restore();
 
+  // Avec la compo, l'en-tête s'efface pendant les écrans de rencontre et la date compacte n'apparaît pas.
+  const focus = lineupFocus(tl, T);
   g.save();
-  g.translate(0, camY * 0.4);
-  header(g, ctx);
-  for (const d of tl.days) compactDate(g, d, ctx);
+  g.translate(0, camY * 0.4 - 60 * focus);
+  withAlpha(g, 1 - focus, (g) => {
+    header(g, ctx);
+    if (!tl.lineups.length) for (const d of tl.days) compactDate(g, d, ctx);
+  });
   g.restore();
 
   wipes(g, ctx);

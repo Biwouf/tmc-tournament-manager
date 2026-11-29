@@ -115,6 +115,16 @@ export interface TeamMatch {
   location: 'home' | 'away'; // home = Au club, away = Chez l'adversaire
   date: string;              // "YYYY-MM-DD"
   time: string;              // "HH:MM"
+  /** Compo de la rencontre, pour la story « Prochaines rencontres » ; absente si non chargée. */
+  compo?: TeamMatchPlayer[];
+}
+
+export interface TeamMatchPlayer {
+  firstName: string;
+  lastName: string;              // vide pour un invité saisi par son seul prénom
+  ranking: string | null;
+  isCaptain: boolean;
+  photoUrl?: string;             // pas encore alimenté : silhouette dans la story
 }
 
 export interface ClubEvent {

@@ -530,6 +530,12 @@ primitives de dessin (calques d'opacité, texte, ombres, court, grain) sont impo
 - Case **« Générer aussi la vidéo dans la foulée »** sous « Générer l'affiche » (cochée par défaut,
   non enregistrée) : après la génération, le panneau incrémente `videoRequest` et la section lance
   l'export dès qu'elle est prête.
+- Case **« Afficher la compo dans la vidéo »** juste en dessous (29/11/2026, cochée par défaut, non
+  enregistrée) : un écran par rencontre avec sa compo (§ « Écrans de compo »). Décochée, la story
+  d'origine **à l'identique** (écrans de cartes compris ; `buildRencontresTimeline` sans option
+  rend exactement la même timeline, vérifié par test). **Aucun garde-fou** : la compo, réservée aux
+  connectés avant le match (migration `2026111901`), devient publique dès que la story est publiée,
+  et c'est accepté.
 - **Story uniquement** (1080 × 1920), comme la skill ; pas de titre modifiable.
 - Fichier : `story-rencontres-<samedi du week-end>.mp4`.
 
@@ -567,6 +573,34 @@ ajoutées au jeu embarqué de `fonts.ts`.
 5. Clôture 4,2 s : logo, « VENEZ NOUS ENCOURAGER ! », pastilles « N au club » / « N en
    déplacement », partenaires ; fondu 0,5 s.
 
+### Écrans de compo (option `compo`, 29/11/2026)
+
+Validés sur prototype (vidéo du 29/11, 4 rencontres, 33 s). `buildRencontresTimeline(matches, { compo: true })` :
+
+- **Données** : `TeamMatch.compo` (`TeamMatchPlayer` : prénom, nom, classement, `isCaptain`,
+  `photoUrl?` non encore alimenté), chargée par `useRencontresVideo` avec `fetchLineup(clubId,
+  rencontreId)` pour chaque rencontre (`TeamMatch.id` = id de la rencontre ; 8 appels au plus, en
+  parallèle). Une compo qui ne se charge pas reste absente → « Compo à venir » ; l'export attend
+  la fin du chargement (« Chargement des compos… »).
+- **Tri des joueurs** : `sortByRanking` (`shared/tennisRankings.ts`), du meilleur au moins bon
+  (numéroté, -15 … 0, 1/6 … 15, 15/1 … 40, 40/1, 40/2, NC, puis sans classement), stable (à
+  égalité, l'ordre par nom de `team_compo_get`).
+- **Ordre** : jours par date, rencontres d'un jour **par heure**.
+- **Déroulé** : intro du jour inchangée ; puis, pour chaque rencontre, balayage 0,3 s et un écran :
+  compétition, pastille « ÉQUIPE n », « VS ADVERSAIRE » (chute + impact, nom réduit s'il est
+  long), sous-titre (`splitOpponent`), pastilles « JOUR DATE · HEURE » et « AU CLUB » /
+  « DÉPLACEMENT », intertitre « LA COMPO », puis les cartes joueurs (2 colonnes jusqu'à 4, 3
+  au-delà ; silhouette, numéro, classement, badge CAPITAINE, prénom + NOM, ou le prénom seul en
+  grand pour un invité sans nom), entrées une à une en alternance par les côtés. Sans compo : cadre
+  en pointillé « COMPO À VENIR ». Le premier balayage part 0,4 s plus tôt et couvre la réduction de
+  la grosse date. Pendant ces écrans, l'en-tête général remonte en s'effaçant ; la date compacte
+  n'apparaît pas.
+- **Durées** (`lineupSeconds`) : 0,7 + 0,28 × joueurs + 3,6 s avec compo (3 joueurs 5,14 s),
+  2,9 s sans.
+- **Récap** dès 2 rencontres (un écran chacune), avec les visages de la compo (4 au plus, puis
+  « +N ») à gauche du badge AU CLUB / EXT. ; rien pour une rencontre sans compo.
+- Écran final et partenaires inchangés.
+
 Durées (`npm run test:rencontres-animation`) : 1 jour / 1 rencontre 11,4 s ; 1 jour / 3 rencontres
 14,4 s ; 1 jour / 6 rencontres 28,2 s (une seule story) ; 2 jours / 3 + 3 rencontres 30,2 s. Export mesuré le 07/11/2026 (Chrome, Mac Apple
 Silicon, worker) : story de 34,8 s (5 rencontres sur 2 jours, 10 partenaires) en ~18 s, ~35 Mo.
@@ -580,6 +614,11 @@ Même bouton que pour le tournoi (§ « Publication en story Facebook »). `buil
 deux écrans (récap ≈ 7 s), le découpage est donc courant : un jour de 6 → deux stories d'un écran, **sans récap** ; deux
 jours de 4 → une story par jour, chacune avec son récap. Le numéro « · 1/2 » suit le **surtitre** (nom du club) : le
 grand titre « Prochaines rencontres » n'a pas la place.
+
+Avec la compo, chaque rencontre est un écran : la coupure tombe entre deux rencontres, jamais au
+milieu, et chaque partie, story complète, rejoue l'intro de chacun de ses jours (4 rencontres de 4
+joueurs, 37 s → 2 + 2). `shareableStory` (premiers pas) prend la même option ; l'étape « Vos
+affiches » ne l'active pas.
 
 ## État React (local, pas de persistance)
 
