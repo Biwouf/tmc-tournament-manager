@@ -36,7 +36,7 @@ export default function FinalStep({ club, state, steps, finish }: StepProps) {
     </div>
     <div className="fs-todo">
       <span className="fs-label">Pour finir d’installer le club</span>
-      <span className="fs-note">Votre site et votre bureau vous attendent dans la checklist du tableau de bord.</span>
+      <span className="fs-note">Prochaine étape : l’aperçu de votre site, à relire avant de le publier, puis votre bureau. Tout est dans la checklist du tableau de bord.</span>
     </div>
     <FinishButton finish={finish} />
   </>;

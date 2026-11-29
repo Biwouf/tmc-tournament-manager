@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import { signupSlugProblem } from '../../../shared/clubSlug.mjs';
@@ -9,6 +9,7 @@ import {
   MAX_SHORT_NAME, shortNameProblem, slugMessage, suggestSlug, tenupLogo,
   type LogoChoice, type LookupOutcome, type LookupResult, type SignupDraft, type SlugCheck, type TeamsCount,
 } from '../../lib/clubSignup';
+import { SIGNUP_IMAGE_TYPES } from '../../lib/signupImage';
 import Turnstile, { type TurnstileHandle } from './Turnstile';
 
 // Onboarding « Ten'Up d'abord », P1-front (brief SAAS_11 §3.1-§3.3, SAAS_ONBOARDING.md §14.6) :
@@ -18,8 +19,14 @@ import Turnstile, { type TurnstileHandle } from './Turnstile';
 type Title = (text: ReactNode) => ReactNode;
 type Update = (patch: Partial<SignupDraft>) => void;
 
-/** Au-delà de 3 s de lecture, une ligne `role="status"` rassure (brief §3.1). */
-const SLOW_MS = 3000;
+/** Lecture Ten'Up (Chromium, 5 à 15 s) : une ligne `role="status"` dit ce qui se passe, étape par
+ *  étape, plutôt qu'un « ça traîne » affiché à chaque fois (retours du 28/11/2026). */
+const READING_STEPS: [number, string][] = [
+  [1500, 'Nous ouvrons la page de votre club sur Ten’Up…'],
+  [5000, 'Nous récupérons votre logo et la photo du club…'],
+  [9000, 'Nous retouchons votre logo pour l’app…'],
+  [14000, 'Presque prêt, on assemble votre fiche…'],
+];
 
 async function slugFree(slug: string): Promise<boolean | null> {
   const { data, error } = await supabase.rpc('slug_available', { slug });
@@ -44,7 +51,7 @@ export function FindStep({ draft, update, title, siteKey, endpoint, notice, take
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [reading, setReading] = useState(false);
-  const [slow, setSlow] = useState(false);
+  const [stage, setStage] = useState('');
   const [token, setToken] = useState<string | null>(null);
   // Envoyé avant que le jeton (invisible) n'arrive : la lecture part dès qu'il est là.
   const [waiting, setWaiting] = useState(false);
@@ -59,10 +66,10 @@ export function FindStep({ draft, update, title, siteKey, endpoint, notice, take
   async function read(withToken: string) {
     waitingRef.current = false;
     setWaiting(false); setReading(true); setFailure(null); setFieldError(null);
-    const timer = window.setTimeout(() => setSlow(true), SLOW_MS);
+    const timers = READING_STEPS.map(([ms, text]) => window.setTimeout(() => setStage(text), ms));
     const outcome = await lookupTenupClub(fetch, endpoint, value, withToken, navigator.onLine !== false);
-    window.clearTimeout(timer);
-    setSlow(false); setReading(false);
+    timers.forEach(timer => window.clearTimeout(timer));
+    setStage(''); setReading(false);
     // Le jeton ne sert qu'une fois : relancé après toute requête partie (pas hors ligne).
     if (outcome.kind !== 'offline') turnstile.current?.reset();
     if (outcome.kind === 'found') onFound(outcome.result);
@@ -124,7 +131,7 @@ export function FindStep({ draft, update, title, siteKey, endpoint, notice, take
       <Turnstile ref={turnstile} siteKey={siteKey}
         onToken={next => { setToken(next); if (next && waitingRef.current) void read(next); }}
         onError={() => { setWidgetError(true); if (waitingRef.current) { waitingRef.current = false; setWaiting(false); setFailure({ kind: 'turnstile', message: 'La vérification anti-robot ne se charge pas. Vérifiez votre connexion, puis rechargez la page : votre saisie est conservée.' }); } }} />
-      <p role="status" className="fl-small fl-slow">{slow ? 'Ten’Up met un peu de temps à répondre…' : ''}</p>
+      <p role="status" className="fl-small fl-slow">{stage}</p>
       <div className="fl-actions fl-sticky">
         <button type="submit" className="fl-cta fl-cta-wide" aria-busy={busy}>
           {busy ? <><span className="fl-spin" aria-hidden="true" />Recherche de votre club…</> : retry ? 'Réessayer' : 'Trouver mon club'}
@@ -157,14 +164,15 @@ export function AlreadyStep({ name, title, onNotMine }: { name: string | null; t
 
 type Missing = { field: 'name' | 'city' | 'short'; message: string } | null;
 
-export function ConfirmStep({ draft, update, title, error, slugCheck, setSlugCheck, onConfirm, onNotMine, mobile = true, teams = null }: {
+export function ConfirmStep({ draft, update, title, error, slugCheck, setSlugCheck, onConfirm, onNotMine, onPickPhoto, photoBusy = false, teams = null }: {
   draft: SignupDraft & { tenup: LookupResult }; update: Update; title: Title; error: ReactNode;
   /** P2 : « N équipes en championnat », lu après l'identité si le worker est libre ; sinon rien. */
   teams?: TeamsCount | null;
   slugCheck: SlugCheck; setSlugCheck: (check: SlugCheck) => void;
   onConfirm: () => void; onNotMine: () => void;
-  /** W3 : sous 720 px, la ligne « Logo retouché » sous la carte ; au-delà, le panneau de droite. */
-  mobile?: boolean;
+  /** Photo du club choisie à la main : toujours possible, elle remplace celle de Ten'Up (28/11/2026). */
+  onPickPhoto: (event: ChangeEvent<HTMLInputElement>) => void;
+  photoBusy?: boolean;
 }) {
   const { tenup } = draft;
   const [editing, setEditing] = useState({ name: false, short: false, slug: false });
@@ -254,11 +262,16 @@ export function ConfirmStep({ draft, update, title, error, slugCheck, setSlugChe
       {title('C’est bien votre club\u00a0?')}
       <section className="fl-card" aria-labelledby="fl-card-name">
         <div className="fl-card-banner" style={{ background: draft.color }}>
-          {tenup.banner_url && images.banner !== 'error' && (
+          {draft.photo && <img src={draft.photo} alt="" data-loaded="true" />}
+          {!draft.photo && tenup.banner_url && images.banner !== 'error' && (
             <img src={tenup.banner_url} alt="" data-loaded={images.banner === 'ok'}
               onLoad={() => setImages(i => ({ ...i, banner: 'ok' }))} onError={() => setImages(i => ({ ...i, banner: 'error' }))} />
           )}
-          {images.banner === 'loading' && <span className="fl-skeleton" aria-hidden="true" />}
+          {!draft.photo && images.banner === 'loading' && <span className="fl-skeleton" aria-hidden="true" />}
+          <label className="fl-card-photo">
+            <input type="file" accept={SIGNUP_IMAGE_TYPES.join(',')} disabled={photoBusy} onChange={onPickPhoto} />
+            {photoBusy ? 'Préparation…' : draft.photo || (tenup.banner_url && images.banner !== 'error') ? 'Changer la photo' : 'Ajouter une photo'}
+          </label>
           <span className="fl-card-logo" style={{ background: draft.color }}>
             {logo.card && logoState !== 'error' && (
               <img key={logo.card} src={logo.card} alt="" data-loaded={logoState === 'ok'} data-logo={draft.logoChoice}
@@ -279,7 +292,8 @@ export function ConfirmStep({ draft, update, title, error, slugCheck, setSlugChe
         </div>
         <p className="fl-card-src">{lookupSource(tenup)}</p>
       </section>
-      {mobile && logo.retouched && <LogoChoiceRow tenup={tenup} choice={draft.logoChoice} onChange={logoChoice => update({ logoChoice })} />}
+      {/* W3 : la ligne « Logo retouché » sous la carte, sur mobile comme sur ordinateur (l'aperçu du site reste visible, 28/11/2026). */}
+      {logo.retouched && <LogoChoiceRow tenup={tenup} choice={draft.logoChoice} onChange={logoChoice => update({ logoChoice })} />}
       {editing.name
         ? <div className="fl-field">
             <label htmlFor="fl-club" className="fl-label">Nom du club</label>
@@ -384,7 +398,7 @@ function ColorRow({ draft, onChange }: { draft: SignupDraft; onChange: (color: s
   );
 }
 
-// ── W3 · logo retouché (brief §13.4, maquettes `wow/07a` et `07b`) ─────────────
+// ── W3 · logo retouché (brief §13.4, maquette `wow/07a`) ──────────────────────
 
 const LOGO_OPTIONS: { value: LogoChoice; label: string }[] = [{ value: 'clean', label: 'Retouché' }, { value: 'original', label: 'Original' }];
 
@@ -408,7 +422,7 @@ function useLogoRadios(choice: LogoChoice, onChange: (choice: LogoChoice) => voi
   });
 }
 
-/** Mobile (07a) : vignettes avant → après, ce qui a été fait, bascule. */
+/** Ligne compacte (07a) : vignettes avant → après, ce qui a été fait, bascule. */
 export function LogoChoiceRow({ tenup, choice, onChange }: { tenup: LookupResult; choice: LogoChoice; onChange: (choice: LogoChoice) => void }) {
   const radio = useLogoRadios(choice, onChange);
   return (
@@ -428,50 +442,5 @@ export function LogoChoiceRow({ tenup, choice, onChange }: { tenup: LookupResult
         {LOGO_OPTIONS.map((option, i) => <button key={option.value} type="button" {...radio(option.value, i)}>{option.label}</button>)}
       </div>
     </section>
-  );
-}
-
-const BACKGROUND_TEXT = { black: 'sur un carré noir', white: 'sur un fond blanc', color: 'sur un fond uni' } as const;
-const FORMAT_TEXT = { jpeg: 'JPEG', png: 'PNG', webp: 'WebP' } as const;
-
-/** Desktop (07b) : panneau de droite, avant / après en grand, puces, icône Android. */
-export function LogoChoicePanel({ tenup, choice, onChange }: { tenup: LookupResult; choice: LogoChoice; onChange: (choice: LogoChoice) => void }) {
-  const radio = useLogoRadios(choice, onChange);
-  const source = tenup.logo_source;
-  const changes = tenup.logo_changes;
-  const done = [changes?.background ? 'détouré' : '', changes?.trimmed ? 'recadré' : '', changes?.upscaled ? 'agrandi' : ''].filter(Boolean);
-  const doneText = done.length > 1 ? `${done.slice(0, -1).join(', ')} et ${done[done.length - 1]}` : done[0] ?? 'retouché';
-  const facts = [source ? `Le logo Ten’Up fait ${source.width} × ${source.height} px` : 'Le logo Ten’Up', changes?.background ? `, ${BACKGROUND_TEXT[changes.background]}` : ''].join('');
-  const originalMeta = [source ? `${FORMAT_TEXT[source.format]} ${Math.max(source.width, source.height)} px` : '', changes?.background ? `fond ${changes.background === 'black' ? 'noir' : changes.background === 'white' ? 'blanc' : 'uni'}` : ''].filter(Boolean).join(' · ');
-  const cards = [
-    { value: 'original' as const, title: 'Original Ten’Up', meta: originalMeta, src: tenup.logo_url!, clean: false },
-    { value: 'clean' as const, title: 'Retouché', meta: ['PNG transparent', changes?.trimmed ? 'recadré' : ''].filter(Boolean).join(' · '), src: tenup.logo_clean_url!, clean: true },
-  ];
-  return (
-    <div className="fl-logo-panel">
-      <span className="fl-kicker">Votre logo</span>
-      <h2 id="fl-logo-panel-title" className="fl-logo-panel-title">Nous avons retouché votre logo pour l’app.</h2>
-      <p className="fl-logo-panel-lede">{facts}. Nous l’avons {doneText}, sans toucher au dessin. Choisissez celui que l’app utilisera.</p>
-      <div className="fl-logo-cards" role="radiogroup" aria-labelledby="fl-logo-panel-title">
-        {cards.map(card => (
-          <button key={card.value} type="button" className="fl-logo-card" {...radio(card.value, card.value === 'clean' ? 0 : 1)}>
-            <span className={`fl-logo-card-img${card.clean ? ' fl-checker' : ''}`}><img src={card.src} alt="" /></span>
-            <strong>{card.value === 'clean' ? 'Retouché' : card.title}{choice === card.value ? ' · utilisé ✓' : ''}</strong>
-            <span>{card.meta}</span>
-          </button>
-        ))}
-      </div>
-      <ul className="fl-logo-points">
-        <li>Même dessin, mêmes couleurs : rien n’est redessiné.</li>
-        <li>Icône de l’app, affiches et vidéo plus nettes.</li>
-        <li>L’original reste disponible dans Configuration › Identité.</li>
-      </ul>
-      <div className="fl-logo-icons">
-        <span className="fl-logo-icon fl-logo-icon-before" aria-hidden="true"><img src={tenup.logo_url} alt="" /></span>
-        <span className="fl-logo-arrow" aria-hidden="true">→</span>
-        <span className="fl-logo-icon" aria-hidden="true"><img src={tenup.logo_variants!['maskable-192']} alt="" /></span>
-        <span className="fl-small">Icône sur l’écran d’accueil Android, avant et après</span>
-      </div>
-    </div>
   );
 }

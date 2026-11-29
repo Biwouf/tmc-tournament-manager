@@ -157,6 +157,21 @@ export default function ClubImport({ club, tenupClubId = null, autoRead = false,
   const progress = useRef('');
   useEffect(() => { progress.current = `${settled} équipe${settled > 1 ? 's' : ''} sur ${total}.`; }, [settled, total]);
   const importing = ready && phase === 'importing';
+  const teamLine = (team: ClubTeamRow) => {
+    const o = outcomes[team.key];
+    return (
+      <li key={team.key} className={o.status === 'waiting' ? undefined : 'on'}>
+        {o.status === 'reading' ? <span aria-hidden="true" className="fs-spin" />
+          : <span aria-hidden="true" className={`fs-mark${o.status === 'done' || o.status === 'already' ? ' ok' : ''}`}>{o.status === 'done' || o.status === 'already' ? '✓' : o.status === 'failed' ? '!' : ''}</span>}
+        <span className="fs-team-body">
+          <span>{team.team} · {team.competition}</span>
+          <span className="fs-team-detail">
+            {o.status === 'waiting' ? 'en attente' : o.status === 'reading' ? 'calendrier en cours de lecture' : o.status === 'done' ? `${plural(o.count, 'rencontre')} créée${o.count > 1 ? 's' : ''}` : o.status === 'already' ? 'déjà dans vos équipes' : o.status === 'failed' ? o.message : ''}
+          </span>
+        </span>
+      </li>
+    );
+  };
   useEffect(() => {
     if (!importing) return;
     const timer = window.setInterval(() => setSpoken(progress.current), 15_000);
@@ -271,27 +286,18 @@ export default function ClubImport({ club, tenupClubId = null, autoRead = false,
           <div style={{ width: `${(settled / total) * 100}%` }} />
         </div>
         <span className="fs-sr" aria-live="polite">{importing ? spoken : ''}</span>
+        {/* Retours du 28/11/2026 : la barre seule ne dit pas où en est chaque équipe. */}
+        <details className="fs-import-detail">
+          <summary>Voir le détail</summary>
+          <ul className="fs-progress">{groups.flatMap((g) => g.teams).filter((t) => outcomes[t.key]).map(teamLine)}</ul>
+        </details>
       </div>
     )}
 
     {(phase === 'importing' || phase === 'done') && (
       <div className="fs-group">
         {importedTeams.length > 0 && (!ready || phase === 'done') && <ul className="fs-progress" role="status" aria-live="polite" aria-label="Import des équipes">
-          {importedTeams.map((team) => {
-            const o = outcomes[team.key];
-            return (
-              <li key={team.key} className={o.status === 'waiting' ? undefined : 'on'}>
-                {o.status === 'reading' ? <span aria-hidden="true" className="fs-spin" />
-                  : <span aria-hidden="true" className={`fs-mark${o.status === 'done' || o.status === 'already' ? ' ok' : ''}`}>{o.status === 'done' || o.status === 'already' ? '✓' : o.status === 'failed' ? '!' : ''}</span>}
-                <span className="fs-team-body">
-                  <span>{team.team} · {team.competition}</span>
-                  <span className="fs-team-detail">
-                    {o.status === 'waiting' ? 'en attente' : o.status === 'reading' ? 'calendrier en cours de lecture' : o.status === 'done' ? `${plural(o.count, 'rencontre')} créée${o.count > 1 ? 's' : ''}` : o.status === 'already' ? 'déjà dans vos équipes' : o.status === 'failed' ? o.message : ''}
-                  </span>
-                </span>
-              </li>
-            );
-          })}
+          {importedTeams.map(teamLine)}
         </ul>}
         {phase === 'done' && <>
           <p role="status" className="fs-notice">{imported ? `${plural(imported, 'équipe')} importée${imported > 1 ? 's' : ''}.` : 'Aucune nouvelle équipe importée.'}{failed.length ? ` ${plural(failed.length, 'équipe')} en échec.` : ''}</p>
