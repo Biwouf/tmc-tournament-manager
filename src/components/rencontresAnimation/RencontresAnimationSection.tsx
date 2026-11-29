@@ -21,9 +21,17 @@ type Props = RencontresVideoInput & {
 
 const PREVIEW_H = 560;
 
+/** Les deux versions de la story, générées chacune à la demande. */
+const VERSIONS = [
+  { compo: false, label: 'Sans la compo' },
+  { compo: true, label: 'Avec la compo' },
+] as const;
+
 export default function RencontresAnimationSection({ ready, fileName, exportRequest, ...input }: Props) {
-  const video = useRencontresVideo(input);
-  const { tl, storyParts, palette, texts, assets, fontsReady, encoderOk, exporting, progress, exportError, canExport } = video;
+  /** Version affichée, téléchargée et publiée ; avec la compo par défaut. */
+  const [compo, setCompo] = useState(true);
+  const video = useRencontresVideo({ ...input, compo });
+  const { tl, storyParts, palette, texts, assets, fontsReady, encoderOk, exporting, progress, exportError, canExport, compoLoading } = video;
   const [T, setT] = useState(0);
   const [playing, setPlaying] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   /** Étape de la publication en story, affichée sous le bouton. */
@@ -65,7 +73,7 @@ export default function RencontresAnimationSection({ ready, fileName, exportRequ
     renderRencontresFrame(g, tl, T, palette, texts, assets);
   }, [T, tl, palette, texts, assets, fontsReady, previewW, ready]);
 
-  const handleExport = () => video.download(fileName);
+  const handleExport = () => video.download(compo ? `${fileName}-compo` : fileName);
 
   async function handlePublishStory() {
     if (!assets || !fontsReady || !clubId) return;
@@ -92,7 +100,7 @@ export default function RencontresAnimationSection({ ready, fileName, exportRequ
 
   // Export demandé par le panneau : on attend l'affiche, les polices, les images et la détection de
   // l'encodeur, puis on le lance une fois (ou le message « navigateur non compatible » s'affiche).
-  const settled = ready && !!assets && fontsReady && encoderOk !== null && !exporting;
+  const settled = ready && !!assets && fontsReady && encoderOk !== null && !exporting && !compoLoading;
   const runRequestedExport = useEffectEvent(() => {
     handledRequest.current = exportRequest;
     if (!encoderOk) return;
@@ -121,10 +129,22 @@ export default function RencontresAnimationSection({ ready, fileName, exportRequ
     <div ref={rootRef} className="rounded-xl border border-border bg-card p-5 space-y-4">
       <div>
         <h2 className="text-lg leading-7 font-semibold tracking-tight text-foreground">Animation vidéo</h2>
-        <p className="text-sm text-muted-foreground">Story 1080 × 1920 : une date par jour, 3 rencontres au plus par écran, récap si elles en occupent plusieurs.</p>
+        <p className="text-sm text-muted-foreground">
+          {compo
+            ? 'Story 1080 × 1920 : une date par jour, puis un écran par rencontre avec sa compo, récap s’il y a plusieurs rencontres.'
+            : 'Story 1080 × 1920 : une date par jour, 3 rencontres au plus par écran, récap si elles en occupent plusieurs.'}
+        </p>
       </div>
 
       <div className="flex flex-col items-start gap-3">
+        <div role="group" aria-label="Version de la vidéo" className="inline-flex rounded-lg border border-border p-0.5 text-sm">
+          {VERSIONS.map((v) => (
+            <button key={v.label} type="button" aria-pressed={compo === v.compo} disabled={exporting} onClick={() => setCompo(v.compo)}
+              className={`rounded-md px-3 py-1.5 font-medium transition disabled:opacity-40 ${compo === v.compo ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}>
+              {v.label}
+            </button>
+          ))}
+        </div>
         <canvas ref={canvasRef} className="rounded-lg shadow-xl" style={{ width: previewW, height: PREVIEW_H, background: palette.dark }}
           role="img" aria-label="Aperçu de la story des rencontres" />
         <div className="flex w-full max-w-xl items-center gap-3 text-sm">
@@ -142,7 +162,7 @@ export default function RencontresAnimationSection({ ready, fileName, exportRequ
         <div className="flex flex-wrap items-center gap-3">
           <button type="button" onClick={handleExport} disabled={!canExport}
             className="rounded-lg bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-40">
-            {exporting && !storyStep ? 'Génération de la vidéo…' : 'Télécharger la vidéo (MP4)'}
+            {exporting && !storyStep ? 'Génération de la vidéo…' : `Télécharger la vidéo ${compo ? 'avec' : 'sans'} la compo (MP4)`}
           </button>
           {canPublishStory && (
             <button type="button" onClick={handlePublishStory} disabled={!canExport}
@@ -155,6 +175,7 @@ export default function RencontresAnimationSection({ ready, fileName, exportRequ
           )}
         </div>
         {partsNote && canPublishStory && !exporting && <p className="text-xs text-muted-foreground">{partsNote}</p>}
+        {compoLoading && <p className="text-xs text-muted-foreground">Chargement des compos…</p>}
         {storyStep && <p className="text-sm font-medium">{storyStep}</p>}
         {progress && (
           <div className="max-w-xl space-y-1">

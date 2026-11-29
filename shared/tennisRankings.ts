@@ -20,3 +20,13 @@ export const RANK_NUMBERED_LABEL = 'Numéroté·e (Top 100 et au-dessus)';
 // Ordre croissant. « NC » reste accepté (compos, anciennes inscriptions) mais n'est plus un choix du profil.
 export const TENNIS_RANKINGS = ['NC', ...SERIE_5, ...SERIE_4, ...SERIE_3, ...SERIE_2, RANK_NUMBERED] as const;
 export type TennisRanking = (typeof TENNIS_RANKINGS)[number];
+
+// Rang d'un classement, du meilleur (0 : numéroté) au moins bon (NC) ; sans classement ou inconnu : après NC.
+const RANK_INDEX = new Map(TENNIS_RANKINGS.map((r, i) => [r.toLowerCase(), TENNIS_RANKINGS.length - 1 - i]));
+const rankIndex = (r: string | null | undefined) => RANK_INDEX.get((r ?? '').trim().toLowerCase()) ?? TENNIS_RANKINGS.length;
+
+/** Joueurs du meilleur classement au moins bon : -15, -4/6 … 0, 1/6 … 15, 15/1 … 40, NC, puis sans classement.
+ *  Tri stable : à classement égal, l'ordre reçu est gardé. */
+export function sortByRanking<T>(players: readonly T[], ranking: (p: T) => string | null | undefined): T[] {
+  return [...players].sort((a, b) => rankIndex(ranking(a)) - rankIndex(ranking(b)));
+}
