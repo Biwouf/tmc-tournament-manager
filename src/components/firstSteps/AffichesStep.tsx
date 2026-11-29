@@ -167,7 +167,7 @@ function Composer({ club, config, state, complete, next, entries, bg, retry, eye
     clubName: config.brand.name || club.name,
     homeName: config.brand.city || config.brand.short_name || config.brand.name || club.name,
   });
-  const story = useMemo(() => shareableStory(selectedMatches), [selectedMatches]);
+  const story = useMemo(() => shareableStory(selectedMatches, undefined, { partners: partnerLogos.length }), [selectedMatches, partnerLogos.length]);
   const suffix = partSuffix(0, story.parts);
   const texts = useMemo(() => ({ ...video.texts, kicker: video.texts.kicker + suffix }), [video.texts, suffix]);
   const fileName = `story-rencontres-${weekendFileDate(weekend)}`;

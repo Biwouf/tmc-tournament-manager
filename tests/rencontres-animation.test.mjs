@@ -201,6 +201,32 @@ test('Compo on, Facebook story: split between two match screens, each part openi
   assert.deepEqual([share.parts, share.tl, share.fullSeconds], [2, parts[0], buildRencontresTimeline(four, { compo: true }).total]);
 });
 
+test('Partners show from the recap on, rows kept above their panel; final screen only when there is no recap or no room', () => {
+  const day = (date, n) => Array.from({ length: n }, (_, i) => r(date, '09:00', `CLUB${i} TC 1`));
+  const four = day('2026-11-29', 4);
+  const base = buildRencontresTimeline(four);
+  const tl = buildRencontresTimeline(four, { partners: 4 });
+  assert.equal(base.partners, base.end + 0.7);
+  assert.equal(tl.partners, tl.recap.start + 0.3);
+  assert.equal(tl.recap.partners, true);
+  assert.equal(tl.total, base.total, 'same length, only the partners arrive earlier');
+  const lastRow = (t) => { const rows = t.recap.items.filter((it) => it.type === 'row'); return rows.at(-1).y + t.recap.rowH; };
+  assert.ok(lastRow(tl) <= 1920 - 270 - 126 - 24);
+  // deux rangées de partenaires (plus de 5 logos) : panneau plus haut
+  const ten = buildRencontresTimeline([...day('2026-11-28', 3), ...day('2026-11-29', 3)], { partners: 10, compo: true });
+  assert.ok(ten.recap.partners && lastRow(ten) <= 1920 - 270 - 166 - 24 && ten.recap.rowH >= 80);
+  // 8 rencontres sur 3 jours et 2 rangées : pas la place, partenaires à l'écran final seulement
+  const dates = ['2026-11-06', '2026-11-07', '2026-11-07', '2026-11-07', '2026-11-08', '2026-11-08', '2026-11-08', '2026-11-08'];
+  const eight = dates.map((d, i) => r(d, '09:00', `X${i} TC 1`));
+  const tight = buildRencontresTimeline(eight, { partners: 10 });
+  assert.deepEqual([tight.recap.partners, tight.partners, tight.recap.rowH], [false, tight.end + 0.7, buildRencontresTimeline(eight).recap.rowH]);
+  // une seule rencontre, pas de récap : partenaires à l'écran final
+  const one = buildRencontresTimeline(day('2026-11-29', 1), { partners: 4 });
+  assert.equal(one.partners, one.end + 0.7);
+  // les stories gardent l'option
+  assert.ok(buildRencontresStoryParts(four, undefined, { partners: 4 }).every((p) => !p.recap || p.recap.partners));
+});
+
 // `encodeAnimation.ts` sans navigateur : WebCodecs, canvas et muxer simulés, rendu neutralisé.
 function loadEncoder() {
   const ts = createRequire(import.meta.url)('typescript');

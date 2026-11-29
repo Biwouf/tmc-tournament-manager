@@ -530,10 +530,12 @@ primitives de dessin (calques d'opacité, texte, ombres, court, grain) sont impo
 - Case **« Générer aussi la vidéo dans la foulée »** sous « Générer l'affiche » (cochée par défaut,
   non enregistrée) : après la génération, le panneau incrémente `videoRequest` et la section lance
   l'export dès qu'elle est prête.
-- Case **« Afficher la compo dans la vidéo »** juste en dessous (29/11/2026, cochée par défaut, non
-  enregistrée) : un écran par rencontre avec sa compo (§ « Écrans de compo »). Décochée, la story
-  d'origine **à l'identique** (écrans de cartes compris ; `buildRencontresTimeline` sans option
-  rend exactement la même timeline, vérifié par test). **Aucun garde-fou** : la compo, réservée aux
+- **Deux versions**, au choix au-dessus du lecteur (29/11/2026) : **« Sans la compo »** (la story
+  d'origine : écrans de cartes ; `buildRencontresTimeline` sans option `compo` donne la même
+  timeline, vérifié par test) et **« Avec la compo »** (par défaut ; un écran par rencontre, §
+  « Écrans de compo »). Aperçu, téléchargement et publication suivent la version choisie ; chacune
+  se génère séparément (`story-rencontres-<samedi>.mp4` / `…-compo.mp4`). L'export lancé après
+  l'affiche produit la version sélectionnée. **Aucun garde-fou** : la compo, réservée aux
   connectés avant le match (migration `2026111901`), devient publique dès que la story est publiée,
   et c'est accepté.
 - **Story uniquement** (1080 × 1920), comme la skill ; pas de titre modifiable.
@@ -552,7 +554,7 @@ primitives de dessin (calques d'opacité, texte, ombres, court, grain) sont impo
 | Domicile / déplacement | `location` : bandeau bordeaux + maison « À DOMICILE · AU CLUB » ou noir + avion « DÉPLACEMENT » (icônes vectorielles) |
 | Surtitre | `brand.name` en majuscules ; titre fixe « Prochaines rencontres » |
 | Logo | en-tête et bloc du club rempli : `brand.logo_inverse`, sinon `brand.logo` dans un disque blanc ; fond clair : `brand.logo` |
-| Partenaires | logos déjà tirés pour l'affiche, **écran final seulement** (une rangée jusqu'à 5, deux au-delà), révélés colonne par colonne |
+| Partenaires | logos déjà tirés pour l'affiche (une rangée jusqu'à 5, deux au-delà), révélés colonne par colonne. **Dès le récap** s'il y en a un (29/11/2026), puis gardés jusqu'à la fin ; les lignes du récap s'arrêtent au-dessus du panneau. S'il n'y a pas de récap, ou si les lignes passeraient sous 80 px (8 rencontres sur 3 jours avec 2 rangées), écran final seulement |
 | Couleurs | `animationPalette(brand.color)`, comme l'animation du programme |
 
 Polices : Prompt 600/700/800 **et 800 italique** (VS, « VENEZ NOUS ENCOURAGER ! »), Manrope 600,
@@ -567,7 +569,7 @@ ajoutées au jeu embarqué de `fonts.ts`.
    400 px (≤ 2) ou 320 px (3). Durée = 0,5 × (n − 1) + 1,5 + n + 1 s, soit 1,65 s + 1 s par
    carte de tenue une fois la dernière carte retournée (raccourcie le 13/11/2026 : la skill
    tenait 1,5 × n + 1,5 s, jugé trop long). Balayage diagonal entre deux écrans.
-4. **Récap** seulement si les rencontres occupent plusieurs écrans : lignes groupées par jour,
+4. **Récap** seulement si les rencontres occupent plusieurs écrans (partenaires en bas, cf. Données) : lignes groupées par jour,
    badges AU CLUB / EXT. colorés en cascade, ~5 s de tenue. Lignes de 104 px, resserrées pour
    tenir au-dessus de la zone sûre basse (y ≤ 1650) : 8 rencontres sur 3 jours tiennent.
 5. Clôture 4,2 s : logo, « VENEZ NOUS ENCOURAGER ! », pastilles « N au club » / « N en

@@ -76,9 +76,10 @@ export function useRencontresVideo({ matches: rawMatches, partnerLogos, color, l
   const [exportError, setExportError] = useState('');
   const cancelRef = useRef(false);
 
-  const tl = useMemo(() => buildRencontresTimeline(matches, { compo }), [matches, compo]);
+  const nPartners = partnerLogos.length;
+  const tl = useMemo(() => buildRencontresTimeline(matches, { compo, partners: nPartners }), [matches, compo, nPartners]);
   // Story Facebook : 30 s au plus par story, au-delà la vidéo part en plusieurs parties.
-  const storyParts = useMemo(() => buildRencontresStoryParts(matches, undefined, { compo }), [matches, compo]);
+  const storyParts = useMemo(() => buildRencontresStoryParts(matches, undefined, { compo, partners: nPartners }), [matches, compo, nPartners]);
   const palette = useMemo(() => animationPalette(color), [color]);
   const texts = useMemo(
     () => ({ kicker: clubName.toLocaleUpperCase('fr-FR'), title: TITLE, homeName: homeName.toLocaleUpperCase('fr-FR') }),

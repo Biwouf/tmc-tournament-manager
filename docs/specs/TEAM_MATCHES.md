@@ -640,8 +640,8 @@ Le même composant est monté en pleine page dans `/medias?type=equipes` (`TeamP
 cf. `GEN_PROG.md`) : sans prop `onClose`, ni bouton de fermeture ni retour à la rencontre, et un
 aperçu complet à l'échelle 0,4. L'accès par le menu « ⋮ » et le panneau latéral est conservé.
 En pleine page seulement, le panneau propose aussi la **story animée** des rencontres
-(`RencontresAnimationSection`, cases « Générer aussi la vidéo dans la foulée » et « Afficher la
-compo dans la vidéo ») — cf. `GEN_PROG.md`
+(`RencontresAnimationSection`, case « Générer aussi la vidéo dans la foulée », versions « Sans la
+compo » / « Avec la compo ») — cf. `GEN_PROG.md`
 § « Story animée des rencontres par équipes ». Depuis S7b, son moteur (polices, logos, encodeur,
 export) est le hook `useRencontresVideo`, que l'étape « Vos affiches » des premiers pas réutilise
 pour son bouton « Télécharger la vidéo (story) ».

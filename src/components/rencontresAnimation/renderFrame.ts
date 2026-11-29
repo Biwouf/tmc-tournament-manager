@@ -11,7 +11,7 @@ import {
   font, grain, measure, rr, shadow, shine, textLine, withAlpha,
   type Ctx2D, type FrameAssets,
 } from '../programmeAnimation/renderFrame';
-import { BEAT, type AnimDay, type AnimPlayer, type LineupScreen, type RencontreCard, type RencontresTimeline } from './timeline';
+import { BEAT, partnersPanelH, partnersPanelTop, type AnimDay, type AnimPlayer, type LineupScreen, type RencontreCard, type RencontresTimeline } from './timeline';
 
 export type RencontresTexts = {
   /** Surtitre : nom du club en majuscules. */
@@ -835,7 +835,7 @@ function cta(g: Ctx2D, ctx: Ctx) {
   });
 }
 
-/** Partenaires : uniquement sur l'écran final, panneau blanc, logos révélés colonne par colonne. */
+/** Partenaires : récap (s'il y en a un) et écran final, panneau blanc, logos révélés colonne par colonne. */
 function partners(g: Ctx2D, { tl, T, assets, pal }: Ctx) {
   const logos = assets.partners;
   if (logos.length === 0) return;
@@ -843,8 +843,8 @@ function partners(g: Ctx2D, { tl, T, assets, pal }: Ctx) {
   if (k <= 0) return;
   const half = Math.ceil(logos.length / 2);
   const rows = logos.length > 5 ? [logos.slice(0, half), logos.slice(half)] : [logos];
-  const contentH = rows.length > 1 ? 130 : 90, rowH = (contentH - 10 * (rows.length - 1)) / rows.length;
-  const panelH = contentH + 36, top = tl.H - 270 - panelH + (1 - k) * 120;
+  const panelH = partnersPanelH(logos.length), contentH = panelH - 36, rowH = (contentH - 10 * (rows.length - 1)) / rows.length;
+  const top = partnersPanelTop(logos.length, tl.H) + (1 - k) * 120;
   withAlpha(g, clamp(k * 1.5, 0, 1), (g) => {
     g.save();
     shadow(g, pal.shadeA(0.3, 10), 36, 0, 16);

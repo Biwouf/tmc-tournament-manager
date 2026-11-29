@@ -25,7 +25,8 @@ export type AnimRencontre = {
 export type AnimPlayer = { first: string; last: string; rank: string; captain: boolean };
 /** Écran d'une rencontre et de sa compo (option `compo`), à la place des écrans de cartes. */
 export type LineupScreen = { m: AnimRencontre; start: number; end: number; dayLabel: string };
-export type RencontresOptions = { compo?: boolean };
+/** `partners` : nombre de logos partenaires, affichés dès le récap (sinon à l'écran final). */
+export type RencontresOptions = { compo?: boolean; partners?: number };
 export type AnimDay = {
   /** « 2026-11-08 » */
   date: string;
@@ -57,7 +58,7 @@ export type RencontreCard = {
 export type RecapItem =
   | { type: 'head'; day: AnimDay; y: number; at: number }
   | { type: 'row'; m: AnimRencontre; y: number; i: number };
-export type Recap = { start: number; rows0: number; badges: number; end: number; rowH: number; items: RecapItem[] };
+export type Recap = { start: number; rows0: number; badges: number; end: number; rowH: number; items: RecapItem[]; partners: boolean };
 export type RencontresImpact = { t: number; x: number; y: number; big: boolean };
 
 export type RencontresTimeline = {
@@ -70,7 +71,7 @@ export type RencontresTimeline = {
   /** Début de chaque écran de cartes (balayages entre deux écrans d'un même jour). */
   wipes: number[];
   recap: Recap | null;
-  /** Écran final, arrivée des partenaires, fondu de sortie. */
+  /** Écran final, arrivée des partenaires (dès le récap s'il y en a un), fondu de sortie. */
   end: number;
   partners: number;
   outro: number;
@@ -89,7 +90,10 @@ const GAP = 36, AREA_TOP = 590, AREA_BOTTOM = 1640;
 /** Écran de compo : entrée de la rencontre, une carte joueur toutes les 0,28 s, tenue ; sans compo, 2,9 s. */
 const LINEUP_IN = 0.7, LINEUP_STEP = 0.28, LINEUP_HOLD = 0.4 + 3.2, LINEUP_EMPTY = 2.9, LINEUP_WIPE = 0.3;
 export const lineupSeconds = (players: number) => (players ? LINEUP_IN + LINEUP_STEP * players + LINEUP_HOLD : LINEUP_EMPTY);
-const RECAP_TOP = 600, RECAP_BOTTOM = 1650, RECAP_ROW = 104, RECAP_GAP = 14, RECAP_HEAD = 64, RECAP_DAY_GAP = 10;
+/** Panneau des partenaires, en bas : une rangée jusqu'à 5 logos, deux au-delà. */
+export const partnersPanelH = (n: number) => (n > 5 ? 130 : 90) + 36;
+export const partnersPanelTop = (n: number, H = 1920) => H - 270 - partnersPanelH(n);
+const RECAP_TOP = 600, RECAP_BOTTOM = 1650, RECAP_ROW = 104, RECAP_GAP = 14, RECAP_HEAD = 64, RECAP_DAY_GAP = 10, RECAP_MIN_ROW = 80;
 
 const JOURS = ['DIMANCHE', 'LUNDI', 'MARDI', 'MERCREDI', 'JEUDI', 'VENDREDI', 'SAMEDI'];
 const MOIS = ['JANVIER', 'FÉVRIER', 'MARS', 'AVRIL', 'MAI', 'JUIN', 'JUILLET', 'AOÛT', 'SEPTEMBRE', 'OCTOBRE', 'NOVEMBRE', 'DÉCEMBRE'];
@@ -161,7 +165,7 @@ function groupByDay(matches: TeamMatch[], compo: boolean): TeamMatch[][] {
  * rencontre avec sa compo (`TeamMatch.compo`) à la place des écrans de cartes ; sans elle, la
  * story d'origine, à l'identique.
  */
-export function buildRencontresTimeline(matches: TeamMatch[], { compo = false }: RencontresOptions = {}): RencontresTimeline {
+export function buildRencontresTimeline(matches: TeamMatch[], { compo = false, partners: nPartners = 0 }: RencontresOptions = {}): RencontresTimeline {
   const W = 1080, H = 1920, OY = 250;
   const days: AnimDay[] = groupByDay(matches, compo).map((ms) => ({
     date: ms[0].date, ...dayParts(ms[0].date), hours: '', start: 0, hit: 0, compact: 0, end: 0,
@@ -223,8 +227,12 @@ export function buildRencontresTimeline(matches: TeamMatch[], { compo = false }:
   if (screens > 1) {
     wipes.push(t);
     const rows0 = t + 0.5, badges = rows0 + 0.2 * all.length + 0.3;
+    // Les partenaires s'affichent sous le récap, les lignes s'arrêtant au-dessus de leur panneau,
+    // sauf si elles deviendraient trop basses (< 80 px) : partenaires alors à l'écran final seulement.
     const fixed = days.length * (RECAP_HEAD + RECAP_DAY_GAP);
-    const step = Math.min(RECAP_ROW + RECAP_GAP, (RECAP_BOTTOM - RECAP_TOP - fixed) / Math.max(1, all.length));
+    const stepTo = (bottom: number) => Math.min(RECAP_ROW + RECAP_GAP, (bottom - RECAP_TOP - fixed) / Math.max(1, all.length));
+    const withPartners = nPartners > 0 && stepTo(partnersPanelTop(nPartners, H) - 24) - RECAP_GAP >= RECAP_MIN_ROW;
+    const step = stepTo(withPartners ? Math.min(RECAP_BOTTOM, partnersPanelTop(nPartners, H) - 24) : RECAP_BOTTOM);
     const items: RecapItem[] = [];
     let y = RECAP_TOP, idx = 0;
     for (const d of days) {
@@ -236,13 +244,14 @@ export function buildRencontresTimeline(matches: TeamMatch[], { compo = false }:
       }
       y += RECAP_DAY_GAP;
     }
-    recap = { start: t, rows0, badges, end: badges + 5.0, rowH: step - RECAP_GAP, items };
+    recap = { start: t, rows0, badges, end: badges + 5.0, rowH: step - RECAP_GAP, items, partners: withPartners };
     t = recap.end;
   }
 
   const end = t;
   wipes.push(end);
-  const partners = end + 0.7, outro = end + 4.2, total = outro + 0.5;
+  // Partenaires dès le récap ; ils restent jusqu'à la fin, par-dessus le balayage vers l'écran final.
+  const partners = recap?.partners ? recap.start + 0.3 : end + 0.7, outro = end + 4.2, total = outro + 0.5;
   const impacts: RencontresImpact[] = [
     ...days.map((d) => ({ t: d.hit, x: 540, y: 1000, big: true })),
     ...cards.map((c) => ({ t: c.impact, x: 540, y: c.top + c.CH * 0.6, big: false })),
