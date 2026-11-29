@@ -1176,7 +1176,7 @@ et opaques (remplissage 4-connexe, tolérance 60, alpha adouci), rognage au cont
 `clean-1024` (transparent, 1024 px au plus), `avatar-256` (4 % de marge), `maskable-512` / `-192`
 (fond **blanc**, logo à 0,78 s'il est rond, 0,8 / rayon sinon — 0,56 pour un carré), `any-512`,
 `apple-180` (blanc opaque), `email-128` (disque blanc, pour W2) — ; `unchanged` (déjà propre, photo
-ou dégradé : ni détourage ni ligne) ; `monogram` (source < 96 px, contenu < 5 %, illisible). Palette
+ou dégradé : ni détourage ni ligne) ; `monogram` (source < 64 px, contenu < 5 %, illisible). Palette
 recalculée sur le logo détouré (même règle que `extractPalette`). Fond blanc des maskable plutôt
 que la couleur du club : la couleur peut changer après l'inscription, une icône déjà dessinée ne
 suivrait pas (maquette `logo-avant-apres.png`, même fond que `appIcons.ts`).

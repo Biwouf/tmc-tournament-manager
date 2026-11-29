@@ -10,7 +10,7 @@
 // 3. Rognage au contenu (alpha), carré transparent.
 // 4. Source < 512 px → Lanczos ×4 + accentuation légère.
 // 5. Variantes PNG (`LOGO_VARIANTS`), palette recalculée sur le logo détouré.
-// 6. Repli monogramme : source < 96 px, contenu < 5 % de l'image, image illisible.
+// 6. Repli monogramme : source < 64 px (Ten'Up sert des logos de 77 × 80 px, Franconville 29/11/2026), contenu < 5 % de l'image, image illisible.
 import sharp from 'sharp';
 
 /** Taille de chaque variante ; `clean-1024` ne dépasse pas la définition utile du logo. */
@@ -133,7 +133,7 @@ export async function pimpLogo(input) {
   try { meta = await sharp(input, { limitInputPixels: 25_000_000 }).metadata(); } catch { return done({ verdict: 'monogram', reason: 'unreadable' }); }
   if (!meta.width || !meta.height || !['png', 'jpeg', 'webp'].includes(meta.format)) return done({ verdict: 'monogram', reason: 'unreadable' });
   const source = { width: meta.width, height: meta.height, format: meta.format, alpha: Boolean(meta.hasAlpha) };
-  if (Math.min(meta.width, meta.height) < 96) return done({ verdict: 'monogram', reason: 'small', source });
+  if (Math.min(meta.width, meta.height) < 64) return done({ verdict: 'monogram', reason: 'small', source });
 
   // Pixels de travail : ×4 en Lanczos sous 512 px (pas d'invention de détails), 2048 px au plus.
   const longest = Math.max(meta.width, meta.height);

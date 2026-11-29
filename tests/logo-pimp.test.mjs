@@ -135,7 +135,11 @@ test('diagnostic: photo or gradient not cut out; internal background colour kept
   assert.equal(trimmed.verdict, 'cleaned');
   assert.deepEqual(trimmed.changes, { background: null, trimmed: true, upscaled: false });
 
-  assert.deepEqual(await pimpLogo(await badge(80, '#000')).then(({ verdict, reason }) => ({ verdict, reason })), { verdict: 'monogram', reason: 'small' });
+  // Seuil à 64 px : un logo Ten'Up de 77 × 80 px (Franconville) est agrandi et nettoyé.
+  const franconville = await pimpLogo(await sharp(await badge(80, '#fff')).resize(77, 80, { fit: 'fill' }).jpeg().toBuffer());
+  assert.equal(franconville.verdict, 'cleaned');
+  assert.equal(franconville.changes.upscaled, true);
+  assert.deepEqual(await pimpLogo(await badge(60, '#000')).then(({ verdict, reason }) => ({ verdict, reason })), { verdict: 'monogram', reason: 'small' });
   const empty = await sharp({ create: { width: 300, height: 300, channels: 3, background: '#fff' } }).composite([{ input: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="#000"/></svg>'), left: 140, top: 140 }]).png().toBuffer();
   assert.deepEqual(await pimpLogo(empty).then(({ verdict, reason }) => ({ verdict, reason })), { verdict: 'monogram', reason: 'empty' });
   assert.deepEqual(await pimpLogo(Buffer.from('pas une image')).then(({ verdict, reason }) => ({ verdict, reason })), { verdict: 'monogram', reason: 'unreadable' });
