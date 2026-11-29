@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { avatarTone, initials } from '../../../shared/accountCopy.mjs';
+import { avatarLoadFailed } from '../hooks/useAvatarUrls';
 
 // Paires fond / texte (brief compte/profil §5.4) : contraste d'au moins 7:1, indépendantes du thème du club.
 const TONES: Record<number, { background: string; color: string }> = {
@@ -20,7 +21,7 @@ function Photo({ src }: { src: string }) {
   const [loaded, setLoaded] = useState(false);
   return (
     <img src={src} alt="" loading="lazy" decoding="async" draggable={false}
-      onLoad={() => setLoaded(true)} onError={() => setLoaded(false)}
+      onLoad={() => setLoaded(true)} onError={() => { setLoaded(false); avatarLoadFailed(src); }}
       className={`absolute inset-0 h-full w-full object-cover ${loaded ? '' : 'opacity-0'}`} />
   );
 }

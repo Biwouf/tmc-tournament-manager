@@ -25,6 +25,8 @@ async function fixture() {
     CREATE TABLE team_equipe_captains(club_id uuid, equipe_id uuid, user_id uuid);
     -- Type de ligne lu par team_compo_get (repris par 2026112810, testé dans team-compo-players-sql).
     CREATE TABLE team_match_compos(rencontre_id uuid);
+    CREATE TABLE club_settings(club_id uuid PRIMARY KEY, config jsonb);
+    INSERT INTO club_settings VALUES ('00000000-0000-0000-0000-000000000001', '{"contact": {"email": "contact@club1.test"}}');
     -- Droits par défaut d'un projet Supabase : la RLS et les REVOKE sont la seule barrière.
     ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON FUNCTIONS TO anon, authenticated;
     ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated;
@@ -35,6 +37,7 @@ async function fixture() {
   await db.exec(await migration('2026112102_account_hub.sql'));
   await db.exec(await migration('2026112530_avatars.sql'));
   await db.exec(await migration('2026112810_avatars_compo_bo.sql'));
+  await db.exec(await migration('2026112910_avatar_removal_reasons.sql'));
 
   async function as(user, sql, args = []) {
     await db.exec(`BEGIN; SET LOCAL ROLE ${user ? 'authenticated' : 'anon'}; SELECT set_config('request.jwt.claim.sub','${user ? id(user) : ''}',true);`);
@@ -226,12 +229,14 @@ run('course_my_context : photo, année et e-mail de soi seulement', async (f) =>
 // P1-c (2026112810) : retrait par un admin, avec motif, pour tous les clubs.
 run('retrait par un admin : club actif commun, jamais la sienne, motif obligatoire, journalisé', async (f) => {
   await f.photo(103);
-  const remove = (user, club, target, reason = 'Ne la représente pas') =>
+  const remove = (user, club, target, reason = 'La photo ne vous montre pas') =>
     f.rpc(user, 'club_member_remove_avatar', [id(club), id(target), reason]);
   // Membre simple, admin d'un autre club (y compris en passant le club de la personne), club suspendu, soi, anon.
   for (const [user, club, target] of [[102, 1, 103], [106, 2, 103], [106, 1, 103], [107, 3, 103], [101, 1, 101], [null, 1, 103]])
     await assert.rejects(remove(user, club, target), /FORBIDDEN|permission denied/, `${user} → ${target}`);
-  for (const reason of ['', '   ', null, 'x'.repeat(201)]) await assert.rejects(remove(101, 1, 103, reason), /VALIDATION_ERROR/);
+  // Motifs : la liste fermée du BO, jamais de texte libre (il part par e-mail sous le nom du club).
+  for (const reason of ['', '   ', null, 'x'.repeat(201), 'Ne la représente pas', 'Photo floue', 'contenu inapproprié'])
+    await assert.rejects(remove(101, 1, 103, reason), /VALIDATION_ERROR/, String(reason));
   assert.equal((await f.read(104)).length, 2, 'rien n’a changé');
 
   assert.equal(await remove(101, 1, 103), `${id(103)}/${V1}`);
@@ -240,19 +245,23 @@ run('retrait par un admin : club actif commun, jamais la sienne, motif obligatoi
   for (const user of [104, 106, 108]) assert.deepEqual(await f.read(user), [], String(user));
   assert.equal((await f.read(103)).length, 2);
   const { profile } = await f.rpc(103, 'course_my_context', [id(1)]);
-  assert.deepEqual([profile.avatar_path, profile.avatar_removed_reason, profile.avatar_removed_club], [null, 'Ne la représente pas', 'Club 1']);
+  assert.deepEqual([profile.avatar_path, profile.avatar_removed_reason, profile.avatar_removed_club, profile.avatar_removed_contact],
+    [null, 'La photo ne vous montre pas', 'Club 1', 'contact@club1.test']);
   // Sans photo : rien à retirer, rien de journalisé.
   assert.equal(await remove(101, 1, 103), null);
   const events = (await f.db.query("SELECT club_id, user_id, actor_id, details FROM profile_admin_events WHERE action='avatar_removed'")).rows;
-  assert.deepEqual(events, [{ club_id: id(1), user_id: id(103), actor_id: id(101), details: { reason: 'Ne la représente pas', path: `${id(103)}/${V1}` } }]);
+  assert.deepEqual(events, [{ club_id: id(1), user_id: id(103), actor_id: id(101), details: { reason: 'La photo ne vous montre pas', path: `${id(103)}/${V1}` } }]);
   // La personne en remet une : le motif disparaît.
   for (const size of [128, 512]) await f.put(103, file(103, V2, size));
   await f.rpc(103, 'profile_set_avatar', [V2]);
   const after = (await f.rpc(103, 'course_my_context', [id(1)])).profile;
-  assert.deepEqual([after.avatar_removed_reason, after.avatar_removed_club], [null, null]);
+  assert.deepEqual([after.avatar_removed_reason, after.avatar_removed_club, after.avatar_removed_contact], [null, null, null]);
   // Un super-admin peut retirer ; la photo d'un mineur aussi.
   await f.rpc(101, 'club_member_set_birth_year', [id(1), id(103), MINOR]);
-  assert.equal(await remove(108, 1, 103, 'Demande de la personne ou de ses parents'), `${id(103)}/${V2}`);
+  assert.equal(await remove(108, 1, 103, 'Retrait demandé'), `${id(103)}/${V2}`);
+  // Club sans adresse de contact : pas de « Une question ? ».
+  await f.db.query("UPDATE club_settings SET config='{}'");
+  assert.equal((await f.rpc(103, 'course_my_context', [id(1)])).profile.avatar_removed_contact, null);
 });
 
 run('retrait : droits de la fonction', async (f) => {

@@ -32,11 +32,14 @@ export type LineupSummary = {
   preview: { initials: string; prenom: string; is_guest: boolean; is_me: boolean; avatar_path?: string | null; tone?: number | null }[];
 };
 
-/** Compo portée par une carte : `null` = pas encore saisie, `'locked'` = visiteur. */
-export type CardCompo = LineupSummary | null | 'locked';
+/**
+ * Compo portée par une carte : `null` = pas encore saisie, `'locked'` = visiteur, `'loading'` = résumé
+ * attendu (la ligne garde sa hauteur : pas de saut quand il arrive).
+ */
+export type CardCompo = LineupSummary | null | 'locked' | 'loading';
 /** Complément de l'`aria-label` de la carte (les pastilles sont décoratives). */
 export const compoCardLabel = (compo: CardCompo) =>
-  compo === 'locked' ? COMPO_COPY.cardLockedLabel : COMPO_COPY.cardLabel(compo?.count ?? 0, !!compo?.is_me);
+  compo === 'loading' ? '' : compo === 'locked' ? COMPO_COPY.cardLockedLabel : COMPO_COPY.cardLabel(compo?.count ?? 0, !!compo?.is_me);
 
 /** Un seul appel pour toutes les cartes affichées (200 ids au plus côté serveur). */
 export async function fetchLineupSummaries(clubId: string, rencontreIds: string[]): Promise<LineupSummary[]> {

@@ -16,7 +16,7 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { emailBrandFromConfig, renderEmail } from '../_shared/email-template.ts';
-import { ACCOUNT_COPY } from '../../../shared/accountCopy.mjs';
+import { ACCOUNT_COPY, AVATAR_REMOVAL_REASONS } from '../../../shared/accountCopy.mjs';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -66,10 +66,11 @@ async function notifyAvatarRemoved(
     ]);
     const email = account?.user?.email;
     if (!email || !club?.name) return false;
-    const text = ACCOUNT_COPY.photoRemovedByClub(club.name, reason);
+    const contact = typeof settings?.config?.contact?.email === 'string' ? settings.config.contact.email.trim() : '';
+    const paragraphs = [ACCOUNT_COPY.photoRemovedByClub(club.name, reason), ...(contact ? [ACCOUNT_COPY.photoRemovedAsk(contact)] : [])];
     const rendered = renderEmail(emailBrandFromConfig(club.name, settings?.config?.brand), {
       title: ACCOUNT_COPY.photoRemovedByClubTitle,
-      paragraphs: [text],
+      paragraphs,
       footer: 'Cet e-mail concerne votre compte dans l’application de votre club.',
     });
     const response = await fetch('https://api.brevo.com/v3/smtp/email', {
@@ -79,6 +80,7 @@ async function notifyAvatarRemoved(
       body: JSON.stringify({
         sender: { email: from, name: club.name },
         to: [{ email }],
+        ...(contact ? { replyTo: { email: contact, name: club.name } } : {}),
         subject: ACCOUNT_COPY.photoRemovedByClubTitle,
         textContent: rendered.text,
         htmlContent: rendered.html,
@@ -435,6 +437,10 @@ Deno.serve(async (req: Request) => {
   // par l'API Storage (jamais de DELETE SQL : le fichier physique resterait), puis l'e-mail.
   if (action === 'remove-avatar') {
     const reason = body.reason?.trim() ?? '';
+    // Liste fermée (la même en base) : le motif part par e-mail sous le nom du club.
+    if (!(AVATAR_REMOVAL_REASONS as readonly string[]).includes(reason)) {
+      return jsonResponse(400, { success: false, error: 'Choisissez un motif.' });
+    }
     const { data: oldPath, error: rpcErr } = await supabaseAuthClient.rpc('club_member_remove_avatar', {
       p_club: clubId, p_user: targetId, p_reason: reason,
     });
@@ -446,10 +452,14 @@ Deno.serve(async (req: Request) => {
     }
     if (!oldPath) return jsonResponse(400, { success: false, error: 'Cette personne n’a plus de photo.' });
 
-    // Déjà illisible des autres (ce n'est plus la photo en cours) : un échec ici ne bloque rien.
-    const { error: storageErr } = await supabaseAdmin.storage.from('avatars')
-      .remove([`${oldPath}-512`, `${oldPath}-128`]);
-    if (storageErr) console.error('[club-members] remove-avatar storage error', { clubId, targetId, message: storageErr.message });
+    // Déjà illisible des autres (ce n'est plus la photo en cours) : un échec ici ne bloque rien. Un
+    // second essai ; s'il échoue aussi, le chemin est journalisé (purge serveur : lot à venir).
+    const files = [`${oldPath}-512`, `${oldPath}-128`];
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      const { error: storageErr } = await supabaseAdmin.storage.from('avatars').remove(files);
+      if (!storageErr) break;
+      console.error('[club-members] remove-avatar storage error', { clubId, targetId, attempt, path: oldPath, message: storageErr.message });
+    }
 
     return jsonResponse(200, {
       success: true,

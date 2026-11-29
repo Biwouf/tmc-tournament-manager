@@ -57,7 +57,7 @@ function api({ birth_year = 1985, avatar_path = null, member = true, removed = n
   const calls = [];
   const server = {
     profile: { prenom: 'Léa', nom: 'Martin', sex: 'female', classement: '30/1', revision: 1, avatar_path, birth_year, email: 'lea@example.test',
-      avatar_removed_reason: removed?.reason ?? null, avatar_removed_club: removed?.club ?? null },
+      avatar_removed_reason: removed?.reason ?? null, avatar_removed_club: removed?.club ?? null, avatar_removed_contact: removed?.contact ?? null },
     files: new Map(avatar_path ? [[`${avatar_path}-512`, 'image/webp'], [`${avatar_path}-128`, 'image/webp']] : []),
     removed: [], fail: 0, lockedYear: false,
   };
@@ -590,17 +590,24 @@ test('P1-c : « Ajouter ma photo » de la fiche rencontre ouvre la feuille une f
   try {
     assert.ok(dialog()?.hasAttribute('open'), 'feuille ouverte');
     assert.match(dialog().textContent, /Choisir une photo/);
+    assert.match(dialog().textContent, /Membres de vos clubs : compos, listes de joueurs\. Jamais visible sans compte, jamais en dehors de l’app\. Le club peut retirer une photo\./);
     assert.equal(mount.seen.search, '?returnTo=%2Fmatches-equipes%2Fr', 'photo=1 retiré, returnTo gardé');
   } finally { await page.close(); }
 });
 
 test('P1-c : photo retirée par un club, le motif à la place de l’incitation, jusqu’à la photo suivante', async () => {
-  const mock = api({ removed: { reason: 'Contenu inapproprié', club: 'TC Grisolles' } });
+  const mock = api({ removed: { reason: 'Contenu inapproprié', club: 'TC Grisolles', contact: 'contact@grisolles.test' } });
   const page = await mount(mock);
   try {
-    assert.match(document.body.textContent, /TC Grisolles a retiré votre photo \(motif : Contenu inapproprié\)\. Vous pouvez en ajouter une autre\./);
+    assert.match(document.body.textContent, /TC Grisolles a retiré votre photo \(motif : Contenu inapproprié\)\. Vous pouvez en ajouter une autre\. Une question \? Écrivez à contact@grisolles\.test\./);
     assert.doesNotMatch(document.body.textContent, /Ajoutez une photo/);
   } finally { await page.close(); }
+  // « Retrait demandé » n'est pas cité ; sans adresse du club, pas de « Une question ? ».
+  const asked = await mount(api({ removed: { reason: 'Retrait demandé', club: 'TC Grisolles' } }));
+  try {
+    assert.match(document.body.textContent, /TC Grisolles a retiré votre photo\. Vous pouvez en ajouter une autre\./);
+    assert.doesNotMatch(document.body.textContent, /motif|Une question/);
+  } finally { await asked.close(); }
 });
 
 test('P1-c : header, le rond de compte porte la photo (128 px) ; mineur en initiales', async () => {

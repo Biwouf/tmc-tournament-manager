@@ -29,6 +29,7 @@ let lineup; let saved = []; let saveError = null; let candidatesError = null;
 let myProfile = null; let signed = [];
 const mocks = {
   '/hooks/useCourses.ts': { useCourseContext: () => ({ data: myProfile ? { profile: myProfile } : undefined }) },
+  '/hooks/useAuth.ts': { useAuth: () => ({ user: { id: 'me' }, loading: false }) },
   '/lib/supabase.ts': { supabase: {
     storage: { from: () => ({ createSignedUrls: async names => { signed.push(names);
       return { data: names.map(path => ({ path, signedUrl: `https://cdn.test/${path}?t=1`, error: null })), error: null }; } }) },
@@ -323,7 +324,7 @@ test('Photos (P1-c) : ronds de 36 px en un seul appel, invité en pointillé, «
   } finally { await unmount(); myProfile = null; }
 });
 
-test('« Vous jouez » sans photo : Ajouter ma photo ouvre la feuille de Mon compte, Plus tard masque pour cette rencontre', async () => {
+test('« Vous jouez » sans photo : Ajouter ma photo ouvre la feuille de Mon compte ; Plus tard, 30 jours pour le compte, focus sur « Compo »', async () => {
   globalThis.localStorage = window.localStorage; localStorage.clear();
   myProfile = { avatar_path: null, birth_year: 1990 };
   lineup = { ...base, version: 1, can_edit: false, players: [
@@ -335,14 +336,19 @@ test('« Vous jouez » sans photo : Ajouter ma photo ouvre la feuille de Mon com
     const add = [...document.querySelectorAll('a')].find(a => a.textContent === 'Ajouter ma photo');
     assert.equal(add.getAttribute('href'), '/profil?photo=1&returnTo=%2F');
     await click(button('Plus tard'));
+    await wait();
     assert.equal(document.body.textContent.includes('Ajouter ma photo'), false);
     assert.match(document.body.textContent, /Vous jouez cette rencontre/);
+    assert.equal(document.activeElement?.id, 'compo-title', 'focus sur le titre « Compo »');
   } finally { await unmount(); }
-  unmount = await render({ rencontreId: 'r1' });
-  try { assert.equal(document.body.textContent.includes('Ajouter ma photo'), false, 'mémorisé pour cette rencontre'); } finally { await unmount(); }
+  // Une autre rencontre ne relance pas, pendant 30 jours.
   unmount = await render({ rencontreId: 'r2' });
-  try { assert.match(document.body.textContent, /Ajouter ma photo/, 'une autre rencontre le propose'); } finally { await unmount(); }
+  try { assert.equal(document.body.textContent.includes('Ajouter ma photo'), false, 'mémorisé pour le compte'); } finally { await unmount(); }
+  localStorage.setItem('compo-photo-later:me', String(Date.now() - 31 * 24 * 3600_000));
+  unmount = await render({ rencontreId: 'r2' });
+  try { assert.match(document.body.textContent, /Ajouter ma photo/, 'relance après 30 jours'); } finally { await unmount(); }
   // Mineur : jamais d'incitation ; année inconnue : proposée (la feuille la demandera).
+  localStorage.clear();
   myProfile = { avatar_path: null, birth_year: new Date().getFullYear() - 15 };
   unmount = await render({ rencontreId: 'r3' });
   try { assert.equal(document.body.textContent.includes('Ajouter ma photo'), false); } finally { await unmount(); }

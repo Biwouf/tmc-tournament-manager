@@ -15,7 +15,8 @@ vm.runInNewContext(transpile(await readFile(new URL('../supabase/functions/_shar
 const js = transpile((await readFile(new URL('../supabase/functions/club-members/index.ts', import.meta.url), 'utf8'))
   .replace(/import \{ createClient \} from 'https:[^']+';/, ''));
 
-async function removeAvatar({ rpc = { data: 'alice/v1', error: null }, storageError = null, brevoOk = true, env = {}, body = {} } = {}) {
+async function removeAvatar({ rpc = { data: 'alice/v1', error: null }, storageError = null, storageFailures = Infinity, brevoOk = true, env = {}, body = {}, contact = null } = {}) {
+  let storageCalls = 0;
   const effects = [];
   const client = {
     auth: {
@@ -23,7 +24,8 @@ async function removeAvatar({ rpc = { data: 'alice/v1', error: null }, storageEr
       admin: { getUserById: async () => ({ data: { user: { email: 'alice@example.test' } }, error: null }) },
     },
     rpc: async (name, args) => { effects.push(['rpc', name, args]); return rpc; },
-    storage: { from: bucket => ({ remove: async paths => { effects.push(['remove', bucket, paths]); return { error: storageError }; } }) },
+    storage: { from: bucket => ({ remove: async paths => { effects.push(['remove', bucket, paths]);
+      return { error: storageError && ++storageCalls <= storageFailures ? storageError : null }; } }) },
     from(table) {
       const filters = {};
       const q = {
@@ -33,7 +35,7 @@ async function removeAvatar({ rpc = { data: 'alice/v1', error: null }, storageEr
             clubs: { status: 'active', name: 'CAC Tennis' },
             club_members: filters.user_id === 'admin' ? { role: 'admin' } : { role: 'member' },
             profiles: { is_super_admin: false },
-            club_settings: { config: { brand: { color: '#c8102e' } } },
+            club_settings: { config: { brand: { color: '#c8102e' }, ...(contact ? { contact: { email: contact } } : {}) } },
           }[table];
           return Promise.resolve({ data, error: null }).then(resolve, reject);
         },
@@ -85,4 +87,31 @@ test('retrait fait même si Storage ou l’e-mail échouent ; la réponse dit si
   const unset = await removeAvatar({ env: { BREVO_API_KEY: undefined } });
   assert.deepEqual(unset.body, { success: true, email_sent: false });
   assert.equal(unset.effects.some(e => e[0] === 'mail'), false);
+});
+
+test('motifs : liste fermée avant tout appel ; « Retrait demandé » n’est pas cité ; contact du club en réponse', async () => {
+  for (const reason of ['Photo floue', '', 'Ne la représente pas']) {
+    const { status, body, effects } = await removeAvatar({ body: { reason } });
+    assert.equal(status, 400);
+    assert.equal(body.error, 'Choisissez un motif.');
+    assert.equal(effects.length, 0, 'ni base, ni fichier, ni e-mail');
+  }
+  const asked = await removeAvatar({ body: { reason: 'Retrait demandé' }, contact: 'contact@cac.test' });
+  const mail = asked.effects.find(e => e[0] === 'mail')[2];
+  assert.match(mail.textContent, /CAC Tennis a retiré votre photo\. Vous pouvez en ajouter une autre\./);
+  assert.doesNotMatch(mail.textContent, /motif/);
+  assert.match(mail.textContent, /Une question \? Écrivez à contact@cac\.test\./);
+  assert.deepEqual(JSON.parse(JSON.stringify(mail.replyTo)), { email: 'contact@cac.test', name: 'CAC Tennis' });
+  const none = (await removeAvatar()).effects.find(e => e[0] === 'mail')[2];
+  assert.doesNotMatch(none.textContent, /Une question/);
+  assert.equal(none.replyTo, undefined);
+});
+
+test('fichiers : un second essai si Storage échoue, jamais plus', async () => {
+  const once = await removeAvatar({ storageError: { message: 'down' }, storageFailures: 1 });
+  assert.equal(once.effects.filter(e => e[0] === 'remove').length, 2);
+  const twice = await removeAvatar({ storageError: { message: 'down' } });
+  assert.equal(twice.effects.filter(e => e[0] === 'remove').length, 2);
+  assert.deepEqual(twice.body, { success: true, email_sent: true });
+  assert.equal((await removeAvatar()).effects.filter(e => e[0] === 'remove').length, 1);
 });

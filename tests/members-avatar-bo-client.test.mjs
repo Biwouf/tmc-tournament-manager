@@ -74,37 +74,66 @@ async function mount() {
   return () => act(async () => root.unmount());
 }
 
-test('Membres : photos en un seul appel (128 px), « Photo » / « Pas de photo », mineur masqué, pas de retrait de sa propre photo', async () => {
+const editor = () => document.querySelector('section[aria-label="Modifier le profil"]');
+const openEditor = name => click([...card(name).querySelectorAll('button')].find(b => b.textContent === 'Modifier le profil'));
+const inEditor = text => [...editor().querySelectorAll('button')].find(b => b.textContent === text);
+
+test('Membres : photos en un seul appel (128 px), « Photo » / « Pas de photo », mineur masqué et compté à part', async () => {
   members = [member('admin', 'Alice', { role: 'admin', avatar_path: 'admin/v1' }), member('u1', 'Julien', { avatar_path: 'u1/v1' }),
     member('u2', 'Nicolas'), member('u3', 'Léo', { avatar_path: 'minor/v1', birth_year: YEAR - 15 })];
   const unmount = await mount();
   try {
     assert.deepEqual(calls.filter(c => c[0] === 'sign'), [['sign', 'avatars', ['admin/v1-128', 'u1/v1-128', 'minor/v1-128']]]);
-    assert.match(document.body.textContent, /3 avec photo/);
+    assert.match(document.body.textContent, /3 photos \(dont 1 masquée\)/);
     assert.equal(card('Julien').querySelector('img').getAttribute('src'), 'https://x.test/u1/v1-128');
     assert.match(card('Julien').textContent, /Photo/);
     assert.match(card('Nicolas').textContent, /Pas de photo/);
     assert.equal(card('Léo').querySelector('img'), null, 'mineur : initiales');
     assert.match(card('Léo').textContent, /Photo masquée \(mineur ou année inconnue\)/);
-    assert.equal([...card('Alice').querySelectorAll('button')].some(b => b.textContent === 'Retirer la photo'), false);
-    assert.equal([...card('Nicolas').querySelectorAll('button')].some(b => b.textContent === 'Retirer la photo'), false);
+    // « Retirer la photo » n'est plus à côté de « Retirer » (le membre) : il est dans l'éditeur.
+    assert.equal([...document.querySelectorAll('button')].some(b => b.textContent === 'Retirer la photo'), false);
   } finally { await unmount(); }
 });
 
-test('Retirer la photo : motif choisi, envoyé, liste rechargée ; e-mail non parti annoncé', async () => {
+test('Éditeur : amené à l’écran avec le focus sur son titre ; à la fermeture, focus rendu au bouton du membre', async () => {
+  members = [member('admin', 'Alice', { role: 'admin' }), member('u1', 'Julien', { avatar_path: 'u1/v1' })];
+  const unmount = await mount();
+  try {
+    let scrolled = 0;
+    window.HTMLElement.prototype.scrollIntoView = function () { scrolled++; };
+    await openEditor('Julien');
+    assert.equal(scrolled, 1);
+    assert.equal(document.activeElement, editor().querySelector('h2'));
+    await click(button('Fermer'));
+    assert.equal(document.activeElement.id, 'edit-profile-u1');
+    // Sa propre photo : pas de retrait (le hub le fait).
+    await openEditor('Alice');
+    assert.equal(inEditor('Retirer la photo'), undefined);
+  } finally { delete window.HTMLElement.prototype.scrollIntoView; await unmount(); }
+});
+
+test('Retirer la photo : depuis l’éditeur, miniature, aucun motif précoché, motif envoyé, e-mail non parti annoncé', async () => {
   members = [member('u1', 'Julien', { avatar_path: 'u1/v1' })];
   for (const [result, text] of [[{ success: true, email_sent: true }, /Photo de Julien Test retirée\. Un e-mail lui a été envoyé avec le motif\./],
     [{ success: true, email_sent: false }, /L’e-mail n’a pas pu être envoyé : prévenez-la directement\./]]) {
     removeResult = result;
     const unmount = await mount();
     try {
-      await click([...card('Julien').querySelectorAll('button')].find(b => b.textContent === 'Retirer la photo'));
+      await openEditor('Julien');
+      await click(inEditor('Retirer la photo'));
       const box = document.querySelector('[role=dialog]');
       assert.match(box.textContent, /Retirer la photo de Julien Test \?/);
       assert.match(box.textContent, /La photo disparaît de tous ses clubs\. Julien reçoit un e-mail avec le motif/);
-      const radio = [...box.querySelectorAll('input[type=radio]')].find(r => r.value === 'Contenu inapproprié');
-      await act(async () => radio.click());
-      await click([...box.querySelectorAll('button')].find(b => b.textContent === 'Retirer la photo'));
+      assert.equal(box.querySelector('img').getAttribute('src'), 'https://x.test/u1/v1-128');
+      const radios = [...box.querySelectorAll('input[type=radio]')];
+      assert.deepEqual(radios.map(r => r.value), ['La photo ne vous montre pas', 'Contenu inapproprié', 'Retrait demandé']);
+      assert.ok(radios.every(r => !r.checked), 'aucun motif précoché');
+      assert.equal(document.activeElement, radios[0], 'focus sur le premier motif');
+      const submit = [...box.querySelectorAll('button')].find(b => b.textContent === 'Retirer la photo');
+      assert.equal(submit.disabled, true);
+      await act(async () => radios[1].click());
+      assert.equal(submit.disabled, false);
+      await click(submit);
       const sent = calls.find(c => c[1] === 'remove-avatar')[2];
       assert.deepEqual(sent, { club_id: 'club', action: 'remove-avatar', user_id: 'u1', reason: 'Contenu inapproprié' });
       assert.equal(document.querySelector('[role=dialog]'), null);
@@ -116,36 +145,63 @@ test('Retirer la photo : motif choisi, envoyé, liste rechargée ; e-mail non pa
   removeResult = { success: false, error: 'Vous ne pouvez pas retirer cette photo.' };
   const unmount = await mount();
   try {
-    await click([...card('Julien').querySelectorAll('button')].find(b => b.textContent === 'Retirer la photo'));
-    await click([...document.querySelector('[role=dialog]').querySelectorAll('button')].find(b => b.textContent === 'Retirer la photo'));
+    await openEditor('Julien');
+    await click(inEditor('Retirer la photo'));
+    const box = document.querySelector('[role=dialog]');
+    await act(async () => box.querySelector('input[type=radio]').click());
+    await click([...box.querySelectorAll('button')].find(b => b.textContent === 'Retirer la photo'));
     assert.match(document.querySelector('[role=dialog] [role=alert]').textContent, /Vous ne pouvez pas retirer cette photo\./);
   } finally { await unmount(); }
 });
 
-test('Année de naissance : corrigée par l’admin dans Modifier le profil ; la sienne, non', async () => {
-  members = [member('admin', 'Alice', { role: 'admin' }), member('u1', 'Julien', { birth_year: YEAR - 10 })]; // faute de frappe : un adulte passé pour un mineur
+test('Année de naissance : confirmée quand la photo est en jeu, directe sinon ; la sienne, non', async () => {
+  members = [member('admin', 'Alice', { role: 'admin' }), member('u1', 'Julien', { birth_year: YEAR - 10 }), member('u2', 'Nina', { birth_year: 1985 })];
   const unmount = await mount();
   try {
-    await click([...card('Julien').querySelectorAll('button')].find(b => b.textContent === 'Modifier le profil'));
-    const panel = document.querySelector('section[aria-label="Modifier le profil"]');
+    await openEditor('Julien');
+    let panel = editor();
     assert.match(panel.textContent, new RegExp(`Actuellement : ${YEAR - 10} : mineure`));
-    const input = [...panel.querySelectorAll('input')].find(i => i.getAttribute('inputmode') === 'numeric');
+    let input = [...panel.querySelectorAll('input')].find(i => i.getAttribute('inputmode') === 'numeric');
     const set = async value => act(async () => {
       Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set.call(input, value);
       input.dispatchEvent(new window.Event('input', { bubbles: true }));
     });
+    const submit = async () => { await act(async () => input.form.requestSubmit()); await flush(); };
+    const saved = () => calls.filter(c => c[1] === 'club_member_set_birth_year');
     await set('1066');
-    await act(async () => input.form.requestSubmit());
-    await flush();
-    assert.match(input.closest('div').querySelector('[role=alert]').textContent, /Saisissez une année entre 1900 et/);
+    await submit();
+    assert.match(panel.querySelector('[role=alert]').textContent, /Saisissez une année entre 1900 et/);
+    assert.equal(saved().length, 0);
+    // Mineur → majeur : confirmation avec la conséquence, rien n'est envoyé avant.
     await set('1980');
-    await act(async () => input.form.requestSubmit());
-    await flush();
-    assert.deepEqual(calls.filter(c => c[1] === 'club_member_set_birth_year').at(-1)[2], { p_club: 'club', p_user: 'u1', p_year: 1980 });
-    assert.match(panel.textContent, /Année enregistrée\./);
+    await submit();
+    assert.equal(saved().length, 0);
+    assert.match(panel.textContent, new RegExp(`Passer ${YEAR - 10} à 1980 : Julien pourra de nouveau ajouter une photo, visible des membres du club\\. Vérifiez l’année\\.`));
+    assert.equal(document.activeElement.textContent, 'Confirmer');
+    await click([...panel.querySelectorAll('button')].find(b => b.textContent === 'Annuler'));
+    assert.equal(saved().length, 0, 'Annuler : rien');
+    await submit();
+    await click([...panel.querySelectorAll('button')].find(b => b.textContent === 'Confirmer'));
+    assert.deepEqual(saved().at(-1)[2], { p_club: 'club', p_user: 'u1', p_year: 1980 });
+    assert.match(panel.querySelector('[role=status]').textContent, /Année enregistrée\. Julien peut de nouveau ajouter une photo\./);
     await click(button('Fermer'));
-    await click([...card('Alice').querySelectorAll('button')].find(b => b.textContent === 'Modifier le profil'));
-    assert.match(document.querySelector('section[aria-label="Modifier le profil"]').textContent,
-      /Votre propre année ne peut être corrigée que par un autre administrateur\./);
+    // Majeur → mineur : la conséquence pour la photo.
+    await openEditor('Nina');
+    panel = editor();
+    input = [...panel.querySelectorAll('input')].find(i => i.getAttribute('inputmode') === 'numeric');
+    await set(String(YEAR - 12));
+    await submit();
+    assert.match(panel.textContent, /Nina passera mineur : sa photo ne sera plus visible dans les compos\./);
+    await click([...panel.querySelectorAll('button')].find(b => b.textContent === 'Confirmer'));
+    assert.match(panel.querySelector('[role=status]').textContent, /Année enregistrée\. La photo de Nina n’est plus visible\./);
+    // Même statut (majeur → majeur) : directement.
+    const before = saved().length;
+    await set('1984');
+    await submit();
+    assert.equal(saved().length, before + 1);
+    assert.match(panel.querySelector('[role=status]').textContent, /^Année enregistrée\.$/);
+    await click(button('Fermer'));
+    await openEditor('Alice');
+    assert.match(editor().textContent, /Votre propre année ne peut être corrigée que par un autre administrateur\. Aucun autre administrateur \? Contactez le support de Feelike\./);
   } finally { await unmount(); }
 });

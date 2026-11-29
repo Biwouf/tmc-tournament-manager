@@ -12,7 +12,9 @@ const LOCK = 'M7 11V7a5 5 0 0 1 10 0v4M5 11h14v10H5z';
  */
 export default function TeamCompoSummary({ compo }: { compo: CardCompo }) {
   // Toutes les cartes du même rendu partagent un seul appel de signature (`useAvatarUrls`).
-  const photos = useAvatarUrls(compo && compo !== 'locked' ? compo.preview.map(p => p.avatar_path) : [], 26);
+  const photos = useAvatarUrls(compo && compo !== 'locked' && compo !== 'loading' ? compo.preview.map(p => p.avatar_path) : [], 26);
+  // Place réservée (hauteur d'un rond de 26 px) tant que le résumé n'est pas arrivé.
+  if (compo === 'loading') return <span aria-hidden className="mt-1.5 block h-[26px]" />;
   if (compo === 'locked') return <span aria-hidden className="mt-1.5 flex items-center gap-1.5 text-sm text-muted-foreground">
     <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={LOCK} /></svg>
     {T.lockedCard}

@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Avatar from '../Avatar';
 import { useAvatarUrls } from '../../hooks/useAvatarUrls';
 import { useCourseContext } from '../../hooks/useCourses';
+import { useAuth } from '../../hooks/useAuth';
 import { isMinor } from '../../lib/minor';
 import { ACCOUNT_COPY } from '../../../../shared/accountCopy.mjs';
 import { fromHere } from '../layout/useGoBack';
@@ -40,6 +41,9 @@ function PlayerLine({ player, genre, photos }: { player: LineupPlayer; genre: st
     {player.classement && <span className="shrink-0 rounded-md bg-muted px-2 py-1 text-sm font-semibold tabular-nums">{player.classement}</span>}
   </li>;
 }
+
+/** « Plus tard » sur la carte « Vous jouez » : 30 jours sans relance. */
+const LATER_MS = 30 * 24 * 3600_000;
 
 /** Au-delà, la fiche montre les premiers et renvoie au reste dans une feuille. */
 const INLINE_MAX = 6;
@@ -101,15 +105,24 @@ export default function TeamLineupSection({ clubId, rencontreId, signedIn, start
     queryFn: () => fetchLineup(clubId, rencontreId),
   });
   const loaded = !!query.data;
-  // Incitation « Vous jouez » (§5.6) : sans photo, pas mineur ; « Plus tard » vaut pour cette rencontre.
+  // Incitation « Vous jouez » (§5.6) : sans photo, pas mineur. « Plus tard » vaut pour le compte, sur cet
+  // appareil, pendant 30 jours (revue de #290 : pas une relance à chaque rencontre).
   const context = useCourseContext();
   const profile = context.data?.profile;
-  const laterKey = `compo-photo-later:${rencontreId}`;
-  const [later, setLater] = useState(() => { try { return localStorage.getItem(laterKey) === '1'; } catch { return false; } });
+  const { user } = useAuth();
+  const laterKey = `compo-photo-later:${user?.id ?? ''}`;
+  const [later, setLater] = useState(() => {
+    try { return Date.now() - Number(localStorage.getItem(laterKey) ?? 0) < LATER_MS; } catch { return false; }
+  });
   // Ma propre photo reste en initiales si je suis mineur (comme dans le hub) ; les autres : règle du serveur.
   const ownHidden = isMinor(profile?.birth_year) === true;
   const photos = useAvatarUrls((query.data?.players ?? []).map(p => (p.is_me && ownHidden ? null : p.avatar_path)), 36);
-  const postpone = () => { setLater(true); try { localStorage.setItem(laterKey, '1'); } catch { /* best effort */ } };
+  const postpone = () => {
+    setLater(true);
+    try { localStorage.setItem(laterKey, String(Date.now())); } catch { /* best effort */ }
+    // La carte disparaît : le focus va au titre « Compo » plutôt que de se perdre.
+    setTimeout(() => titleRef.current?.focus(), 0);
+  };
   useEffect(() => {
     if (!saved && !(welcomed && loaded)) return;
     const timer = setTimeout(() => { setSaved(false); setWelcomed(false); }, 4000);

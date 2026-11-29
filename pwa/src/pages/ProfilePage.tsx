@@ -388,6 +388,7 @@ export default function ProfilePage() {
             <aside className="mt-4 flex items-center gap-3 rounded-2xl border border-border bg-card p-4">
               <p className="min-w-0 flex-1 text-sm text-foreground">
                 {T.photoRemovedByClub(profile.avatar_removed_club || clubName, profile.avatar_removed_reason)}
+                {profile.avatar_removed_contact && <> {T.photoRemovedAsk(profile.avatar_removed_contact)}</>}
               </p>
               {minor !== true && <button type="button" onClick={openPhotoSheet} className="min-h-11 shrink-0 rounded-xl bg-primary px-4 font-bold text-primary-foreground">{T.add}</button>}
             </aside>

@@ -240,3 +240,16 @@ test('Facepile (P1-c) : photos des cartes en un seul appel de signature, 26 px e
     assert.match([...document.querySelectorAll('span')].find(x => x.textContent === 'PG').className, /border-dashed/);
   } finally { await unmount(); }
 });
+
+test('Liste : la ligne compo garde sa place (26 px) en attendant le résumé, sans rien annoncer', async () => {
+  const Summary = load(resolve(src, 'components/matchesEquipes/TeamCompoSummary.tsx')).default;
+  const { compoCardLabel } = load(resolve(src, 'lib/teamLineup.ts'));
+  const unmount = await mount(h(Summary, { compo: 'loading' }));
+  try {
+    const box = document.querySelector('#root span');
+    assert.match(box.className, /h-\[26px\]/);
+    assert.equal(box.getAttribute('aria-hidden'), 'true');
+    assert.equal(box.textContent, '');
+    assert.equal(compoCardLabel('loading'), '');
+  } finally { await unmount(); }
+});

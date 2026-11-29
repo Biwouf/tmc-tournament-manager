@@ -41,6 +41,8 @@ export type Profile = {
   /** Motif du dernier retrait de la photo par un club, et ce club (effacés à la photo suivante). */
   avatar_removed_reason?: string | null;
   avatar_removed_club?: string | null;
+  /** Adresse de contact de ce club (« Une question ? »), si elle est renseignée. */
+  avatar_removed_contact?: string | null;
   email?: string | null;
 };
 export type CourseContext = {

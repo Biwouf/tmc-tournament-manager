@@ -1,4 +1,6 @@
 export function dayMonth(value: string | Date): string;
+export const AVATAR_REMOVAL_ASKED: 'Retrait demandé';
+export const AVATAR_REMOVAL_REASONS: readonly ['La photo ne vous montre pas', 'Contenu inapproprié', 'Retrait demandé'];
 export function initials(prenom: string | null | undefined, nom: string | null | undefined): string;
 export function avatarTone(userId: string | null | undefined): 1 | 2 | 3 | 4 | 5 | 6;
 export function rankLabel(rank: string | null | undefined): string;
@@ -113,6 +115,9 @@ export const ACCOUNT_COPY: {
   photoNudgeCompoCta: string;
   photoNudgeLater: string;
   photoRemovedByClub: (club: string, motif: string) => string;
+  photoRemovedAsk: (contact: string) => string;
+  visibilityInApp: string;
+  photoClubCanRemove: string;
   photoRemovedByClubTitle: string;
   photoAddAria: string;
   photoSending: string;

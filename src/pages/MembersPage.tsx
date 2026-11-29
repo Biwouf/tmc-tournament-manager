@@ -14,7 +14,7 @@ import { isMinorYear, removeMemberAvatar, signMemberAvatars, type AvatarRemovalR
 // « invitation en attente » vivent dans `auth.users`, et `club_members` n'a aucune
 // policy d'écriture. Le serveur est la barrière — les contrôles désactivés ci-dessous
 // ne sont que du confort.
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import PageHeader from '../components/layout/PageHeader';
 import SectionTitle from '../components/layout/SectionTitle';
@@ -44,6 +44,11 @@ const ROLE_SHORT: Record<ClubRole, string> = {
   manager: 'Gestionnaire',
   member: 'Membre',
 };
+
+/** « Photo » / « Pas de photo » / « Photo masquée… » : une photo de mineur n'est pas visible de l'admin. */
+const photoHidden = (m: ClubMember) => !!m.avatar_path && isMinorYear(m.birth_year);
+const photoLabel = (m: ClubMember) =>
+  !m.avatar_path ? 'Pas de photo' : photoHidden(m) ? 'Photo masquée (mineur ou année inconnue)' : 'Photo';
 
 function fullName(member: ClubMember): string {
   const name = `${member.prenom} ${member.nom}`.trim();
@@ -107,6 +112,24 @@ export default function MembersPage() {
     return () => { cancelled = true; };
   }, [photoKey]);
   const withPhoto = (members ?? []).filter(m => m.avatar_path).length;
+  const hiddenPhotos = (members ?? []).filter(photoHidden).length;
+
+  // L'éditeur s'ouvre au-dessus de la liste : on le fait venir à l'écran et on y met le focus ; à la
+  // fermeture, le focus revient au « Modifier le profil » du membre.
+  const editorRef = useRef<HTMLDivElement>(null);
+  const lastEdited = useRef<string | null>(null);
+  useEffect(() => {
+    if (editingProfile) {
+      lastEdited.current = editingProfile;
+      const box = editorRef.current;
+      box?.scrollIntoView?.({ block: 'start' });
+      const title = box?.querySelector<HTMLElement>('h2');
+      if (title) { title.tabIndex = -1; title.focus(); }
+    } else if (lastEdited.current) {
+      document.getElementById(`edit-profile-${lastEdited.current}`)?.focus();
+      lastEdited.current = null;
+    }
+  }, [editingProfile]);
 
   const editedMember = members?.find(m => m.user_id === editingProfile) ?? null;
 
@@ -222,7 +245,9 @@ export default function MembersPage() {
         <section aria-labelledby="section-members">
           <SectionTitle id="section-members" count={members?.length} title="Membres du club" />
           {members && members.length > 0 && (
-            <p className="-mt-2 mb-4 text-sm text-muted-foreground">{withPhoto} avec photo</p>
+            <p className="-mt-2 mb-4 text-sm text-muted-foreground">
+              {hiddenPhotos ? `${withPhoto} photos (dont ${hiddenPhotos} masquée${hiddenPhotos > 1 ? 's' : ''})` : `${withPhoto} avec photo`}
+            </p>
           )}
 
           {loadError && (
@@ -241,10 +266,27 @@ export default function MembersPage() {
             </div>
           )}
 
+          <div ref={editorRef} className="scroll-mt-16">
           {clubId && editingProfile && <MemberProfileEditor key={editingProfile} clubId={clubId} userId={editingProfile} onClose={() => setEditingProfile(null)} onSaved={load}>
-            {editedMember && <MemberBirthYear clubId={clubId} userId={editedMember.user_id} birthYear={editedMember.birth_year}
-              self={editedMember.user_id === currentUserId} onSaved={load} />}
+            {editedMember && (
+              <div className="space-y-2 border-t pt-4">
+                <h3 className="font-semibold">Photo</h3>
+                <div className="flex flex-wrap items-center gap-3">
+                  <MemberAvatar userId={editedMember.user_id} prenom={editedMember.prenom} nom={editedMember.nom}
+                    src={editedMember.avatar_path ? photos.get(editedMember.avatar_path) : undefined} />
+                  <p className="text-sm text-muted-foreground">{photoLabel(editedMember)}</p>
+                  {/* Loin du « Retirer » de la liste, qui retire le membre du club. */}
+                  {editedMember.avatar_path && editedMember.user_id !== currentUserId && (
+                    <button type="button" className="course-button" disabled={busyMember === editedMember.user_id}
+                      onClick={() => { resetRowFeedback(); setRemoveError(null); setRemoving(editedMember); }}>Retirer la photo</button>
+                  )}
+                </div>
+              </div>
+            )}
+            {editedMember && <MemberBirthYear clubId={clubId} userId={editedMember.user_id} prenom={editedMember.prenom}
+              birthYear={editedMember.birth_year} self={editedMember.user_id === currentUserId} onSaved={load} />}
           </MemberProfileEditor>}
+          </div>
           {members === null ? (
             <p className="text-sm text-muted-foreground">Chargement…</p>
           ) : members.length === 0 ? (
@@ -278,16 +320,12 @@ export default function MembersPage() {
                         </div>
                         <p className="mt-1.5 text-sm text-muted-foreground">{m.email}</p>
                         <p className="mt-1.5 text-sm text-muted-foreground">Sexe : {m.sex === 'female' ? 'Femme' : m.sex === 'male' ? 'Homme' : 'Non renseigné'} · Classement : {m.classement ?? 'Non renseigné'}</p>
-                        <p className="mt-1.5 text-sm text-muted-foreground">{!m.avatar_path ? 'Pas de photo' : isMinorYear(m.birth_year) ? 'Photo masquée (mineur ou année inconnue)' : 'Photo'}</p>
+                        <p className="mt-1.5 text-sm text-muted-foreground">{photoLabel(m)}</p>
                       </div>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2">
-                        {m.avatar_path && m.user_id !== currentUserId && (
-                          <button type="button" className="course-button" disabled={busy}
-                            onClick={() => { resetRowFeedback(); setRemoveError(null); setRemoving(m); }}>Retirer la photo</button>
-                        )}
-                        <button type="button" className="course-button" onClick={() => setEditingProfile(m.user_id)}>Modifier le profil</button>
+                        <button type="button" id={`edit-profile-${m.user_id}`} className="course-button" onClick={() => setEditingProfile(m.user_id)}>Modifier le profil</button>
                         <select
                           value={m.role}
                           onChange={(e) => handleRoleChange(m, e.target.value as ClubRole)}
@@ -344,7 +382,8 @@ export default function MembersPage() {
         </section>
       </div>
       {removing && (
-        <RemoveAvatarDialog name={fullName(removing) === '—' ? removing.email : fullName(removing)} firstName={removing.prenom}
+        <RemoveAvatarDialog userId={removing.user_id} name={fullName(removing) === '—' ? removing.email : fullName(removing)}
+          prenom={removing.prenom} nom={removing.nom} src={removing.avatar_path ? photos.get(removing.avatar_path) : undefined}
           busy={busyMember === removing.user_id} error={removeError}
           onConfirm={reason => handleRemoveAvatar(removing, reason)} onClose={() => setRemoving(null)} />
       )}
