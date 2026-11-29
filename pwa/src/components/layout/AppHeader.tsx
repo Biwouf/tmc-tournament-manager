@@ -6,6 +6,8 @@ import { useClubConfig } from '../../hooks/useClubConfig';
 import { useAuth } from '../../hooks/useAuth';
 import { useCourseContext } from '../../hooks/useCourses';
 import Avatar from '../Avatar';
+import { useAvatarUrls } from '../../hooks/useAvatarUrls';
+import { isMinor } from '../../lib/minor';
 import { sessionPerson } from '../../lib/account';
 import { returnPath } from './headerConfig';
 import { formatClubName } from '../../../../shared/formatClubName';
@@ -68,6 +70,11 @@ function AccountButton() {
   const navigate = useNavigate();
   // Même requête que SignupNotice (cache partagé) : pas d'appel en plus.
   const context = useCourseContext();
+  // Photo du compte (§5.5) : chemin lu dans le même contexte ; initiales pendant le chargement.
+  // Mineur (photo d'avant une correction d'année) : initiales, comme dans le hub.
+  const profile = user ? context.data?.profile : null;
+  const avatarPath = profile && isMinor(profile.birth_year) !== true ? profile.avatar_path : null;
+  const photos = useAvatarUrls([avatarPath], 32);
   if (loading) return null;
   const here = `${location.pathname}${location.search}`;
   if (!user) {
@@ -82,7 +89,7 @@ function AccountButton() {
       aria-label="Mon compte"
       className="flex h-11 w-11 items-center justify-center rounded-full active:opacity-70"
     >
-      <Avatar size={32} person={person} />
+      <Avatar size={32} person={person} src={avatarPath ? photos.get(avatarPath) : undefined} />
     </button>
   );
 }

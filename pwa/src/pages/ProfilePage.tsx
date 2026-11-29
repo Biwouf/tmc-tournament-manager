@@ -115,7 +115,7 @@ export default function ProfilePage() {
   const context = useCourseContext();
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const [sheet, setSheet] = useState<Sheet>(null);
   const [toast, setToast] = useState<Toast | null>(null);
   const closeToast = useCallback(() => setToast(null), []);
@@ -145,6 +145,15 @@ export default function ProfilePage() {
   const retryButton = useRef<HTMLButtonElement>(null);
   const failed = !!photo.upload?.failed;
   useEffect(() => { if (failed) retryButton.current?.focus(); }, [failed]);
+  // « Ajouter ma photo » de la fiche rencontre (`?photo=1`) : la feuille s'ouvre, une seule fois.
+  const askPhoto = params.get('photo') === '1';
+  useEffect(() => {
+    if (!askPhoto || !profile) return;
+    setPhotoSheet(null);
+    const next = new URLSearchParams(params);
+    next.delete('photo');
+    setParams(next, { replace: true });
+  }, [askPhoto, profile, params, setParams]);
   const srcFor = (urls: Map<string, string>) => photo.localUrl ?? (avatarPath ? urls.get(avatarPath) : undefined);
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['courses'] });
@@ -374,7 +383,17 @@ export default function ProfilePage() {
           )}
           <StatusCard data={data} club={clubName} refreshing={context.isFetching} onRefresh={() => void context.refetch()} />
           {/* Incitation (§5.6) : jamais à côté d'une carte d'état, ni pour un mineur. */}
-          {profile && !profile.avatar_path && minor !== true && !photo.upload && !nudgeOff && (data.is_member || !data.signup_status) && (
+          {/* Photo retirée par un club (P1-c) : le motif, jusqu'à la photo suivante ; remplace l'incitation. */}
+          {profile && !profile.avatar_path && profile.avatar_removed_reason && !photo.upload && (
+            <aside className="mt-4 flex items-center gap-3 rounded-2xl border border-border bg-card p-4">
+              <p className="min-w-0 flex-1 text-sm text-foreground">
+                {T.photoRemovedByClub(profile.avatar_removed_club || clubName, profile.avatar_removed_reason)}
+                {profile.avatar_removed_contact && <> {T.photoRemovedAsk(profile.avatar_removed_contact)}</>}
+              </p>
+              {minor !== true && <button type="button" onClick={openPhotoSheet} className="min-h-11 shrink-0 rounded-xl bg-primary px-4 font-bold text-primary-foreground">{T.add}</button>}
+            </aside>
+          )}
+          {profile && !profile.avatar_path && !profile.avatar_removed_reason && minor !== true && !photo.upload && !nudgeOff && (data.is_member || !data.signup_status) && (
             <aside className="relative mt-4 flex items-center gap-3 rounded-2xl border border-primary/30 bg-primary/10 p-4 pr-3">
               <div className="min-w-0 flex-1">
                 <p className="text-base font-bold text-foreground">{T.photoNudgeTitle}</p>

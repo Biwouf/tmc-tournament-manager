@@ -167,3 +167,32 @@ test('Avatar : initiales pendant le chargement et en erreur, photo ensuite, jama
     assert.equal(span().textContent, '');
   } finally { await screen.close(); }
 });
+
+test('Photo qui ne se charge pas : une nouvelle signature, une seule fois par fichier', async () => {
+  const calls = [];
+  const supabase = { storage: { from: () => ({ createSignedUrls: async (paths) => {
+    calls.push(paths);
+    return { error: null, data: paths.map((path) => ({ path, error: null, signedUrl: `https://x.test/storage/v1/object/sign/avatars/${path}?token=${calls.length}` })) };
+  } }) } };
+  const load = loader(supabase);
+  const Avatar = load('components/Avatar.tsx').default;
+  const { useAvatarUrls } = load('hooks/useAvatarUrls.ts');
+  function Face() {
+    const urls = useAvatarUrls(['u9/v1'], 36);
+    return h(Avatar, { person: { id: 'u9', prenom: 'Léa', nom: 'Martin' }, size: 36, src: urls.get('u9/v1') });
+  }
+  const screen = await mount(h(Face));
+  const img = () => document.querySelector('img');
+  try {
+    assert.deepEqual(calls, [['u9/v1-128']]);
+    assert.match(img().getAttribute('src'), /token=1$/);
+    await act(async () => img().dispatchEvent(new dom.window.Event('error')));
+    await wait();
+    assert.deepEqual(calls, [['u9/v1-128'], ['u9/v1-128']], 'resignée une fois');
+    assert.match(img().getAttribute('src'), /token=2$/);
+    await act(async () => img().dispatchEvent(new dom.window.Event('error')));
+    await wait();
+    assert.equal(calls.length, 2, 'pas de boucle : les initiales restent');
+    assert.ok(img().className.includes('opacity-0'));
+  } finally { await screen.close(); }
+});

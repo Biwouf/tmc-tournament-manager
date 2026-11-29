@@ -1,4 +1,4 @@
-import { useQueries } from '@tanstack/react-query';
+import { useQueries, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
 import type { AvatarSize } from '../components/Avatar';
 
@@ -33,11 +33,23 @@ function sign(name: string) {
   });
 }
 
+// Photo qui ne se charge pas (URL expirée, fichier changé) : une nouvelle signature, une seule fois par
+// fichier ; si elle échoue encore, les initiales restent.
+let client: QueryClient | null = null;
+const retried = new Set<string>();
+export function avatarLoadFailed(url: string) {
+  const name = decodeURIComponent(url.split('?')[0].split('/avatars/')[1] ?? '');
+  if (!name || retried.has(name) || !client) return;
+  retried.add(name);
+  void client.invalidateQueries({ queryKey: ['avatar-url', name] });
+}
+
 /**
  * URLs signées (1 h) de photos de profil, par chemin `{user}/{version}`. Fichier de 128 px
  * jusqu'à 40 px affichés, 512 au-delà. Une photo absente de la table garde les initiales.
  */
 export function useAvatarUrls(paths: (string | null | undefined)[], size: AvatarSize): Map<string, string> {
+  client = useQueryClient();
   const unique = [...new Set(paths.filter((path): path is string => !!path))];
   const results = useQueries({
     queries: unique.map(path => {

@@ -152,6 +152,7 @@ export default function PhotoSheet({ anchor, hasPhoto, birthYear, onBirthYear, o
         <div className="px-4 pb-3 pt-4">
           <h2 id={titleId} className="text-[15px] font-semibold">{T.photoSheetTitle}</h2>
           <p id={hintId} className="text-sm text-muted-foreground">{minor ? '' : `${T.photoSheetHint}. ${T.photoRemoveAnytime}`}</p>
+          {!minor && <p className="mt-1 text-xs text-muted-foreground">{T.visibilityInApp} {T.photoClubCanRemove}</p>}
         </div>
         {body}
         {busy && minor === false && <p role="status" className="border-t border-border px-4 py-3 text-sm text-muted-foreground">{T.photoOpening}</p>}

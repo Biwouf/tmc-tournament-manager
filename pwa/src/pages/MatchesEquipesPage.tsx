@@ -226,7 +226,7 @@ export default function MatchesEquipesPage() {
   const compoFor = (rencontreId: string): CardCompo | undefined => {
     if (upcomingTab !== 'upcoming' || !notStarted.includes(rencontreId)) return undefined;
     if (!user) return 'locked';
-    if (!summariesQuery.data) return undefined;
+    if (!summariesQuery.data) return summariesQuery.isError ? undefined : 'loading';
     return summariesQuery.data.find((s) => s.rencontre_id === rencontreId) ?? null;
   };
   const showLockedBanner = !user && upcomingTab === 'upcoming' && notStarted.length > 0;

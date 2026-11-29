@@ -16,6 +16,9 @@ export type ClubMember = {
   nom: string;
   sex: 'female' | 'male' | null;
   classement: string | null;
+  birth_year: number | null;
+  /** `{user}/{version}` ; la photo n'est lisible que si la session de l'admin y a droit. */
+  avatar_path: string | null;
   role: ClubRole;
   created_at: string;
   // pending = compte créé par l'invitation mais jamais activé (last_sign_in_at nul).

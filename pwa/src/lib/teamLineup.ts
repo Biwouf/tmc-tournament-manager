@@ -7,6 +7,10 @@ export type LineupSex = 'female' | 'male' | null;
 export type LineupPlayer = {
   id: string; user_id: string | null; is_guest: boolean; prenom: string; nom: string; initials: string;
   classement: string | null; is_captain: boolean; is_me: boolean; sex: LineupSex;
+  /** Photo (P1-c) : seulement si le lecteur peut la voir (co-membre, majeur), sinon `null`. */
+  avatar_path?: string | null;
+  /** Couleur des initiales (1 à 6) tirée de user_id côté serveur ; `null` pour un invité. */
+  tone?: number | null;
 };
 export type TeamLineup = {
   players: LineupPlayer[]; captains: { prenom: string; nom: string }[]; version: number;
@@ -25,14 +29,17 @@ export type LineupEntry = { user_id: string } | { id: string; classement?: strin
 /** Résumé d'une rencontre pour sa carte dans la liste (`team_compo_summaries`, connectés seulement). */
 export type LineupSummary = {
   rencontre_id: string; count: number; is_me: boolean; updated_at: string;
-  preview: { initials: string; prenom: string; is_guest: boolean; is_me: boolean }[];
+  preview: { initials: string; prenom: string; is_guest: boolean; is_me: boolean; avatar_path?: string | null; tone?: number | null }[];
 };
 
-/** Compo portée par une carte : `null` = pas encore saisie, `'locked'` = visiteur. */
-export type CardCompo = LineupSummary | null | 'locked';
+/**
+ * Compo portée par une carte : `null` = pas encore saisie, `'locked'` = visiteur, `'loading'` = résumé
+ * attendu (la ligne garde sa hauteur : pas de saut quand il arrive).
+ */
+export type CardCompo = LineupSummary | null | 'locked' | 'loading';
 /** Complément de l'`aria-label` de la carte (les pastilles sont décoratives). */
 export const compoCardLabel = (compo: CardCompo) =>
-  compo === 'locked' ? COMPO_COPY.cardLockedLabel : COMPO_COPY.cardLabel(compo?.count ?? 0, !!compo?.is_me);
+  compo === 'loading' ? '' : compo === 'locked' ? COMPO_COPY.cardLockedLabel : COMPO_COPY.cardLabel(compo?.count ?? 0, !!compo?.is_me);
 
 /** Un seul appel pour toutes les cartes affichées (200 ids au plus côté serveur). */
 export async function fetchLineupSummaries(clubId: string, rencontreIds: string[]): Promise<LineupSummary[]> {

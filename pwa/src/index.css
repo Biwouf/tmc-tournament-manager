@@ -365,3 +365,6 @@ body.has-install-banner .pwa-content {
 .install-help__chrome [role="status"]:empty { display: none; }
 .install-help__actions { display: grid; gap: 8px; margin-top: 20px; }
 .install-help .install-help__continue { color: hsl(var(--primary-foreground)); background: hsl(var(--primary)); border-color: hsl(var(--primary)); }
+
+/* « Vous » dans les ronds de profil (brief compte/profil §5.4) : anneau couleur primaire, la photo reste visible. */
+.avatar-ring { box-shadow: 0 0 0 2px hsl(var(--card)), 0 0 0 4px hsl(var(--primary)); }
