@@ -5,9 +5,15 @@
 // vitrine s'en servent avec les libellés par défaut (« N modifications non publiées » ·
 // « Publier ») et les états d'erreur, d'échec et de succès.
 //
-// La région `aria-live` reste montée même quand la barre est masquée : un message n'est annoncé
-// par les lecteurs d'écran que si sa région existait déjà avant lui (WCAG 4.1.3).
-import { useEffect, useState } from 'react';
+// Tant qu'elle est visible, la barre publie sa hauteur dans `--savebar-h` (sur `<html>`) : un
+// espaceur en flux la réserve en fin de page, `scroll-padding-bottom` (index.css) garde le champ
+// en focus au-dessus d'elle (WCAG 2.4.11), et les toasts se posent au-dessus.
+//
+// Annonces (WCAG 4.1.3) : deux régions TOUJOURS montées et réduites au texte, l'une `status`,
+// l'autre `alert` — un lecteur d'écran n'annonce de façon fiable qu'une région qui existait déjà
+// avant le message, et ne suit pas un changement de rôle. La barre visuelle n'est pas une région
+// live, et l'état « modifié » n'annonce pas le compteur, qui change à chaque frappe.
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 export type SaveBarState = 'clean' | 'dirty' | 'error' | 'saving' | 'failed' | 'saved';
 
@@ -15,7 +21,7 @@ export type SaveBarState = 'clean' | 'dirty' | 'error' | 'saving' | 'failed' | '
 export const SAVED_VISIBLE_MS = 6000;
 
 export type SaveBarLabels = {
-  /** Texte de l'état modifié ; reçoit le nombre de modifications. */
+  /** Texte de l'état modifié ; reçoit le nombre de modifications (0 = inconnu). */
   dirty?: (count: number) => string;
   publish?: string;
   publishing?: string;
@@ -28,9 +34,9 @@ const DEFAULT_LABELS: Required<SaveBarLabels> = {
 };
 
 const primary =
-  'inline-flex items-center rounded-lg bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex min-h-11 items-center rounded-lg bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-0';
 const secondary =
-  'inline-flex items-center rounded-lg border border-border bg-card px-4 py-2.5 text-sm font-medium text-foreground transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex min-h-11 items-center rounded-lg border border-border bg-card px-4 py-2.5 text-sm font-medium text-foreground transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-0';
 
 function timeOf(date: Date): string {
   return date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
@@ -63,20 +69,41 @@ export default function SaveBar({
   labels?: SaveBarLabels;
 }) {
   const text = { ...DEFAULT_LABELS, ...labels };
-  // Publication dont l'état « Publié » a fini de s'afficher (repérée par son heure) : une
-  // nouvelle publication a une autre heure, et se montre donc de nouveau.
-  const savedKey = savedAt?.getTime() ?? 0;
-  const [hiddenKey, setHiddenKey] = useState<number | null>(null);
+
+  // Chaque entrée dans l'état « Publié » (ou nouvelle heure de publication) est une publication
+  // de plus, même sans `savedAt` : elle se montre 6 s, puis la barre se masque.
+  const signature = `${state}|${savedAt?.getTime() ?? ''}`;
+  const [publication, setPublication] = useState(state === 'saved' ? 1 : 0);
+  const [previousSignature, setPreviousSignature] = useState(signature);
+  if (signature !== previousSignature) {
+    setPreviousSignature(signature);
+    if (state === 'saved') setPublication((n) => n + 1);
+  }
+  const [hiddenPublication, setHiddenPublication] = useState<number | null>(null);
 
   useEffect(() => {
     if (state !== 'saved') return;
-    const timer = setTimeout(() => setHiddenKey(savedKey), SAVED_VISIBLE_MS);
+    const timer = setTimeout(() => setHiddenPublication(publication), SAVED_VISIBLE_MS);
     return () => clearTimeout(timer);
-  }, [state, savedKey]);
+  }, [state, publication]);
 
-  const visible = state !== 'clean' && !(state === 'saved' && hiddenKey === savedKey);
-  const urgent = state === 'error' || state === 'failed';
+  const visible = state !== 'clean' && !(state === 'saved' && hiddenPublication === publication);
   const busy = state === 'saving';
+
+  const bar = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const element = bar.current;
+    if (!visible || !element) return;
+    const root = document.documentElement;
+    const publish = () => root.style.setProperty('--savebar-h', `${element.getBoundingClientRect().height}px`);
+    publish();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(publish);
+    observer?.observe(element);
+    return () => {
+      observer?.disconnect();
+      root.style.removeProperty('--savebar-h');
+    };
+  }, [visible]);
 
   let message = '';
   if (state === 'dirty' || state === 'saving') message = text.dirty(count);
@@ -85,62 +112,74 @@ export default function SaveBar({
   else if (state === 'failed') message = 'Rien n’a été publié. Réessayez.';
   else if (state === 'saved') message = savedAt ? `Publié à ${timeOf(savedAt)}` : 'Publié';
 
+  const urgent = state === 'error' || state === 'failed';
+  const announced = !visible ? '' : state === 'dirty' ? text.dirty(0) : state === 'saving' ? text.publishing : message;
+
   return (
-    <div role={urgent ? 'alert' : 'status'} aria-live={urgent ? 'assertive' : 'polite'} aria-busy={busy || undefined}>
+    <>
+      <div role="status" aria-live="polite" className="sr-only">{urgent ? '' : announced}</div>
+      <div role="alert" className="sr-only">{urgent ? announced : ''}</div>
       {visible && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] shadow-lg backdrop-blur lg:left-[var(--sidebar-w,0px)]">
-          <div className="container mx-auto flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-            <p className="text-sm text-foreground">
-              {message}
-              {state === 'error' && onFirstError && (
-                <>
-                  {' · '}
-                  <button type="button" onClick={onFirstError} className="font-medium text-primary underline underline-offset-2">
-                    Aller à la première
-                  </button>
-                </>
+        <>
+          <div aria-hidden style={{ height: 'var(--savebar-h, 0px)' }} />
+          <div
+            ref={bar}
+            aria-busy={busy || undefined}
+            className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] shadow-lg backdrop-blur lg:left-[var(--sidebar-w,0px)]"
+          >
+            <div className="container mx-auto flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+              <p className="text-sm text-foreground">
+                {message}
+                {state === 'error' && onFirstError && (
+                  <>
+                    {' · '}
+                    <button type="button" onClick={onFirstError} className="font-medium text-primary underline underline-offset-2">
+                      Aller à la première
+                    </button>
+                  </>
+                )}
+                {state === 'saved' && siteUrl && (
+                  <>
+                    {' · '}
+                    <a href={siteUrl} target="_blank" rel="noreferrer" className="font-medium text-primary underline underline-offset-2">
+                      Voir le site ↗<span className="sr-only"> (nouvel onglet)</span>
+                    </a>
+                  </>
+                )}
+              </p>
+              {state !== 'saved' && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {onCancel && state !== 'failed' && (
+                    <button type="button" onClick={onCancel} disabled={busy} className={secondary}>
+                      Annuler
+                    </button>
+                  )}
+                  {onPreview && (state === 'dirty' || state === 'saving') && (
+                    <button type="button" onClick={onPreview} disabled={busy} className={secondary}>
+                      Aperçu
+                    </button>
+                  )}
+                  {state === 'failed' ? (
+                    <button type="button" onClick={onPublish} className={primary}>
+                      Réessayer
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={onPublish}
+                      // Désactivé avec sa raison affichée juste à côté (le message d'erreurs), jamais grisé muet.
+                      disabled={busy || state === 'error'}
+                      className={primary}
+                    >
+                      {busy ? text.publishing : text.publish}
+                    </button>
+                  )}
+                </div>
               )}
-              {state === 'saved' && siteUrl && (
-                <>
-                  {' · '}
-                  <a href={siteUrl} target="_blank" rel="noreferrer" className="font-medium text-primary underline underline-offset-2">
-                    Voir le site ↗
-                  </a>
-                </>
-              )}
-            </p>
-            {state !== 'saved' && (
-              <div className="flex flex-wrap items-center gap-2">
-                {onCancel && state !== 'failed' && (
-                  <button type="button" onClick={onCancel} disabled={busy} className={secondary}>
-                    Annuler
-                  </button>
-                )}
-                {onPreview && (state === 'dirty' || state === 'saving') && (
-                  <button type="button" onClick={onPreview} disabled={busy} className={secondary}>
-                    Aperçu
-                  </button>
-                )}
-                {state === 'failed' ? (
-                  <button type="button" onClick={onPublish} className={primary}>
-                    Réessayer
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={onPublish}
-                    // Désactivé avec sa raison affichée juste à côté (le message d'erreurs), jamais grisé muet.
-                    disabled={busy || state === 'error'}
-                    className={primary}
-                  >
-                    {busy ? text.publishing : text.publish}
-                  </button>
-                )}
-              </div>
-            )}
+            </div>
           </div>
-        </div>
+        </>
       )}
-    </div>
+    </>
   );
 }

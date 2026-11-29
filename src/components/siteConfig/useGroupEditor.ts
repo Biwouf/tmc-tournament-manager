@@ -3,7 +3,7 @@
 // Tout ce qui n'est pas du rendu : saisie, fichiers en attente, listes (ajout, retrait, ordre),
 // validation et enregistrement. Le panneau à accordéon de `/admin/site` et les futurs écrans
 // dédiés (Accueil, Tarifs, Partenaires) partagent ainsi la même mécanique d'enregistrement.
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { deleteConfigImage, uploadConfigImage } from '../../lib/configImages';
 import {
   focalKey,
@@ -73,6 +73,40 @@ function withPendingImages(value: GroupValue, files: PendingFiles): GroupValue {
   return Object.keys(files).reduce((acc, path) => setAtPath(acc, path, PENDING_IMAGE), value);
 }
 
+/** Valeur d'un champ comparable entre la saisie (chaînes) et la sortie de la validation
+ *  (montant en nombre, point d'intérêt en `{ x, y }`) : `210` et `'210'` sont la même valeur. */
+function comparable(v: unknown): string {
+  if (v === undefined || v === null) return '';
+  if (typeof v === 'object' && 'x' in v && 'y' in v) return `${(v as { x: number }).x} ${(v as { y: number }).y}`;
+  return String(v);
+}
+
+/**
+ * Nombre de modifications non publiées : champs qui diffèrent de l'état publié (un par champ
+ * d'entrée de liste ; une entrée ajoutée ou retirée compte pour une), plus les fichiers en attente.
+ * Exportée pour les tests.
+ */
+export function countChanges(value: GroupValue, persisted: GroupValue, files: PendingFiles): number {
+  let count = Object.keys(files).length;
+  for (const key of new Set([...Object.keys(value), ...Object.keys(persisted)])) {
+    const now = value[key];
+    const before = persisted[key];
+    if (Array.isArray(now) || Array.isArray(before)) {
+      const a = (Array.isArray(now) ? now : []) as ListEntry[];
+      const b = (Array.isArray(before) ? before : []) as ListEntry[];
+      for (let i = 0; i < Math.max(a.length, b.length); i++) {
+        if (!a[i] || !b[i]) { count++; continue; }
+        for (const field of new Set([...Object.keys(a[i]), ...Object.keys(b[i])])) {
+          if (comparable(a[i][field]) !== comparable(b[i][field])) count++;
+        }
+      }
+    } else if (comparable(now) !== comparable(before)) {
+      count++;
+    }
+  }
+  return count;
+}
+
 export function useGroupEditor({
   group,
   initial,
@@ -91,14 +125,24 @@ export function useGroupEditor({
   /** Dernier état réellement en base — sert à savoir quelles images ont été remplacées. */
   const [persisted, setPersisted] = useState<GroupValue>(initial);
   const [files, setFiles] = useState<PendingFiles>({});
-  const [errors, setErrors] = useState<string[]>([]);
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  /** Erreurs hors validation (club introuvable, envoi d'image, écriture refusée) : effacées à
+   *  la saisie suivante. */
+  const [otherErrors, setOtherErrors] = useState<string[]>([]);
+  /** Vrai après un premier échec de validation : on revalide alors à chaque saisie, et seules
+   *  les erreurs qui subsistent restent affichées (corriger un champ ne retire que la sienne). */
+  const [checking, setChecking] = useState(false);
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
 
+  const live = useMemo(
+    () => (checking ? validateClubConfigGroup(group, withPendingImages(value, files)) : null),
+    [checking, group, value, files],
+  );
+  const fieldErrors = live && !live.valid ? live.fieldErrors : {};
+  const errors = [...(live && !live.valid ? live.errors : []), ...otherErrors];
+
   const clearFeedback = () => {
-    setErrors([]);
-    setFieldErrors({});
+    setOtherErrors([]);
     setSaved(false);
   };
 
@@ -193,7 +237,7 @@ export function useGroupEditor({
   const handleSave = async () => {
     clearFeedback();
     if (!clubId) {
-      setErrors(['Club introuvable — enregistrement impossible.']);
+      setOtherErrors(['Club introuvable — enregistrement impossible.']);
       return;
     }
 
@@ -203,8 +247,7 @@ export function useGroupEditor({
     // refusé pour cause de champ vide.
     const validated = validateClubConfigGroup(group, withPendingImages(value, files));
     if (!validated.valid) {
-      setErrors(validated.errors);
-      setFieldErrors(validated.fieldErrors);
+      setChecking(true);
       return;
     }
 
@@ -216,7 +259,7 @@ export function useGroupEditor({
       }
     } catch (error) {
       setSaving(false);
-      setErrors([
+      setOtherErrors([
         `Envoi de l’image impossible : ${error instanceof Error ? error.message : 'erreur inconnue'}`,
       ]);
       return;
@@ -225,7 +268,7 @@ export function useGroupEditor({
     const result = await saveClubConfigGroup(clubId, group, next);
     if (!result.success) {
       setSaving(false);
-      setErrors(result.errors);
+      setOtherErrors(result.errors);
       return;
     }
 
@@ -244,6 +287,7 @@ export function useGroupEditor({
     setValue(next);
     setPersisted(next);
     setFiles({});
+    setChecking(false);
     setSaving(false);
     setSaved(true);
     onSaved();
@@ -262,6 +306,7 @@ export function useGroupEditor({
     saved,
     saving,
     dirty,
+    changeCount: countChanges(value, persisted, files),
     edit,
     entriesOf,
     setEntries,

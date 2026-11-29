@@ -3,6 +3,10 @@
 // Réservée à ce qui ne se défait pas (« Quitter sans publier ? ») : le reste s'annule par un
 // toast. Focus posé sur le bouton d'annulation (le choix sûr), piégé dans la fenêtre, Échap et
 // clic sur le voile = annuler, focus rendu à l'élément d'origine à la fermeture.
+//
+// Le clavier est écouté en CAPTURE sur `window` et ne va pas plus loin : ouverte depuis le tiroir
+// mobile (qui écoute Échap sur `document`), Échap ne ferme que la fenêtre. La page derrière ne
+// défile pas pendant l'ouverture.
 import { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -38,10 +42,12 @@ export default function ConfirmDialog({
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
+        event.stopPropagation();
         cancel.current();
         return;
       }
       if (event.key !== 'Tab' || !box.current) return;
+      event.stopPropagation();
       const items = Array.from(box.current.querySelectorAll<HTMLElement>(FOCUSABLE));
       if (items.length === 0) return;
       const first = items[0];
@@ -55,9 +61,12 @@ export default function ConfirmDialog({
         first.focus();
       }
     };
-    document.addEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
+    const { overflow } = document.body.style;
+    document.body.style.overflow = 'hidden';
     return () => {
-      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('keydown', onKey, true);
+      document.body.style.overflow = overflow;
       previous?.focus?.();
     };
   }, []);

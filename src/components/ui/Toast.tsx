@@ -1,8 +1,9 @@
 // Messages brefs du BO (brief admin du site, D5) : « Partenaire « X » retiré · Annuler ».
 //
 // On annule plutôt que de confirmer : l'action est réversible tant qu'on n'a pas publié. Le
-// message reste 8 s, et ce délai est SUSPENDU tant que la souris ou le focus est dessus
-// (WCAG 2.2.1) — le temps d'atteindre « Annuler » au clavier. Trois messages au plus : au-delà,
+// message reste 8 s, et ce délai est SUSPENDU tant que la souris (pas le toucher) ou le focus
+// est dessus (WCAG 2.2.1) — le temps d'atteindre « Annuler » au clavier. Échap le ferme. Trois
+// messages au plus : au-delà,
 // le plus ancien part. La région `role="status"` est toujours montée et ne prend jamais le focus
 // (WCAG 4.1.3).
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -28,8 +29,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div
         role="status"
         aria-live="polite"
-        // Au-dessus de la barre d'enregistrement fixe (`SaveBar`, ~64 px).
-        className="pointer-events-none fixed inset-x-4 bottom-20 z-50 flex flex-col items-center gap-2 sm:left-auto sm:right-6 sm:items-end"
+        // Au-dessus de la barre d'enregistrement fixe, quelle que soit sa hauteur (elle passe
+        // sur deux lignes en mobile) : `SaveBar` publie `--savebar-h` tant qu'elle est visible.
+        style={{ bottom: 'calc(var(--savebar-h, 0px) + 1rem + env(safe-area-inset-bottom))' }}
+        className="pointer-events-none fixed inset-x-4 z-50 flex flex-col items-center gap-2 sm:left-auto sm:right-6 sm:items-end"
       >
         {toasts.map((toast) => (
           <Toast key={toast.id} toast={toast} onDone={() => dismiss(toast.id)} />
@@ -57,8 +60,11 @@ function Toast({ toast, onDone }: { toast: ToastItem; onDone: () => void }) {
 
   return (
     <div
-      onMouseEnter={() => { hovered.current = true; sync(); }}
-      onMouseLeave={() => { hovered.current = false; sync(); }}
+      // Pause à la SOURIS seulement : un toucher émet `pointerenter` sans `pointerleave` avant le
+      // prochain toucher ailleurs, et figerait le message (même règle que la PWA, `AccountToast`).
+      onPointerEnter={(event) => { if (event.pointerType !== 'mouse') return; hovered.current = true; sync(); }}
+      onPointerLeave={(event) => { if (event.pointerType !== 'mouse') return; hovered.current = false; sync(); }}
+      onKeyDown={(event) => { if (event.key === 'Escape') onDone(); }}
       onFocus={() => { focused.current = true; sync(); }}
       onBlur={(event) => {
         if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
@@ -72,12 +78,12 @@ function Toast({ toast, onDone }: { toast: ToastItem; onDone: () => void }) {
         <button
           type="button"
           onClick={() => { toast.onAction?.(); onDone(); }}
-          className="min-h-6 shrink-0 font-semibold underline underline-offset-2"
+          className="min-h-11 shrink-0 px-2 font-semibold underline underline-offset-2 sm:min-h-6"
         >
           {toast.actionLabel}
         </button>
       )}
-      <button type="button" onClick={onDone} aria-label="Fermer le message" className="min-h-6 min-w-6 shrink-0 opacity-70 hover:opacity-100">
+      <button type="button" onClick={onDone} aria-label="Fermer le message" className="min-h-11 min-w-11 shrink-0 opacity-70 hover:opacity-100 sm:min-h-6 sm:min-w-6">
         ×
       </button>
     </div>
