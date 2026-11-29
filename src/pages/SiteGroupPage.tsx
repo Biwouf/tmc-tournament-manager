@@ -1,0 +1,58 @@
+// Brief admin du site, PR1 (D1) : un écran par tâche — Accueil du site, Tarifs, Partenaires —
+// au lieu de trois panneaux de `/admin/site`. Route `adminOnly`, comme `/admin/site`.
+//
+// La valeur publiée est figée au premier chargement : l'éditeur est ensuite seul maître de son
+// état (cf. `SiteConfigPage`). Le lien « Voir le site » est montré à TOUS les clubs.
+import { useState } from 'react';
+import { useClub } from '../contexts/ClubContext';
+import { useClubConfig } from '../hooks/useClubConfig';
+import { CLUB_CONFIG_GROUPS, groupValueFromConfig, type GroupValue } from '../lib/clubConfigWrite';
+import { clubSiteHost } from '../lib/firstSteps';
+import { SITE_SCREENS, type SiteScreenKey } from '../lib/siteScreens';
+import PageHeader from '../components/layout/PageHeader';
+import SiteGroupEditor from '../components/siteConfig/SiteGroupEditor';
+
+export default function SiteGroupPage({ screen: key }: { screen: SiteScreenKey }) {
+  const screen = SITE_SCREENS[key];
+  const group = CLUB_CONFIG_GROUPS.find((g) => g.key === key)!;
+  const { clubId, club } = useClub();
+  const { config, loading } = useClubConfig();
+  const [initial, setInitial] = useState<GroupValue | null>(null);
+  if (!loading && !initial) setInitial(groupValueFromConfig(group, config));
+
+  const siteUrl = club ? `https://${clubSiteHost(club.slug)}` : null;
+
+  return (
+    <div className="min-h-screen">
+      <PageHeader
+        title={screen.title}
+        description={<p className="max-w-3xl">{screen.description}</p>}
+        actions={
+          siteUrl && (
+            <a
+              href={siteUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-11 items-center rounded-lg border border-border bg-card px-4 text-sm font-medium text-card-foreground transition hover:bg-muted"
+            >
+              Voir le site<span className="sr-only"> (nouvel onglet)</span><span aria-hidden>&nbsp;↗</span>
+            </a>
+          )
+        }
+      />
+      <main className="container mx-auto px-4 py-10">
+        {!initial ? (
+          <p className="text-sm text-muted-foreground">Chargement…</p>
+        ) : (
+          <SiteGroupEditor
+            group={group}
+            initial={initial}
+            clubId={clubId}
+            siteUrl={siteUrl}
+            collapseFocal={key === 'home'}
+          />
+        )}
+      </main>
+    </div>
+  );
+}

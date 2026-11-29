@@ -5,7 +5,7 @@ import CourseFormPage from './pages/CourseFormPage';
 import CourseTypesPage from './pages/CourseTypesPage';
 import CourseRegistrationsPage from './pages/CourseRegistrationsPage';
 import { lazy, Suspense, useState, useEffect, type ReactElement } from 'react';
-import { Routes, Route, Navigate, useParams, useLocation } from 'react-router-dom';
+import { Routes, Route, Navigate, parsePath, useParams, useLocation } from 'react-router-dom';
 import type { User } from '@supabase/supabase-js';
 import { supabase } from './lib/supabase';
 import { loginReturnPath } from './lib/magicLink';
@@ -25,6 +25,7 @@ import ActuGeneratePage from './pages/ActuGeneratePage';
 import ActuForm from './components/ActuForm';
 import MembersPage from './pages/MembersPage';
 import SiteConfigPage from './pages/SiteConfigPage';
+import SiteGroupPage from './pages/SiteGroupPage';
 import SocialAccountsPage from './pages/SocialAccountsPage';
 import ContactMessagesPage from './pages/ContactMessagesPage';
 import AcceptInvitePage from './pages/AcceptInvitePage';
@@ -131,7 +132,7 @@ function AppRoutes() {
 function GuardedRoutes({ user }: { user: User | null }) {
   const { club, isSupport } = useClub();
   const { role, isMember, isSuperAdmin, loading: roleLoading } = useClubRole();
-  const { pathname, search, state } = useLocation();
+  const { pathname, search, hash, state } = useLocation();
 
   if (user && roleLoading) return null;
 
@@ -140,8 +141,9 @@ function GuardedRoutes({ user }: { user: User | null }) {
   }
 
   // Onboarding P0 : la requête (`?inscription`) suit jusqu'à `/login` (mode lien), et le chemin
-  // demandé est rouvert après la connexion.
-  const auth = (el: ReactElement) => user ? el : <Navigate to={{ pathname: '/login', search }} state={{ from: pathname }} replace />;
+  // demandé est rouvert après la connexion — avec son ancre : un ancien lien
+  // `/admin/site#panneau-home` doit encore mener à l'écran « Accueil du site » (brief admin du site).
+  const auth = (el: ReactElement) => user ? el : <Navigate to={{ pathname: '/login', search }} state={{ from: pathname + hash }} replace />;
   // Un super-admin non membre entre en support avec le rôle effectif 'admin'.
   const adminOnly = (el: ReactElement) =>
     isSuperAdmin || role === 'admin' ? el : <Navigate to="/" replace />;
@@ -158,7 +160,7 @@ function GuardedRoutes({ user }: { user: User | null }) {
       <Routes>
           <Route path="/forgot-password" element={<PasswordRecoveryPage key="forgot" />} />
           <Route path="/reset-password" element={<PasswordRecoveryPage key="reset" reset />} />
-        <Route path="/login" element={user ? <Navigate to={{ pathname: loginReturnPath(state), search }} replace /> : <LoginPage />} />
+        <Route path="/login" element={user ? <Navigate to={{ ...parsePath(loginReturnPath(state)), search }} replace /> : <LoginPage />} />
         <Route path="/premiers-pas" element={auth(<Suspense fallback={null}><FirstStepsPage /></Suspense>)} />
         {/* PR-BO1 — barre latérale + `<Outlet/>` autour de toutes les pages protégées. Hors layout :
             connexion, mots de passe, invitation, premiers pas (plein écran). */}
@@ -193,6 +195,9 @@ function GuardedRoutes({ user }: { user: User | null }) {
           <Route path="/courses/:id/registrations" element={auth(adminOnly(<CourseRegistrationsPage />))} />
           <Route path="/admin/members" element={auth(adminOnly(<MembersPage />))} />
           <Route path="/admin/site" element={auth(adminOnly(<SiteConfigPage />))} />
+          <Route path="/admin/site/accueil" element={auth(adminOnly(<SiteGroupPage key="home" screen="home" />))} />
+          <Route path="/admin/site/tarifs" element={auth(adminOnly(<SiteGroupPage key="pricing" screen="pricing" />))} />
+          <Route path="/admin/site/partenaires" element={auth(adminOnly(<SiteGroupPage key="partners" screen="partners" />))} />
           <Route path="/admin/social" element={auth(adminOnly(<SocialAccountsPage />))} />
           <Route path="/admin/messages" element={auth(adminOnly(<ContactMessagesPage />))} />
           {/* PR5-bis — l'écran Membres absorbe l'ancienne page d'invitation ; l'URL est

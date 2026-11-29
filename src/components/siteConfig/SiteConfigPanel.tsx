@@ -9,31 +9,10 @@
 // réécrire l'identité du club, une erreur de validation sur un groupe ne bloque pas les
 // autres, et l'UPDATE ne touche qu'une clé racine — deux onglets ouverts sur deux panneaux
 // différents ne s'écrasent plus (brief §5, §7).
-import { useState } from 'react';
-import {
-  asFocal,
-  focalKey,
-  itemsOf,
-  type FieldSpec,
-  type GroupSpec,
-  type GroupValue,
-  type ListEntry,
-  type ItemSpec,
-  type ListSpec,
-} from '../../lib/clubConfigWrite';
-import { BoolField, ImageField, LogoVariantSwitch, ScalarField } from './SiteConfigFields';
-import { entryPath, useGroupEditor, type PendingFiles } from './useGroupEditor';
-
-/** Un sous-titre s'ouvre quand la `section` de la spec change ; un item qui n'en porte pas
- *  reste sous la section en cours. */
-function withHeadings(items: ItemSpec[]): { item: ItemSpec; heading: string | null }[] {
-  let current: string | undefined;
-  return items.map((item) => {
-    const heading = item.section && item.section !== current ? item.section : null;
-    if (item.section) current = item.section;
-    return { item, heading };
-  });
-}
+import { useEffect, useState } from 'react';
+import { itemsOf, type GroupSpec, type GroupValue, type ListEntry } from '../../lib/clubConfigWrite';
+import GroupFields from './GroupFields';
+import { useGroupEditor } from './useGroupEditor';
 
 /**
  * « Configuré » = au moins une valeur saisie — PR6d, l'indicateur du panneau replié.
@@ -60,8 +39,11 @@ export default function SiteConfigPanel({
   defaultOpen,
   focused = false,
   onSaved,
+  onDirtyChange,
   brandLogos,
 }: {
+  /** Brief admin du site, PR1 : la page porte UNE garde de sortie pour tous ses panneaux. */
+  onDirtyChange?: (key: string, dirty: boolean) => void;
   /** W3 : original Ten'Up et variantes du logo retouché (`brand`), gardés à l'enregistrement. */
   brandLogos?: { original?: string; variants?: Record<string, string> };
   group: GroupSpec;
@@ -79,10 +61,15 @@ export default function SiteConfigPanel({
     setWasFocused(focused);
     if (focused) setOpen(true);
   }
-  const {
-    value, persisted, files, errors, saved, saving, dirty,
-    edit, entriesOf, setEntries, addEntry, removeEntry, moveEntry, pickFile, clearImage, handleSave,
-  } = useGroupEditor({ group, initial, clubId, onSaved, brandLogos });
+  const editor = useGroupEditor({ group, initial, clubId, onSaved, brandLogos });
+  const { persisted, errors, saved, saving, dirty, handleSave } = editor;
+
+  // Signale la saisie en cours à la page, et la retire au démontage (remontage après Ten'Up).
+  useEffect(() => {
+    if (!dirty || !onDirtyChange) return;
+    onDirtyChange(group.key, true);
+    return () => onDirtyChange(group.key, false);
+  }, [dirty, onDirtyChange, group.key]);
 
   const bodyId = `site-config-${group.key}`;
 
@@ -139,85 +126,7 @@ export default function SiteConfigPanel({
           </div>
         )}
 
-        {itemsOf(group).some((item) => item.kind === 'field' && item.advanced) && (
-          <details className="mb-5 rounded-lg border border-input p-4">
-            <summary className="cursor-pointer text-sm font-medium">Référencement — surcharges facultatives</summary>
-            <p className="my-3 text-xs text-muted-foreground">Aucune saisie nécessaire : les titres et descriptions sont calculés depuis vos contenus.</p>
-            <div className="flex flex-col gap-4">
-              {itemsOf(group).map((item) => item.kind === 'field' && item.advanced ? (
-                <ScalarField key={item.key} spec={item} value={(value[item.key] as string) ?? ''}
-                  onChange={(text) => edit((prev) => ({ ...prev, [item.key]: text }))} />
-              ) : null)}
-            </div>
-          </details>
-        )}
-
-        <div className="flex flex-col gap-5">
-          {withHeadings(itemsOf(group).filter((item) => !(item.kind === 'field' && item.advanced))).map(({ item, heading }) => (
-            <div key={item.key} className="flex flex-col gap-5">
-              {heading && (
-                <h3 className="mt-1 text-sm font-semibold text-card-foreground">{heading}</h3>
-              )}
-
-              {item.kind === 'list' ? (
-                <RepeatableList
-                  list={item}
-                  entries={entriesOf(item)}
-                  files={files}
-                  onChangeEntry={(index, fieldKey, fieldValue) =>
-                    setEntries(
-                      item,
-                      entriesOf(item).map((entry, i) =>
-                        i === index ? { ...entry, [fieldKey]: fieldValue } : entry,
-                      ),
-                    )
-                  }
-                  onPickFile={pickFile}
-                  onClearImage={clearImage}
-                  onAdd={() => addEntry(item)}
-                  onRemove={(index) => removeEntry(item, index)}
-                  onMove={(index, delta) => moveEntry(item, index, delta)}
-                />
-              ) : item.type === 'bool' ? (
-                <BoolField
-                  spec={item}
-                  // L'absence vaut `true` (web_site_brief §5.10), comme à la lecture.
-                  value={value[item.key] !== false}
-                  onChange={(checked) => edit((prev) => ({ ...prev, [item.key]: checked }))}
-                />
-              ) : item.type === 'image' ? (
-                <ImageField
-                  spec={item}
-                  value={(value[item.key] as string) ?? ''}
-                  file={files[item.key] ?? null}
-                  // `asFocal` et non un cast : après un enregistrement, l'état porte la SORTIE
-                  // de la validation, où le point d'intérêt est un objet `{ x, y }`.
-                  focal={asFocal(value[focalKey(item.key)])}
-                  onPick={(file) => pickFile(item, item.key, file)}
-                  onClear={() => clearImage(item.key)}
-                  onFocalChange={(focal) =>
-                    edit((prev) => ({ ...prev, [focalKey(item.key)]: focal }))
-                  }
-                />
-              ) : (
-                <ScalarField
-                  spec={item}
-                  value={(value[item.key] as string) ?? ''}
-                  onChange={(fieldValue) => edit((prev) => ({ ...prev, [item.key]: fieldValue }))}
-                />
-              )}
-              {/* W3 : bascule original Ten'Up / logo retouché, sous le logo principal. */}
-              {group.key === 'brand' && item.key === 'logo' && brandLogos && !files.logo && (
-                <LogoVariantSwitch
-                  value={(value.logo as string) ?? ''}
-                  original={brandLogos.original}
-                  clean={brandLogos.variants?.['clean-1024']}
-                  onChange={(url) => edit((prev) => ({ ...prev, logo: url }))}
-                />
-              )}
-            </div>
-          ))}
-        </div>
+        <GroupFields group={group} editor={editor} brandLogos={brandLogos} />
 
         <div className="mt-6 flex items-center gap-3 border-t border-border/70 pt-5">
           <button
@@ -234,115 +143,5 @@ export default function SiteConfigPanel({
         </div>
       </div>
     </section>
-  );
-}
-
-function RepeatableList({
-  list,
-  entries,
-  files,
-  onChangeEntry,
-  onPickFile,
-  onClearImage,
-  onAdd,
-  onRemove,
-  onMove,
-}: {
-  list: ListSpec;
-  entries: ListEntry[];
-  files: PendingFiles;
-  onChangeEntry: (index: number, fieldKey: string, value: string) => void;
-  onPickFile: (spec: FieldSpec, path: string, file: File) => void;
-  onClearImage: (path: string) => void;
-  onAdd: () => void;
-  onRemove: (index: number) => void;
-  onMove: (index: number, delta: number) => void;
-}) {
-  return (
-    <div>
-      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-        <span className="text-sm font-medium text-foreground">{list.label}</span>
-        <button
-          type="button"
-          onClick={onAdd}
-          className="rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground transition hover:bg-muted"
-        >
-          Ajouter un {list.singular}
-        </button>
-      </div>
-      {list.help && <p className="mb-2 text-xs text-muted-foreground">{list.help}</p>}
-
-      {entries.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-border px-3 py-2 text-sm text-muted-foreground">
-          Aucun {list.singular} pour l’instant.
-        </p>
-      ) : (
-        <div className="flex flex-col gap-3">
-          {entries.map((entry, index) => (
-            <div key={index} className="rounded-xl border border-border bg-muted/20 p-4">
-              <div className="mb-3 flex items-center justify-between gap-2">
-                <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  {list.singular} n° {index + 1}
-                </span>
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => onMove(index, -1)}
-                    disabled={index === 0}
-                    aria-label={`Monter le ${list.singular} n° ${index + 1}`}
-                    className="rounded-md border border-border bg-card px-2 py-1 text-xs text-muted-foreground transition hover:bg-muted disabled:opacity-40"
-                  >
-                    ↑
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onMove(index, 1)}
-                    disabled={index === entries.length - 1}
-                    aria-label={`Descendre le ${list.singular} n° ${index + 1}`}
-                    className="rounded-md border border-border bg-card px-2 py-1 text-xs text-muted-foreground transition hover:bg-muted disabled:opacity-40"
-                  >
-                    ↓
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onRemove(index)}
-                    className="rounded-md border border-border bg-card px-2 py-1 text-xs font-medium text-destructive transition hover:bg-destructive/10"
-                  >
-                    Retirer
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-4">
-                {list.fields.map((field) => {
-                  const path = entryPath(list.key, index, field.key);
-                  return field.type === 'image' ? (
-                    <ImageField
-                      key={field.key}
-                      spec={field}
-                      value={entry[field.key] ?? ''}
-                      file={files[path] ?? null}
-                      focal={asFocal(entry[focalKey(field.key)])}
-                      onPick={(file) => onPickFile(field, path, file)}
-                      onClear={() => onClearImage(path)}
-                      onFocalChange={(focal) =>
-                        onChangeEntry(index, focalKey(field.key), focal)
-                      }
-                    />
-                  ) : (
-                    <ScalarField
-                      key={field.key}
-                      spec={field}
-                      value={entry[field.key] ?? ''}
-                      onChange={(fieldValue) => onChangeEntry(index, field.key, fieldValue)}
-                    />
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
   );
 }

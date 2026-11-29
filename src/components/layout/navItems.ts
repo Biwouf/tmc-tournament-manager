@@ -11,6 +11,8 @@ export interface NavItem {
   roles: readonly ClubRole[];
   /** Autres préfixes de chemin qui rendent l'entrée active (sous-pages, alias). */
   match?: readonly string[];
+  /** Active sur ce chemin seulement, pas sur ses sous-pages (qui ont leur propre entrée). */
+  exact?: boolean;
   /** Compteur lu dans `admin_inbox`. `neutral` : information, rien à faire (pastille grise). */
   counter?: { value: (inbox: AdminInbox) => number; label: string; neutral?: boolean };
 }
@@ -51,11 +53,19 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     ],
   },
   {
-    label: 'Club',
+    // Brief admin du site, PR1 (D1) : un écran par tâche. « Site et identité » garde les autres
+    // panneaux ; son entrée n'est active que sur `/admin/site` même (`exact`).
+    label: 'Site vitrine',
     items: [
-      { to: '/admin/site', label: 'Site et identité', roles: ADMIN },
-      { to: '/admin/social', label: 'Réseaux sociaux', roles: ADMIN },
+      { to: '/admin/site/accueil', label: 'Accueil du site', roles: ADMIN },
+      { to: '/admin/site/tarifs', label: 'Tarifs', roles: ADMIN },
+      { to: '/admin/site/partenaires', label: 'Partenaires', roles: ADMIN },
+      { to: '/admin/site', label: 'Site et identité', roles: ADMIN, exact: true },
     ],
+  },
+  {
+    label: 'Club',
+    items: [{ to: '/admin/social', label: 'Réseaux sociaux', roles: ADMIN }],
   },
 ];
 
@@ -63,7 +73,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
 export const PLATFORM_ITEM: NavItem = { to: '/super-admin', label: 'Console plateforme', roles: [] };
 
 export function isActive(item: NavItem, pathname: string): boolean {
-  if (item.to === '/') return pathname === '/';
+  if (item.to === '/' || item.exact) return pathname === item.to;
   return [item.to, ...(item.match ?? [])].some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
   );

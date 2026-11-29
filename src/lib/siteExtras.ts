@@ -2,6 +2,7 @@
 // les partenaires (repris par les affiches et l'app) et les chiffres clés. Facultatif : signalé
 // après l'import Ten'Up et dans la checklist du tableau de bord, jamais compté ni bloquant.
 import type { ClubConfig } from './clubConfig';
+import { groupPath } from './siteScreens';
 
 export type SiteExtra = { id: 'president_quote' | 'partners' | 'stats'; title: string; detail: string; panel: 'club' | 'partners' | 'home' };
 
@@ -19,4 +20,5 @@ export function missingSiteExtras(config: ClubConfig): SiteExtra[] {
   return extras;
 }
 
-export const extraPanelPath = (extra: SiteExtra) => `/admin/site#panneau-${extra.panel}`;
+/** Le panneau de `/admin/site`, ou l'écran dédié (Accueil du site, Partenaires). */
+export const extraPanelPath = (extra: SiteExtra) => groupPath(extra.panel);
