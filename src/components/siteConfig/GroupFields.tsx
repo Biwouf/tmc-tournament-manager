@@ -254,6 +254,12 @@ function RepeatableList({
   onMove: (index: number, delta: number) => void;
 }) {
   const page = variant === 'page';
+  // Accord : « un chiffre clé » / « une formule », « le » / « la », « Aucun » / « Aucune ».
+  const a = list.feminine ? 'une' : 'un';
+  const the = list.feminine ? 'la' : 'le';
+  const none = list.feminine ? 'Aucune' : 'Aucun';
+  // Mobile : cibles d'au moins 44 px pour le doigt, taille compacte dès `sm`.
+  const touch = 'inline-flex min-h-11 min-w-11 items-center justify-center sm:min-h-0 sm:min-w-0';
   const listErrorId = `${useId()}-error`;
 
   const actions = (index: number) => (
@@ -262,8 +268,8 @@ function RepeatableList({
         type="button"
         onClick={() => onMove(index, -1)}
         disabled={index === 0}
-        aria-label={`Monter le ${list.singular} n° ${index + 1}`}
-        className="rounded-md border border-border bg-card px-2 py-1 text-xs text-muted-foreground transition hover:bg-muted disabled:opacity-40"
+        aria-label={`Monter ${the} ${list.singular} n° ${index + 1}`}
+        className={`${touch} rounded-md border border-border bg-card px-2 py-1 text-xs text-muted-foreground transition hover:bg-muted disabled:opacity-40`}
       >
         ↑
       </button>
@@ -271,16 +277,16 @@ function RepeatableList({
         type="button"
         onClick={() => onMove(index, 1)}
         disabled={index === entries.length - 1}
-        aria-label={`Descendre le ${list.singular} n° ${index + 1}`}
-        className="rounded-md border border-border bg-card px-2 py-1 text-xs text-muted-foreground transition hover:bg-muted disabled:opacity-40"
+        aria-label={`Descendre ${the} ${list.singular} n° ${index + 1}`}
+        className={`${touch} rounded-md border border-border bg-card px-2 py-1 text-xs text-muted-foreground transition hover:bg-muted disabled:opacity-40`}
       >
         ↓
       </button>
       <button
         type="button"
         onClick={() => onRemove(index)}
-        aria-label={page ? `Retirer le ${list.singular} n° ${index + 1}` : undefined}
-        className="rounded-md border border-border bg-card px-2 py-1 text-xs font-medium text-destructive transition hover:bg-destructive/10"
+        aria-label={page ? `Retirer ${the} ${list.singular} n° ${index + 1}` : undefined}
+        className={`${touch} rounded-md border border-border bg-card px-2 py-1 text-xs font-medium text-destructive transition hover:bg-destructive/10`}
       >
         Retirer
       </button>
@@ -332,9 +338,9 @@ function RepeatableList({
     <button
       type="button"
       onClick={onAdd}
-      className="rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground transition hover:bg-muted"
+      className={`${touch} rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground transition hover:bg-muted`}
     >
-      Ajouter un {list.singular}
+      Ajouter {a} {list.singular}
     </button>
   );
 
@@ -360,7 +366,7 @@ function RepeatableList({
 
       {entries.length === 0 ? (
         <p className="rounded-lg border border-dashed border-border px-3 py-2 text-sm text-muted-foreground">
-          Aucun {list.singular} pour l’instant.
+          {none} {list.singular} pour l’instant.
         </p>
       ) : page ? (
         <div className={`grid gap-3 ${short ? 'xl:grid-cols-2' : ''}`}>

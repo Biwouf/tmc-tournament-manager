@@ -37,7 +37,7 @@ const supabase = {
     assert.equal(table, 'club_settings');
     let patch;
     const q = {
-      select() { return patch ? Promise.resolve(failWrite ? { data: null, error: { message: 'réseau coupé' } } : (stored = structuredClone(patch.config), { data: [{ club_id: CLUB }], error: null })) : q; },
+      select() { return patch ? Promise.resolve(failWrite ? { data: null, error: { message: 'TypeError: Failed to fetch' } } : (stored = structuredClone(patch.config), { data: [{ club_id: CLUB }], error: null })) : q; },
       eq() { return q; },
       update(value) { patch = value; return q; },
       maybeSingle() { return Promise.resolve({ data: { config: structuredClone(stored) }, error: null }); },
@@ -50,6 +50,8 @@ const supabase = {
 const modules = new Map();
 function load(file) {
   if (file.endsWith('/lib/supabase.ts')) return { supabase };
+  // `import.meta.env` ne se charge pas ici : la règle (`siteUrlFor`) est testée à part.
+  if (file.endsWith('/lib/siteUrl.ts')) return { clubSiteUrl: (slug) => `https://${slug}.feelike.pro` };
   if (file.endsWith('/contexts/ClubContext.tsx')) return { useClub: () => ({ clubId: CLUB, club, isSupport: false, loading: false }) };
   if (modules.has(file)) return modules.get(file).exports;
   const module = { exports: {} };
@@ -71,11 +73,14 @@ const { ToastProvider } = load(resolve(project, 'src/components/ui/Toast.tsx'));
 const { default: SiteGroupPage } = load(resolve(project, 'src/pages/SiteGroupPage.tsx'));
 const { default: SiteConfigPage } = load(resolve(project, 'src/pages/SiteConfigPage.tsx'));
 const { isActive, NAV_GROUPS } = load(resolve(project, 'src/components/layout/navItems.ts'));
+const { siteUrlFor } = load(resolve(project, 'src/lib/siteScreens.ts'));
 
 const flush = () => act(async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0)); });
 const text = () => document.body.textContent;
 const button = (name) => [...document.querySelectorAll('button')].find((b) => b.textContent.trim().startsWith(name));
-const click = async (element) => { assert.ok(element); await act(async () => element.click()); await flush(); };
+// Comme au clavier : le bouton a le focus quand on l'active.
+const click = async (element) => { assert.ok(element); element.focus(); await act(async () => element.click()); await flush(); };
+const h1 = () => document.querySelector('h1');
 async function type(element, value) {
   const proto = element instanceof dom.window.HTMLTextAreaElement ? dom.window.HTMLTextAreaElement : dom.window.HTMLInputElement;
   Object.getOwnPropertyDescriptor(proto.prototype, 'value').set.call(element, value);
@@ -146,14 +151,18 @@ test('Annuler remet l’état publié, « Rétablir » rend la saisie ; Publier 
     await type(labelled('Titre'), 'Nouveau titre');
     await type(labelled('Libellé — chiffre clé n° 1'), 'courts couverts');
     assert.match(text(), /2 modifications non publiées/);
+    assert.match(document.title, /^Accueil du site · CAC · feelike\.pro$/);
     await click(button('Annuler'));
     assert.equal(labelled('Titre').value, 'Le tennis, ici');
     assert.equal(button('Publier'), undefined, 'back to clean');
+    assert.equal(document.activeElement, h1(), 'focus goes to the page title, not <body>');
     assert.match(text(), /Modifications annulées/);
     await click(button('Rétablir'));
     assert.equal(labelled('Titre').value, 'Nouveau titre');
+    assert.equal(document.activeElement, h1());
     assert.match(text(), /2 modifications non publiées/);
     await click(button('Publier'));
+    assert.equal(document.activeElement, h1(), 'after publishing too');
     assert.equal(stored.home.hero_title, 'Nouveau titre');
     assert.equal(stored.home.stats[0].label, 'courts couverts');
     assert.match(text(), /Publié à \d\d:\d\d/);
@@ -165,8 +174,10 @@ test('Annuler remet l’état publié, « Rétablir » rend la saisie ; Publier 
 test('Tarifs : erreur sous le champ, liée, focus dessus, résumé dans la barre ; un échec réseau ne perd rien', async () => {
   const view = await mount(['/admin/site/tarifs'], PRICING);
   try {
-    const price = labelled('Tarif — formule n° 1') ?? labelled('Tarif');
+    const price = labelled('Prix — formule n° 1');
     assert.ok(price, 'price field');
+    assert.ok(button('Ajouter une formule'), 'feminine article');
+    assert.match(document.title, /^Tarifs · /);
     await type(price, 'deux cents');
     await click(button('Publier'));
     assert.equal(price.getAttribute('aria-invalid'), 'true');
@@ -179,9 +190,16 @@ test('Tarifs : erreur sous le champ, liée, focus dessus, résumé dans la barre
     await type(price, '250');
     assert.equal(price.getAttribute('aria-invalid'), null, 'the error leaves with its cause');
     failWrite = true;
-    await click(button('Publier'));
-    assert.match(text(), /Rien n’a été publié\. Réessayez\./);
+    const publish = button('Publier');
+    await click(publish);
+    // Tout est dans la barre : la cause en clair, rien de perdu, Annuler et Réessayer.
+    assert.match(text(), /Rien n’a été publié : connexion perdue/);
+    assert.match(text(), /Vos modifications sont conservées sur cet écran/);
+    assert.doesNotMatch(text(), /Failed to fetch/, 'no raw technical error anywhere');
+    assert.ok(button('Annuler'));
     assert.equal(price.value, '250', 'nothing typed is lost');
+    assert.equal(document.activeElement, publish, 'focus stays on the same button, now « Réessayer »');
+    assert.equal(publish.textContent, 'Réessayer');
     failWrite = false;
     await click(button('Réessayer'));
     assert.equal(stored.pricing.lessons[0].price, 250);
@@ -236,4 +254,35 @@ test('menu : groupe « Site vitrine », « Site et identité » actif sur /admin
   assert.equal(isActive(identity, '/admin/site'), true);
   assert.equal(isActive(identity, '/admin/site/tarifs'), false);
   assert.equal(isActive(group.items[1], '/admin/site/tarifs'), true);
+});
+
+test('une valeur remise à l’identique n’est pas une modification : ni barre, ni garde', async () => {
+  const view = await mount(['/admin/site/tarifs'], PRICING);
+  try {
+    const price = labelled('Prix — formule n° 1');
+    await type(price, '999');
+    assert.match(text(), /1 modification non publiée/);
+    await type(price, '210');
+    assert.equal(button('Publier'), undefined, 'no bar');
+    await act(async () => view.router.navigate('/actus'));
+    await flush();
+    assert.equal(view.router.state.location.pathname, '/actus', 'no « Quitter sans publier ? »');
+  } finally { await view.unmount(); }
+});
+
+test('« Voir le site » : adresse de DEV si fournie, aucun lien vers la prod depuis un serveur local', () => {
+  assert.equal(siteUrlFor('cac-tennis', { VITE_ENV: 'production' }), 'https://cac-tennis.feelike.pro');
+  assert.equal(siteUrlFor('cac-tennis', {}), 'https://cac-tennis.feelike.pro', 'deployed build');
+  assert.equal(siteUrlFor('cac-tennis', { DEV: true, VITE_ENV: 'development' }), null);
+  assert.equal(siteUrlFor('cac-tennis', { DEV: true, VITE_SITE_URL: ' http://127.0.0.1:5173 ' }), 'http://127.0.0.1:5173');
+});
+
+test('mobile : les boutons des listes font au moins 44 px sous `sm`', async () => {
+  const view = await mount(['/admin/site/accueil'], HOME);
+  try {
+    assert.match(button('Ajouter un chiffre clé').className, /min-h-11 min-w-11/);
+    for (const label of ['Monter le chiffre clé n° 1', 'Descendre le chiffre clé n° 1', 'Retirer le chiffre clé n° 1']) {
+      assert.match(document.querySelector(`[aria-label="${label}"]`).className, /min-h-11 min-w-11/, label);
+    }
+  } finally { await view.unmount(); }
 });

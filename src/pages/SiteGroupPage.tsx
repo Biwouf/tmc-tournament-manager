@@ -3,11 +3,11 @@
 //
 // La valeur publiée est figée au premier chargement : l'éditeur est ensuite seul maître de son
 // état (cf. `SiteConfigPage`). Le lien « Voir le site » est montré à TOUS les clubs.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useClub } from '../contexts/ClubContext';
 import { useClubConfig } from '../hooks/useClubConfig';
 import { CLUB_CONFIG_GROUPS, groupValueFromConfig, type GroupValue } from '../lib/clubConfigWrite';
-import { clubSiteHost } from '../lib/firstSteps';
+import { clubSiteUrl } from '../lib/siteUrl';
 import { SITE_SCREENS, type SiteScreenKey } from '../lib/siteScreens';
 import PageHeader from '../components/layout/PageHeader';
 import SiteGroupEditor from '../components/siteConfig/SiteGroupEditor';
@@ -20,7 +20,15 @@ export default function SiteGroupPage({ screen: key }: { screen: SiteScreenKey }
   const [initial, setInitial] = useState<GroupValue | null>(null);
   if (!loading && !initial) setInitial(groupValueFromConfig(group, config));
 
-  const siteUrl = club ? `https://${clubSiteHost(club.slug)}` : null;
+  const siteUrl = club ? clubSiteUrl(club.slug) : null;
+
+  // Un titre d'onglet par écran (le club seul pour les autres pages, cf. `ClubContext`).
+  const clubName = club?.name;
+  useEffect(() => {
+    const previous = document.title;
+    document.title = `${screen.title} · ${clubName ?? 'feelike.pro'} · feelike.pro`;
+    return () => { document.title = previous; };
+  }, [screen.title, clubName]);
 
   return (
     <div className="min-h-screen">

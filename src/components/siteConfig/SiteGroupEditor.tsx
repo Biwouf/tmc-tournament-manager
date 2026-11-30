@@ -11,8 +11,27 @@ import { useToast } from '../ui/useToast';
 import GroupFields from './GroupFields';
 import { useGroupEditor } from './useGroupEditor';
 
-/** « Modifications annulées · Rétablir » : 5 s (brief §3, point 6). */
-export const CANCEL_TOAST_MS = 5000;
+/** Erreur réseau du navigateur (Chrome, Firefox, Safari) : dite « connexion perdue ». */
+const NETWORK_ERROR = /failed to fetch|networkerror|load failed|network request failed/i;
+
+/** Cause d'un échec de publication, en clair, pour la barre. */
+function failureReasonOf(errors: string[]): string | undefined {
+  if (errors.length === 0) return undefined;
+  if (errors.some((error) => NETWORK_ERROR.test(error))) return 'connexion perdue';
+  const text = errors.join(' ');
+  return text.charAt(0).toLowerCase() + text.slice(1);
+}
+
+/**
+ * Après Publier ou Annuler, les boutons de la barre disparaissent : le focus irait se perdre sur
+ * `<body>`. Il revient au titre de la page, sans la faire défiler.
+ */
+function focusPageTitle() {
+  const title = document.querySelector<HTMLElement>('h1');
+  if (!title) return;
+  title.tabIndex = -1;
+  title.focus({ preventScroll: true });
+}
 
 /** Premier champ en erreur de l'écran, dans l'ordre de lecture : focus, et dans la vue. */
 function focusFirstError(container: HTMLElement | null) {
@@ -64,7 +83,10 @@ export default function SiteGroupEditor({
   const publish = async () => {
     const outcome = await editor.handleSave();
     if (outcome === 'invalid') setFocusRequest((n) => n + 1);
-    if (outcome === 'saved') setSavedAt(new Date());
+    if (outcome === 'saved') {
+      setSavedAt(new Date());
+      focusPageTitle();
+    }
   };
 
   const cancel = () => {
@@ -72,24 +94,18 @@ export default function SiteGroupEditor({
     toast.show({
       message: 'Modifications annulées',
       actionLabel: 'Rétablir',
-      onAction: () => editor.restore(snapshot),
-      duration: CANCEL_TOAST_MS,
+      // Le bouton « Rétablir » disparaît avec le message : le focus revient au titre.
+      onAction: () => {
+        editor.restore(snapshot);
+        focusPageTitle();
+      },
     });
+    focusPageTitle();
   };
 
   return (
     <>
       <div ref={container}>
-        {/* Détail d'un échec d'envoi ou d'écriture : la barre dit « Rien n'a été publié ». */}
-        {state === 'failed' && (
-          <div className="mb-6 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-            <ul className="list-disc space-y-0.5 pl-5">
-              {errors.map((error) => (
-                <li key={error}>{error}</li>
-              ))}
-            </ul>
-          </div>
-        )}
         <GroupFields group={group} editor={editor} variant="page" fieldErrors={fieldErrors} collapseFocal={collapseFocal} />
       </div>
       <SaveBar
@@ -101,6 +117,8 @@ export default function SiteGroupEditor({
         onFirstError={() => focusFirstError(container.current)}
         savedAt={savedAt}
         siteUrl={siteUrl}
+        // Toute la cause est dans la barre, visible où qu'on soit dans la page.
+        failureReason={state === 'failed' ? failureReasonOf(errors) : undefined}
       />
       {dialog}
     </>

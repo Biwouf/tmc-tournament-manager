@@ -35,3 +35,16 @@ export function isSiteScreenKey(key: string): key is SiteScreenKey {
 export function groupPath(groupKey: string): string {
   return isSiteScreenKey(groupKey) ? SITE_SCREENS[groupKey].path : `/admin/site#panneau-${groupKey}`;
 }
+
+/**
+ * Adresse du site vitrine pour « Voir le site ». `VITE_SITE_URL` la remplace (site de DEV ou
+ * local) ; sans elle, un serveur de dev local n'affiche PAS de lien plutôt que d'ouvrir le site de
+ * production avec une base de DEV. Pur, pour les tests : `lib/siteUrl.ts` lui passe `import.meta.env`.
+ */
+export function siteUrlFor(slug: string, env: Record<string, unknown>): string | null {
+  const override = typeof env.VITE_SITE_URL === 'string' ? env.VITE_SITE_URL.trim() : '';
+  if (override) return override;
+  if (env.DEV === true && env.VITE_ENV !== 'production') return null;
+  // Même hôte que `clubSiteHost` (lib/firstSteps), sans en tirer Supabase dans ce module.
+  return `https://${slug}.feelike.pro`;
+}

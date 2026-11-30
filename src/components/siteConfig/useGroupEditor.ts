@@ -316,9 +316,10 @@ export function useGroupEditor({
     return 'saved';
   };
 
-  // Toute édition remplace l'objet d'état : la comparaison de références suffit à repérer une
-  // saisie non enregistrée.
-  const dirty = value !== persisted || Object.keys(files).length > 0;
+  // Modifié = au moins une valeur qui diffère VRAIMENT de l'état publié : taper 999 dans un prix
+  // puis remettre 150 n'est pas une modification (ni barre, ni « Quitter sans publier ? »).
+  const changeCount = countChanges(value, persisted, files);
+  const dirty = changeCount > 0;
 
   return {
     value,
@@ -329,7 +330,7 @@ export function useGroupEditor({
     saved,
     saving,
     dirty,
-    changeCount: countChanges(value, persisted, files),
+    changeCount,
     edit,
     entriesOf,
     setEntries,

@@ -131,6 +131,8 @@ export type ListSpec = {
   label: string;
   /** Au singulier et sans article : sert à nommer l'entrée fautive (« 2ᵉ horaire : … »). */
   singular: string;
+  /** `singular` est féminin : « Ajouter une formule », « Aucune carte ». */
+  feminine?: true;
   help?: string;
   /** Chemin réel dans le JSONB quand il diffère de `[key]` — `['coach', 'credentials']`. */
   path?: string[];
@@ -334,6 +336,7 @@ const HOME: GroupSpec = {
       key: 'infra_teaser',
       label: 'Cartes infrastructures',
       singular: 'carte',
+      feminine: true,
       help: 'Trois cartes recommandées.',
       fields: [
         { key: 'label', label: 'Libellé', type: 'text', required: true, placeholder: 'Courts extérieurs' },
@@ -419,6 +422,7 @@ const CLUB: GroupSpec = {
       key: 'values',
       label: 'Valeurs',
       singular: 'valeur',
+      feminine: true,
       scalar: true,
       help: 'Trois à quatre valeurs recommandées. Une liste vide masque simplement le bloc.',
       fields: [{ key: 'value', label: 'Valeur', type: 'text', required: true, placeholder: 'Convivialité' }],
@@ -445,6 +449,7 @@ const CLUB: GroupSpec = {
       key: 'methods',
       label: 'Méthodes d’enseignement',
       singular: 'méthode',
+      feminine: true,
       scalar: true,
       fields: [{ key: 'value', label: 'Méthode', type: 'text', required: true, placeholder: 'Pédagogie par le jeu' }],
     },
@@ -528,6 +533,7 @@ const INFRA: GroupSpec = {
       path: ['clubhouse', 'images'],
       label: 'Photos',
       singular: 'photo',
+      feminine: true,
       scalar: true,
       help: 'Deux photos recommandées.',
       fields: [{ key: 'value', label: 'Photo', type: 'image', required: true, focal: true }],
@@ -568,11 +574,12 @@ const PRICING: GroupSpec = {
       key: 'lessons',
       label: 'Formules avec cours',
       singular: 'formule',
+      feminine: true,
       fields: [
         { key: 'name', label: 'Nom', type: 'text', required: true, placeholder: 'École de tennis' },
         { key: 'subtitle', label: 'Sous-titre', type: 'text' },
         { key: 'frequency', label: 'Fréquence', type: 'text', placeholder: '1h / semaine' },
-        { key: 'price', label: 'Tarif', type: 'number', help: AMOUNT_HELP, placeholder: '210' },
+        { key: 'price', label: 'Prix', type: 'number', help: AMOUNT_HELP, placeholder: '210' },
         { key: 'eligibility', label: 'Public concerné', type: 'text', placeholder: 'De 4 à 17 ans' },
       ],
     },
@@ -583,10 +590,11 @@ const PRICING: GroupSpec = {
       key: 'membership',
       label: 'Formules d’adhésion',
       singular: 'adhésion',
+      feminine: true,
       fields: [
         { key: 'name', label: 'Nom', type: 'text', required: true, placeholder: 'Adulte' },
         { key: 'subtitle', label: 'Sous-titre', type: 'text' },
-        { key: 'price', label: 'Tarif', type: 'number', help: AMOUNT_HELP, placeholder: '95' },
+        { key: 'price', label: 'Prix', type: 'number', help: AMOUNT_HELP, placeholder: '95' },
       ],
     },
 
