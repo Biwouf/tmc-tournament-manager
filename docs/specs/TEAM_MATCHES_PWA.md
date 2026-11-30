@@ -150,18 +150,23 @@ rencontre depuis sa fiche ; comme au BO, la rencontre repasse alors à confirmer
   Pas de mode sélection, pas de bouton « Générer ».
 - **Formats** : Story 1080×1920 (9:16, défaut ; zones sûres de 230 px en haut et 320 px en bas)
   ou Fil 1080×1350 (4:5, seul format du BO). Bandeau : intitulé complet de l'épreuve (une ou deux
-  lignes, jamais tronqué), puis équipe · journée · date · lieu. Badge VICTOIRE / MATCH NUL /
+  lignes, jamais tronqué ; genre et catégorie ajoutés seulement si le nom ne les dit pas, BO
+  compris), puis équipe · journée · date · lieu. Badge VICTOIRE / MATCH NUL /
   DÉFAITE conservé (décision du 30/11). Un joueur sans nom ou masqué par Ten'Up (« Joueur
   ANONYME ») apparaît en « — », un score de match manquant n'est pas écrit.
 - **Fiche rencontre** : section « Partager le résultat » juste sous l'en-tête une fois le résultat
-  définitif. Aperçu rendu d'emblée (photo s'il y en a une, sinon détail des matchs), bascule
+  définitif ; l'en-tête perd alors ses deux lignes de règles (format, 3e set) et la hauteur de
+  l'aperçu s'ajuste pour que « Partager » soit visible dès l'ouverture, au-dessus des onglets
+  (vérifié à 390 et 1440 px). La zone qui défile a un `scroll-padding-bottom` de la hauteur des
+  onglets : un bouton atteint par le focus ou `scrollIntoView` n'est plus masqué. Aperçu rendu d'emblée (photo s'il y en a une, sinon détail des matchs), bascule
   Story / Fil, « Voir le détail des matchs » / « Voir la version photo », points pour changer de
   photo, « Autre tirage des partenaires », puis « Partager ». Le cadrage est celui enregistré dans
   le BO (centré à défaut) ; pas de recadrage dans l'app pour l'instant.
 - **Liste, onglet *Passés*** : sous chaque jour qui a au moins une rencontre terminée (score
   couvrant tous les points du format, WO compris), « Partager les N résultats ». Feuille : Story /
   Fil, modèles Photo (défaut) et Détail des matchs, l'un, l'autre ou les deux (une rencontre sans
-  photo a toujours son détail) ; aperçus en carrousel, un par un ; « Partager les N visuels ».
+  photo a toujours son détail) ; aperçus en carrousel, un par un, avec « Autre photo » pour une
+  rencontre qui en a plusieurs ; « Partager les N visuels » (N = nombre réel de fichiers).
 - **Partage** : une web app ne peut pas écrire dans la pellicule ; on ouvre la feuille de partage
   native avec tous les PNG (« Enregistrer N images », Instagram, WhatsApp…). Sans partage de
   fichiers (ordinateur), chaque PNG est téléchargé.
