@@ -1361,3 +1361,15 @@ jeton de reprise.
   (ou « Fermer »), une vidéo déjà encodée reste valable tant que rien n'est appliqué.
 - **Dernière étape** : « Prochaine étape : l’aperçu de votre site, à relire avant de le publier, puis
   votre bureau. »
+
+### 14.11 Logo déposé à l'écran 02 (30/11/2026, `feat/signup-logo-manuel`)
+
+Fiche Ten'Up sans logo (ou logo trop petit, monogramme) : aucun moyen d'en poser un. Désormais, sous le
+bandeau, à droite de la pastille : « Ajouter un logo » (pas de logo affiché) / « Changer le logo ».
+Le fichier passe par `prepareSignupImage(file, 'logo')` comme dans la branche manuelle : `draft.logo`,
+palette recalculée (la première teinte choisie). Un logo déposé l'emporte sur celui de Ten'Up sur la
+carte, dans l'aperçu et à l'envoi ; la ligne `LogoChoiceRow` disparaît et `logo_variant` n'est plus
+envoyé. Côté `club-signup`, rien ne change : un fichier `logo` envoyé n'est pas recopié depuis le cache
+et les variantes retouchées sont ignorées (`ownLogo`). Pendant la préparation d'une image, les deux
+pastilles (logo, photo) sont grisées et « Préparation… » s'affiche sur celle concernée. Une nouvelle
+lecture Ten'Up remet `logo` et `photo` à zéro, comme avant.

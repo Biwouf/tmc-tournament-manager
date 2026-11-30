@@ -164,7 +164,7 @@ export function AlreadyStep({ name, title, onNotMine }: { name: string | null; t
 
 type Missing = { field: 'name' | 'city' | 'short'; message: string } | null;
 
-export function ConfirmStep({ draft, update, title, error, slugCheck, setSlugCheck, onConfirm, onNotMine, onPickPhoto, photoBusy = false, teams = null }: {
+export function ConfirmStep({ draft, update, title, error, slugCheck, setSlugCheck, onConfirm, onNotMine, onPickPhoto, onPickLogo, picking = null, teams = null }: {
   draft: SignupDraft & { tenup: LookupResult }; update: Update; title: Title; error: ReactNode;
   /** P2 : « N équipes en championnat », lu après l'identité si le worker est libre ; sinon rien. */
   teams?: TeamsCount | null;
@@ -172,7 +172,10 @@ export function ConfirmStep({ draft, update, title, error, slugCheck, setSlugChe
   onConfirm: () => void; onNotMine: () => void;
   /** Photo du club choisie à la main : toujours possible, elle remplace celle de Ten'Up (28/11/2026). */
   onPickPhoto: (event: ChangeEvent<HTMLInputElement>) => void;
-  photoBusy?: boolean;
+  /** Logo choisi à la main (30/11/2026) : ajouté quand Ten'Up n'en a pas, ou à la place du sien. */
+  onPickLogo: (event: ChangeEvent<HTMLInputElement>) => void;
+  /** Image en préparation : les deux pastilles sont grisées, « Préparation… » sur la bonne. */
+  picking?: 'logo' | 'photo' | null;
 }) {
   const { tenup } = draft;
   const [editing, setEditing] = useState({ name: false, short: false, slug: false });
@@ -183,7 +186,8 @@ export function ConfirmStep({ draft, update, title, error, slugCheck, setSlugChe
   const setAdvance = (value: boolean) => { advanceRef.current = value; setAdvanceState(value); };
   const [images, setImages] = useState({ banner: tenup.banner_url ? 'loading' : 'none' });
   // W3 : le logo affiché suit le choix Retouché / Original ; état de chargement par image.
-  const logo = tenupLogo(tenup, draft.logoChoice);
+  // Logo déposé à la main : il l'emporte sur celui de Ten'Up (retouché ou non).
+  const logo = draft.logo ? { retouched: false, card: draft.logo } : tenupLogo(tenup, draft.logoChoice);
   const [logoStates, setLogoStates] = useState<Partial<Record<string, 'ok' | 'error'>>>({});
   const logoState = logo.card ? logoStates[logo.card] ?? 'loading' : 'none';
   const setLogoState = (src: string, state: 'ok' | 'error') => setLogoStates(states => ({ ...states, [src]: state }));
@@ -269,8 +273,8 @@ export function ConfirmStep({ draft, update, title, error, slugCheck, setSlugChe
           )}
           {!draft.photo && images.banner === 'loading' && <span className="fl-skeleton" aria-hidden="true" />}
           <label className="fl-card-photo">
-            <input type="file" accept={SIGNUP_IMAGE_TYPES.join(',')} disabled={photoBusy} onChange={onPickPhoto} />
-            {photoBusy ? 'Préparation…' : draft.photo || (tenup.banner_url && images.banner !== 'error') ? 'Changer la photo' : 'Ajouter une photo'}
+            <input type="file" accept={SIGNUP_IMAGE_TYPES.join(',')} disabled={picking !== null} onChange={onPickPhoto} />
+            {picking === 'photo' ? 'Préparation…' : draft.photo || (tenup.banner_url && images.banner !== 'error') ? 'Changer la photo' : 'Ajouter une photo'}
           </label>
           <span className="fl-card-logo" style={{ background: draft.color }}>
             {logo.card && logoState !== 'error' && (
@@ -279,6 +283,10 @@ export function ConfirmStep({ draft, update, title, error, slugCheck, setSlugChe
             )}
             {logoState === 'loading' ? <span className="fl-skeleton" aria-hidden="true" /> : logoState !== 'ok' && <b aria-hidden="true">{clubInitials(draft.name)}</b>}
           </span>
+          <label className="fl-card-logo-pick">
+            <input type="file" accept={SIGNUP_IMAGE_TYPES.join(',')} disabled={picking !== null} onChange={onPickLogo} />
+            {picking === 'logo' ? 'Préparation…' : logo.card && logoState !== 'error' ? 'Changer le logo' : 'Ajouter un logo'}
+          </label>
         </div>
         <div className="fl-card-body">
           <h2 id="fl-card-name" className="fl-card-name">{draft.name.trim() || formatClubName(tenup.name)}</h2>
