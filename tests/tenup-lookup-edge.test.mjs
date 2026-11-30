@@ -192,7 +192,7 @@ test('tenup-lookup: 20 reads per hour per IP, then 429; not found 404; worker do
     async () => Response.json({ error: 'busy' }, { status: 429 }), // une poule en cours de lecture
     async () => Response.json({ error: 'x' }, { status: 502 }),
     async () => Response.json({ url: URL_ROOT, pages: {}, club: {} }), // réponse hors schéma
-    async () => { throw new DOMException('The operation was aborted due to timeout', 'TimeoutError'); }, // délai de 10 s
+    async () => { throw new DOMException('The operation was aborted due to timeout', 'TimeoutError'); }, // délai de 18 s
   ]) {
     w.worker = worker;
     res = await ask({ url: URL_ROOT });
