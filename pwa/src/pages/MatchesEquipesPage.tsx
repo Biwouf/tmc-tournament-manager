@@ -23,7 +23,7 @@ import MatchEquipeList, {
 } from '../components/matchesEquipes/MatchEquipeList';
 import { competitionLabel, competitionShortLabel } from '../components/matchesEquipes/labels';
 import CalendarExport from '../components/matchesEquipes/CalendarExport';
-import ResultPosterBatch from '../components/matchesEquipes/ResultPosterBatch';
+import DayResultsShare from '../components/matchesEquipes/DayResultsShare';
 import { posterReady, usePosterAdmin } from '../lib/resultPosters';
 import { useAuth } from '../hooks/useAuth';
 import '../components/matchesEquipes/matchesEquipes.css';
@@ -50,9 +50,8 @@ export default function MatchesEquipesPage() {
       return p;
     }, { replace: true });
   const [openSheet, setOpenSheet] = useState<'saison' | 'equipe' | null>(null);
-  // Visuels de résultat en lot (admins, onglet « Passés ») : rencontres cochées, `null` hors sélection.
+  // Partage des résultats d'un jour (admins, onglet « Passés »).
   const posterAdmin = usePosterAdmin();
-  const [picked, setPicked] = useState<Set<string> | null>(null);
 
   // 1) Saisons (rare, cache long)
   const saisonsQuery = useQuery({
@@ -217,19 +216,9 @@ export default function MatchesEquipesPage() {
   }, [openSheet, saisons, equipesCtx]);
 
   const items = upcomingTab === 'upcoming' ? upcoming : past;
-  const posterBatch = posterAdmin && upcomingTab === 'past';
-  const picking = posterBatch ? picked : null;
-  const selectFor = picking ? (x: EnrichedRencontre) => {
-    const id = x.rencontre.id;
-    return {
-      checked: picking.has(id),
-      disabled: !posterReady(x.rencontre, x.comp),
-      onToggle: () => setPicked((prev) => {
-        const next = new Set(prev);
-        if (!next.delete(id)) next.add(id);
-        return next;
-      }),
-    };
+  const dayAction = posterAdmin && upcomingTab === 'past' ? (dayItems: EnrichedRencontre[], label: string) => {
+    const ready = dayItems.filter((x) => posterReady(x.rencontre, x.comp));
+    return ready.length ? <DayResultsShare items={ready} dayLabel={label} /> : null;
   } : undefined;
 
   // Compo sur les cartes des rencontres pas encore commencées (brief compo-equipes §0 bis) :
@@ -299,8 +288,7 @@ export default function MatchesEquipesPage() {
                 <Link to="/login" state={fromHere(location)} className="flex min-h-11 shrink-0 items-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground">{COMPO_COPY.login}</Link>
               </div>
             )}
-            {posterBatch && <ResultPosterBatch items={items} picked={picking} onPick={setPicked} />}
-            <MatchEquipeList items={items} state={upcomingTab} compoFor={compoFor} selectFor={selectFor} />
+            <MatchEquipeList items={items} state={upcomingTab} compoFor={compoFor} dayAction={dayAction} />
           </>
         )}
       </PullToRefreshWrapper>

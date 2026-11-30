@@ -182,6 +182,8 @@ export default function TeamRencontrePage() {
       <p className="mt-1 text-xs text-muted-foreground">3e set des simples : {competition.singles_set3_format === 'super_tiebreak' ? 'super tie-break' : competition.singles_set3_format === 'normal' ? 'set classique' : 'à configurer'} · doubles : super tie-break</p>
     </section>
     {query.isError && <StaleNotice onRetry={() => void query.refetch()}>Actualisation impossible, les scores affichés peuvent avoir changé.</StaleNotice>}
+    {/* Admins : partage du résultat, premier bloc utile une fois le résultat définitif. */}
+    {posterAdmin && posterResult(detail) && <TeamResultPoster source={detail} />}
     {!started && lineupSection}
     {!user && !lineupLocked && lines.length > 0 && login}
     {membership.isError && user && <button className="min-h-11 text-sm underline" onClick={() => void membership.refetch()}>Vérifier à nouveau mon accès membre</button>}
@@ -229,8 +231,6 @@ export default function TeamRencontrePage() {
     {/* Une fois la rencontre commencée, la compo passe sous les matchs : la feuille de match prime. */}
     {started && lineupSection}
     {clubId && <TeamPhotos clubId={clubId} rencontreId={id} photoUrls={rencontre.photo_urls} userId={user?.id ?? null} canAdd={!!canReschedule.data} onChanged={() => void query.refetch()} />}
-    {/* Admins : visuel à publier, une fois le résultat définitif (photos juste au-dessus). */}
-    {posterAdmin && posterResult(detail) && <TeamResultPoster source={detail} />}
     {creating && clubId && <CreateTeamMatch detail={detail} clubId={clubId} onClose={close} />}
     {composing && clubId && <TeamCompoSheet detail={detail} clubId={clubId} slots={freeSimples} onClose={close} />}
     {selection?.mode === 'actions' && <TeamSheet title={lineLabel(selection.line)} onClose={close} busy={action.busy}>

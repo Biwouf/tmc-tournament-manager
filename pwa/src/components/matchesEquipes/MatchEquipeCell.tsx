@@ -17,8 +17,6 @@ interface Props {
   isPending?: boolean;
   /** Compo de la rencontre (à venir seulement) ; absent = rien à montrer. */
   compo?: CardCompo;
-  /** Mode sélection (visuels de résultat en lot) : case à cocher à la place du lien. */
-  select?: { checked: boolean; disabled: boolean; onToggle: () => void };
 }
 
 // Lucide `home` / `plane`, même graisse de trait : la forme et le contraste clair/foncé
@@ -50,7 +48,7 @@ function opponentName(name: string): string {
   return name.replace(/\s+(\d+)$/, ' $1');
 }
 
-export default function MatchEquipeCell({ rencontre, equipe, etape, state, isLive, isPending, compo, select }: Props) {
+export default function MatchEquipeCell({ rencontre, equipe, etape, state, isLive, isPending, compo }: Props) {
   const location = useLocation();
   // Même nom formaté pour le titre visible et l'aria-label.
   const opponent = formatClubName(rencontre.club_adverse);
@@ -101,8 +99,13 @@ export default function MatchEquipeCell({ rencontre, equipe, etape, state, isLiv
     compo !== undefined && compoCardLabel(compo),
   ].filter(Boolean).join(', ');
 
-  const body = (
-    <>
+  return (
+    <Link
+      to={`/matches-equipes/${rencontre.id}`}
+      state={fromHere(location)}
+      aria-label={label}
+      className={`me-row${away ? ' away' : ''}`}
+    >
       <span className="me-bar" aria-hidden="true" />
       <span className="me-ico">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
@@ -122,27 +125,6 @@ export default function MatchEquipeCell({ rencontre, equipe, etape, state, isLiv
         {compo !== undefined && <TeamCompoSummary compo={compo} />}
       </span>
       <span className="me-trail">{trail}</span>
-    </>
-  );
-
-  if (select) {
-    return (
-      <label className={`me-row select${away ? ' away' : ''}${select.disabled ? ' off' : ''}`}>
-        {body}
-        <input type="checkbox" className="h-5 w-5 accent-primary" aria-label={select.disabled ? `${label}, résultat incomplet` : label}
-          checked={select.checked} disabled={select.disabled} onChange={select.onToggle} />
-      </label>
-    );
-  }
-
-  return (
-    <Link
-      to={`/matches-equipes/${rencontre.id}`}
-      state={fromHere(location)}
-      aria-label={label}
-      className={`me-row${away ? ' away' : ''}`}
-    >
-      {body}
       <span className="me-chev" aria-hidden="true" />
     </Link>
   );

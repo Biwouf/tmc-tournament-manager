@@ -1,5 +1,5 @@
-// Visuel de fin de rencontre (1080×1350) — rendu canvas partagé par le BO et la PWA.
-import { orderedResultLines, photoCrop, posterPlayerLabel, type PosterLine } from './resultPoster.ts';
+// Visuel de fin de rencontre (fil 1080×1350 ou Story 1080×1920) — rendu canvas partagé par le BO et la PWA.
+import { fitPosterHeading, orderedResultLines, photoCrop, posterPlayerLabel, type PosterLine } from './resultPoster.ts';
 
 export interface ResultPosterInput {
   rencontre: { date_heure: string; domicile: boolean; club_adverse: string; wo: boolean };
@@ -15,7 +15,16 @@ export interface ResultPosterInput {
   model: 'photo' | 'details';
   photo: string;
   crop: { x: number; y: number; zoom: number };
+  /** `feed` : 1080×1350 (fil, 4:5, défaut) ; `story` : 1080×1920 (Story, 9:16, zones sûres en haut et en bas). */
+  format?: 'feed' | 'story';
 }
+
+/** Dimensions du PNG selon le format. */
+export function resultPosterSize(format: ResultPosterInput['format'] = 'feed') {
+  return { width: 1080, height: format === 'story' ? 1920 : 1350 };
+}
+/** Zones laissées libres pour l'interface d'Instagram / Facebook en Story. */
+const STORY_SAFE = { top: 230, bottom: 320 };
 
 function imageUrl(value: string) {
   if (/^(https?:|data:|blob:)/.test(value)) return value;
@@ -49,8 +58,12 @@ export async function renderResultPoster(input: ResultPosterInput): Promise<stri
   const sources = [...partners.map(p => p.logo || ''), config.brand.logo || '', model === 'photo' ? input.photo : ''];
   const images = await Promise.all(sources.map(src => src ? loadPosterImage(src) : null));
   const canvas = document.createElement('canvas');
+  const story = input.format === 'story';
+  const H = resultPosterSize(input.format).height;
+  // Haut du bandeau ; en Story, le contenu commence et finit dans la zone sûre.
+  const top = story ? STORY_SAFE.top : 0;
   canvas.width = 1080;
-  canvas.height = 1350;
+  canvas.height = H;
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Votre navigateur ne permet pas de générer cette image.');
   const ctx = context;
@@ -58,9 +71,9 @@ export async function renderResultPoster(input: ResultPosterInput): Promise<stri
   const ink = '#191919';
   const ivory = '#faf7f1';
   const footerHeight = resultPosterFooterHeight(partners.length);
-  const footerY = 1350 - footerHeight;
+  const footerY = H - (story ? STORY_SAFE.bottom : 0) - footerHeight;
   ctx.fillStyle = ivory;
-  ctx.fillRect(0, 0, 1080, 1350);
+  ctx.fillRect(0, 0, 1080, H);
   function text(value: string, x: number, y: number, size: number, color = ink, maxWidth = 980, align: CanvasTextAlign = 'left', weight = 700) {
     ctx.fillStyle = color;
     ctx.textAlign = align;
@@ -101,31 +114,37 @@ export async function renderResultPoster(input: ResultPosterInput): Promise<stri
     ctx.fillStyle = brand;
     ctx.fillRect(x - 48, y + 64, 96, 3);
   }
-  // Identical, balanced header for both models: context, date/location, then club emblem.
-  ctx.fillStyle = brand;
-  ctx.fillRect(0, 0, 1080, 150);
-  centeredText(input.heading.toUpperCase(), 50, 57, 27, '#ffffff', 520);
-  centeredText(input.stage.toUpperCase(), 50, 99, 22, '#ffffff', 520, 'left', 400);
-  ctx.fillStyle = 'rgba(255,255,255,0.45)';
-  ctx.fillRect(606, 43, 1, 64);
-  centeredText(new Date(rencontre.date_heure).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' }).toUpperCase(), 641, 57, 21, '#ffffff', 260);
-  centeredText(rencontre.domicile ? 'À DOMICILE' : 'À L’EXTÉRIEUR', 641, 99, 21, '#ffffff', 260, 'left', 400);
-  const logo = images[partners.length];
-  if (logo) {
-    ctx.save();
-    ctx.beginPath(); ctx.arc(978, 75, 44, 0, Math.PI * 2);
-    ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.clip();
-    contain(logo, 937, 34, 82, 82);
-    ctx.restore();
+  // Same header for both models: competition (never truncated), then team · round · date · venue, club emblem.
+  function band() {
+    ctx.fillStyle = brand;
+    ctx.fillRect(0, top, 1080, 150);
+    const headingWidth = 840;
+    const fit = fitPosterHeading((value, size) => { ctx.font = `700 ${size}px Arial, sans-serif`; return ctx.measureText(value).width; }, input.heading.toUpperCase(), headingWidth);
+    const lineHeight = fit.size * 1.2;
+    const headingTop = top + (fit.lines.length === 1 ? 52 : 40);
+    fit.lines.forEach((line, index) => centeredText(line, 50, headingTop + index * lineHeight, fit.size, '#ffffff', headingWidth));
+    const date = new Date(rencontre.date_heure).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' });
+    const details = [input.stage, date, rencontre.domicile ? 'À domicile' : 'À l’extérieur'].join(' · ').toUpperCase();
+    centeredText(details, 50, top + (fit.lines.length === 1 ? 104 : 114), 21, '#ffffff', headingWidth, 'left', 400);
+    const logo = images[partners.length];
+    if (logo) {
+      ctx.save();
+      ctx.beginPath(); ctx.arc(978, top + 75, 44, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.clip();
+      contain(logo, 937, top + 34, 82, 82);
+      ctx.restore();
+    }
   }
   const verdict = rencontre.wo ? 'FORFAIT (WO)' : result.club > result.adverse ? 'VICTOIRE' : result.club === result.adverse ? 'MATCH NUL' : 'DÉFAITE';
   const score = `${result.club} – ${result.adverse}`;
   if (model === 'photo') {
     const photo = images[partners.length + 1];
     if (!photo) throw new Error('Choisissez une photo pour ce modèle.');
-    const height = footerY - 150;
+    // En Story, la photo passe aussi derrière la zone sûre du haut.
+    const photoTop = story ? 0 : 150;
+    const height = footerY - photoTop;
     const { sx, sy, sw, sh } = photoCrop(photo.naturalWidth, photo.naturalHeight, 1080, height, crop.x, crop.y, crop.zoom);
-    ctx.drawImage(photo, sx, sy, sw, sh, 0, 150, 1080, height);
+    ctx.drawImage(photo, sx, sy, sw, sh, 0, photoTop, 1080, height);
     const gradient = ctx.createLinearGradient(0, footerY - 510, 0, footerY);
     gradient.addColorStop(0, 'rgba(0,0,0,0)'); gradient.addColorStop(0.5, 'rgba(0,0,0,0.65)'); gradient.addColorStop(1, 'rgba(0,0,0,0.9)');
     ctx.fillStyle = gradient; ctx.fillRect(0, footerY - 510, 1080, 510);
@@ -135,22 +154,26 @@ export async function renderResultPoster(input: ResultPosterInput): Promise<stri
     ctx.fillStyle = brand; ctx.fillRect(355, footerY - 95, 370, 58);
     text(verdict, 540, footerY - 54, 29, '#ffffff', 345, 'center');
   } else {
-    clubLabel(input.clubName, 215, 290);
-    clubLabel(rencontre.club_adverse, 865, 290);
-    centeredText(score, 540, 295, 146, brand, 330, 'center');
-    centeredText(verdict, 540, 388, 22, ink, 900, 'center', 400);
     const lines = orderedResultLines(input.lines);
     const hasGroups = lines.some(line => line.match_type === 'simple') && lines.some(line => line.match_type === 'double');
     const groupGap = hasGroups ? 26 : 0;
-    const top = 475;
-    centeredText('CLUB', 240, 440, 19, '#555555', 325, 'left', 400);
-    centeredText('ADVERSAIRES', 595, 440, 19, '#555555', 325, 'left', 400);
     const units = lines.reduce((sum, line) => sum + (line.match_type === 'double' ? 1.35 : 1), 0);
-    const unitHeight = Math.min(140, (footerY - 55 - top - groupGap) / Math.max(units, 1));
+    const unitHeight = Math.min(140, (footerY - 55 - (top + 475) - groupGap) / Math.max(units, 1));
+    // En Story, score et matchs sont centrés dans la hauteur libre (sinon un grand vide sous la liste).
+    const used = lines.length && !rencontre.wo ? units * unitHeight + groupGap : 300;
+    const shift = story ? Math.max(0, (footerY - 55 - (top + 475) - used) / 2) : 0;
+    const block = top + shift;
+    clubLabel(input.clubName, 215, block + 290);
+    clubLabel(rencontre.club_adverse, 865, block + 290);
+    centeredText(score, 540, block + 295, 146, brand, 330, 'center');
+    centeredText(verdict, 540, block + 388, 22, ink, 900, 'center', 400);
+    const listTop = block + 475;
+    centeredText('CLUB', 240, block + 440, 19, '#555555', 325, 'left', 400);
+    centeredText('ADVERSAIRES', 595, block + 440, 19, '#555555', 325, 'left', 400);
     const counts = { simple: 0, double: 0 };
-    let y = top;
+    let y = listTop;
     rule(y);
-    if (!lines.length || rencontre.wo) centeredText(rencontre.wo ? 'Rencontre décidée par forfait' : 'Détail des matchs non renseigné', 540, 700, 32, ink, 950, 'center', 400);
+    if (!lines.length || rencontre.wo) centeredText(rencontre.wo ? 'Rencontre décidée par forfait' : 'Détail des matchs non disponible', 540, listTop + used / 2, 32, ink, 950, 'center', 400);
     else lines.forEach((line, index) => {
       if (index > 0 && line.match_type === 'double' && lines[index - 1].match_type === 'simple') { y += groupGap; rule(y); }
       const rowHeight = unitHeight * (line.match_type === 'double' ? 1.35 : 1);
@@ -158,14 +181,17 @@ export async function renderResultPoster(input: ResultPosterInput): Promise<stri
       const number = ++counts[line.match_type];
       centeredText(`${line.match_type === 'simple' ? 'SIMPLE' : 'DOUBLE'} ${number}`, 50, center, 22, ink, 155);
       ctx.fillStyle = '#dedbd5'; ctx.fillRect(206, center - 20, 1, 40);
-      const playerCount = Math.max(line.joueurs_club.length, line.joueurs_adverse.length, 1);
+      // Nom manquant ou masqué par Ten'Up : un tiret neutre, jamais « Joueur ANONYME ».
+      const labels = [line.joueurs_club, line.joueurs_adverse].map(players => {
+        const named = players.map(posterPlayerLabel).filter(Boolean);
+        return named.length ? named : ['—'];
+      });
+      const playerCount = Math.max(labels[0].length, labels[1].length);
       const spacing = Math.min(30, rowHeight / (playerCount + 1));
       const startY = center - playerCount * spacing / 2;
-      for (const [players, x] of [[line.joueurs_club, 240], [line.joueurs_adverse, 595]] as const) {
-        if (!players.length) centeredText('Joueur non renseigné', x, startY, 22, ink, 325, 'left', 400);
-        players.forEach((player, playerIndex) => centeredText(posterPlayerLabel(player), x, startY + playerIndex * spacing, 24, ink, 325, 'left', 400));
-      }
-      centeredText(line.score || 'Score non renseigné', 540, startY + playerCount * spacing, 23, ink, 690, 'center', 700);
+      labels.forEach((names, side) => names.forEach((name, playerIndex) =>
+        centeredText(name, side ? 595 : 240, startY + playerIndex * spacing, 24, ink, 325, 'left', 400)));
+      if (line.score) centeredText(line.score, 540, startY + playerCount * spacing, 23, ink, 690, 'center', 700);
       ctx.beginPath(); ctx.arc(993, center, 23, 0, Math.PI * 2);
       ctx.fillStyle = line.gagnant === 'club' ? brand : ink; ctx.fill();
       // Draw the status marks directly: no dependency on a platform's symbol font.
@@ -183,8 +209,10 @@ export async function renderResultPoster(input: ResultPosterInput): Promise<stri
     });
   }
 
+  band();
   // Export always includes configured partners, independently of the website visibility flag.
-  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, footerY, 1080, footerHeight);
+  // En Story, le blanc du pied descend jusqu'en bas (zone sûre).
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, footerY, 1080, H - footerY);
   rule(footerY);
   if (!partners.length) text(input.clubName.toUpperCase(), 540, footerY + 48, 22, ink, 950, 'center');
   const perRow = partnersPerRow(partners.length);

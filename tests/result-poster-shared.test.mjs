@@ -26,3 +26,23 @@ test('Shared final result uses the format spec handed by each app', () => {
   assert.deepEqual(finalResult({ score_club: null, score_adverse: null, wo: false }, lines, FORMAT_SPECS['2S1D2']), { club: 3, adverse: 1 });
   assert.equal(finalResult({ score_club: 2, score_adverse: 1, wo: false }, lines.slice(0, 2), FORMAT_SPECS['2S1D']), null);
 });
+
+test('Players hidden by Ten’Up or without a name never print a technical label', async () => {
+  const { posterPlayerLabel } = await import('../shared/resultPoster.ts');
+  assert.equal(posterPlayerLabel({ prenom: 'Joueur', nom: 'ANONYME', classement: '30' }), '');
+  assert.equal(posterPlayerLabel({ prenom: '', nom: null, classement: 'NC' }), '');
+  assert.equal(posterPlayerLabel({ prenom: 'Anne', nom: 'MARTIN', classement: '15/2' }), 'Anne MARTIN (15/2)');
+});
+
+test('The competition heading is never ellipsized: one line, else two balanced lines', async () => {
+  const { fitPosterHeading } = await import('../shared/resultPoster.ts');
+  const measure = (text, size) => text.length * size * 0.6;
+  const short = fitPosterHeading(measure, 'INTERCLUBS — HOMMES SENIORS', 840);
+  assert.deepEqual(short.lines, ['INTERCLUBS — HOMMES SENIORS']);
+  assert.ok(short.size >= 22);
+  const long = 'CHALLENGE D’HIVER CODEP - SENIORS DAMES — FEMMES SENIORS ET UN PEU PLUS';
+  const fit = fitPosterHeading(measure, long, 840);
+  assert.equal(fit.lines.length, 2);
+  assert.equal(fit.lines.join(' '), long);
+  assert.ok(fit.lines.every(line => measure(line, fit.size) <= 840 && !line.includes('…')));
+});

@@ -51,8 +51,10 @@ export function orderedResultLines<T extends Pick<PosterLine, 'match_type' | 'sl
   );
 }
 
+/** Libellé d'un joueur sur le visuel ; vide si le nom manque ou est masqué par Ten'Up (« Joueur ANONYME »). */
 export function posterPlayerLabel(player: PosterPlayer) {
-  const name = [player.prenom, player.nom].filter(Boolean).join(' ') || 'Joueur non renseigné';
+  const name = [player.prenom, player.nom].filter(Boolean).join(' ').trim();
+  if (!name || /\banonyme\b/i.test(name)) return '';
   // Unknown rankings (e.g. Ten'Up doubles) are left out rather than spelled out.
   const classement = player.classement?.trim();
   return classement && classement !== 'Non renseigné' ? `${name} (${classement})` : name;
@@ -77,4 +79,24 @@ export function resultPosterTitles(
     heading: `${competition.nom} — ${GENRES[competition.genre]} ${CATEGORIES[competition.categorie] ?? competition.categorie}`,
     stage: `Équipe ${equipeNumero} · ${stage}`,
   };
+}
+
+/**
+ * Intitulé de l'épreuve dans le bandeau, jamais tronqué : une ligne de 30 à 22 px, sinon deux
+ * lignes équilibrées de 26 à 16 px. `measure` donne la largeur d'un texte à une taille.
+ */
+export function fitPosterHeading(measure: (text: string, size: number) => number, heading: string, maxWidth: number): { size: number; lines: string[] } {
+  for (let size = 30; size >= 22; size--) if (measure(heading, size) <= maxWidth) return { size, lines: [heading] };
+  const words = heading.split(/\s+/);
+  let best: { width: number; lines: string[] } = { width: Infinity, lines: [heading] };
+  for (let size = 26; size >= 16; size--) {
+    best = { width: Infinity, lines: [heading] };
+    for (let i = 1; i < words.length; i++) {
+      const lines = [words.slice(0, i).join(' '), words.slice(i).join(' ')];
+      const width = Math.max(...lines.map(line => measure(line, size)));
+      if (width < best.width) best = { width, lines };
+    }
+    if (best.width <= maxWidth) return { size, lines: best.lines };
+  }
+  return { size: 16, lines: best.lines };
 }

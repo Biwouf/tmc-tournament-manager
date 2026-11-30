@@ -11,6 +11,7 @@ import { renderResultPoster, type ResultPosterInput } from '../../../shared/rend
 import { drawPosterPartners, newPartnerSeed } from '../../../shared/posterPartners.ts';
 
 export type PosterModel = ResultPosterInput['model'];
+export type PosterFormat = NonNullable<ResultPosterInput['format']>;
 export interface PosterBrand {
   clubName: string;
   config: ResultPosterInput['config'];
@@ -60,12 +61,12 @@ export const posterResult = (source: Pick<PosterSource, 'rencontre' | 'lines' | 
 /** « Esprit d'équipe » dès qu'il y a une photo, comme le BO. */
 export const defaultPosterModel = (rencontre: TeamRencontre): PosterModel => rencontre.photo_urls.length ? 'photo' : 'details';
 
-export function posterInput(source: PosterSource, brand: PosterBrand, model: PosterModel, photo: string, seed = newPartnerSeed()): ResultPosterInput | null {
+export function posterInput(source: PosterSource, brand: PosterBrand, model: PosterModel, photo: string, seed = newPartnerSeed(), format: PosterFormat = 'feed'): ResultPosterInput | null {
   const result = posterResult(source);
   if (!result) return null;
   const { rencontre } = source;
   return {
-    rencontre, lines: source.lines, result, model,
+    rencontre, lines: source.lines, result, model, format,
     config: brand.config, clubName: brand.clubName,
     partners: drawPosterPartners(brand.partners, seed),
     ...resultPosterTitles(source.competition, source.equipe.numero, source.etape),
@@ -85,7 +86,7 @@ export async function renderPosterFile(input: ResultPosterInput, name: string): 
   return { file, url: URL.createObjectURL(file) };
 }
 
-export const posterFileName = (rencontre: TeamRencontre, model: PosterModel) => `resultat-${rencontre.id}-${model}.png`;
+export const posterFileName = (rencontre: TeamRencontre, model: PosterModel, format: PosterFormat = 'feed') => `resultat-${rencontre.id}-${model}-${format}.png`;
 
 /**
  * Feuille de partage native (le téléphone propose « Enregistrer N images ») ; ailleurs,
