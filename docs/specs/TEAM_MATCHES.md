@@ -768,6 +768,14 @@ L'en-tête de la section porte un bouton **Annuler la qualification** : il suppr
 
 Ordre des stades : `['1/16', '1/8', '1/4', '1/2', 'finale']`. Si le stade de départ est `1/4`, insérer 3 étapes (`1/4`, `1/2`, `finale`).
 
+**Bouton « Synchroniser la phase finale »** (30/11/2026, équipe importée de Ten'Up : `tenup_team_id` et `tenup_source_url` renseignés) : dans l'en-tête de la phase de poule tant que l'équipe n'est pas qualifiée, puis dans celui de la phase finale. Ten'Up publie la phase finale comme une phase sans poule de la même division (« Tableau Final D1 ») ; ses rencontres n'ont pas de segment `/poule/` dans leur lien. Le worker (`kind: 'final'`) lit, depuis le lien de la poule, les phases suivantes de la division et garde les tableaux. `team_tenup_final_apply` cherche l'équipe par son identifiant Ten'Up (le même dans la poule et le tableau) :
+- absente de tout tableau : rien ne change (« ne figure pas (encore) dans un tableau ») ;
+- présente : `qualifiee = true`, `stade_finale_depart` = stade de son premier tour (tour n sur N : la finale est le tour N, les 1/2 le tour N-1…), étapes manquantes créées, étapes vides antérieures au départ supprimées (refus si l'une a une rencontre) ;
+- une rencontre n'est créée que lorsque Ten'Up affiche **les deux équipes** : le tour suivant n'est connu qu'après la victoire au tour précédent, il faut donc resynchroniser après chaque tour. Création à 09:00 (heure de Paris), domicile d'après Ten'Up, lien de la feuille gardé (`tenup_side` = 0 si l'équipe reçoit) pour la synchro des résultats ;
+- rencontre déjà là : adversaire, domicile et jour mis à jour (heure conservée ; jour du club conservé si `date_manuelle`) ; une rencontre saisie à la main sur ce stade reçoit le lien ; une autre feuille déjà liée est refusée.
+Même synchro pour toute la saison : menu « ⋮ » de l'onglet Rencontres › « Synchroniser les phases finales » (`TenupFinalBatchSync`). Équipes retenues (`tenupFinalCandidates`) : importées de Ten'Up, pas éliminées (`qualifiee = false` ou stade de finale perdu), déjà qualifiées ou dont toutes les rencontres de poule sont passées. Une équipe après l'autre (le worker ne lit qu'une page à la fois) ; quota par minute → pause de 30 s, worker occupé → 15 s, deux reprises au plus ; « Arrêter après l'équipe en cours ».
+Une défaite sur Ten'Up est signalée (« Équipe éliminée ») ; l'équipe reste qualifiée (`qualifiee = true`), le stade perdu masque les suivants comme ci-dessus.
+
 ---
 
 ### Formulaire de rencontre — `TeamRencontreForm.tsx`

@@ -11,6 +11,7 @@ import RencontrePanel from '../components/teamMatches/RencontrePanel';
 import PosterPanel from '../components/teamMatches/poster/PosterPanel';
 import CalendarExportButton from '../components/teamMatches/CalendarExportButton';
 import TenupBatchSync from '../components/teamMatches/TenupBatchSync';
+import TenupFinalBatchSync from '../components/teamMatches/TenupFinalBatchSync';
 import ActionsMenu, { MENU_ITEM_CLASS } from '../components/teamMatches/ActionsMenu';
 import { useTeamSaisons } from '../components/teamMatches/useTeamSaisons';
 import { useTeamSeasonGrid } from '../components/teamMatches/useTeamSeasonGrid';
@@ -129,6 +130,7 @@ export default function TeamMatchesPage() {
                 className={MENU_ITEM_CLASS}
               />
               <TenupBatchSync entries={entries} onDone={() => { notifyInboxChanged(); reload(); }} className={MENU_ITEM_CLASS} />
+              <TenupFinalBatchSync blocks={blocks} onDone={() => { notifyInboxChanged(); reload(); }} className={MENU_ITEM_CLASS} />
               <button type="button" onClick={() => setPosterMode(true)} className={MENU_ITEM_CLASS}>
                 Générer une affiche
               </button>

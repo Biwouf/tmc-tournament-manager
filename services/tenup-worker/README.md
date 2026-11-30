@@ -31,6 +31,12 @@ Le préremplissage des compétitions utilise le même endpoint avec
 `{"kind":"competition","url":"https://tenup.fft.fr/championnat/82678463"}`.
 L’import de toutes les équipes d’un club (S6b) utilise
 `{"kind":"club","url":"https://tenup.fft.fr/club/60820056/competitions/rencontres"}`.
+La phase finale d’une équipe (30/11/2026) utilise
+`{"kind":"final","url":"https://tenup.fft.fr/championnat/82660735?division=143971&phase=233441&poule=509462"}`
+(lien de sa poule) : le worker lit les phases de la division, ouvre les suivantes (trois au plus)
+et rend les tableaux à élimination directe (`{ phases: [{ id, nom, tours, rencontres }] }`,
+équipes `null` tant que le tour n’est pas tiré). Les feuilles de ces rencontres n’ont pas de
+segment `/poule/` et sont acceptées par `kind: 'rencontre'`.
 Le worker lit la fiche publique du championnat (nom, composition, points par match,
 règles des sets), sans importer les équipes, le calendrier ou les résultats.
 La fonction Supabase conserve le lien original avec ses filtres de poule, mais
