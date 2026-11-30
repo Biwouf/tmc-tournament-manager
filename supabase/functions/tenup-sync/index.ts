@@ -1,6 +1,7 @@
 import { normalizeTenupPoolUrl, validateTenupPool } from '../../../shared/tenupPool.mjs';
 import { normalizeTenupCompetitionUrl } from '../../../shared/tenupCompetitionUrl.mjs';
 import { normalizeTenupClubUrl, validateTenupClub } from '../../../shared/tenupClub.mjs';
+import { validateTenupFinal } from '../../../shared/tenupFinal.mjs';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 const headers = {
   'Access-Control-Allow-Origin': '*',
@@ -71,6 +72,33 @@ Deno.serve(async req => {
       const { error: saveError } = await admin.from('team_tenup_pool_previews').update({ payload }).eq('id', id).eq('actor_id', user.id);
       if (saveError) return failed(500, 'Impossible de préparer le calendrier.');
       return json(200, { id, url, ...payload });
+    }
+    if (body.kind === 'final') {
+      // Phase finale (tableau) d'une équipe importée : lecture depuis le lien de sa poule, puis
+      // application immédiate par SQL avec la session du membre (rien ne vient du navigateur).
+      if (!uuid.test(body.club_id) || !uuid.test(body.equipe_id)) return json(400, { error: 'Requête invalide.' });
+      const { data: begun, error } = await client.rpc('team_tenup_final_begin', { p_club: body.club_id, p_equipe: body.equipe_id });
+      if (error) return json(error.code === '42501' ? 403 : 400, { error: error.message });
+      read = { actor: user.id, club: body.club_id, clubImport: false };
+      const url = begun.url as string;
+      const response = await fetch(workerEndpoint, {
+        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(50_000), headers: workerHeaders,
+        body: JSON.stringify({ kind: 'final', url }),
+      });
+      if (!response.ok) return failed(502, 'La phase finale Ten’Up est indisponible. Réessayez plus tard.');
+      const raw = await response.text();
+      if (raw.length > 100_000) return failed(502, 'Phase finale Ten’Up trop volumineuse.');
+      let payload;
+      try { payload = validateTenupFinal(JSON.parse(raw), url); }
+      catch { return failed(502, 'Phase finale Ten’Up illisible. Aucune rencontre modifiée.'); }
+      const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+      const { error: saveError } = await admin.from('team_tenup_final_previews').update({ payload }).eq('id', begun.id).eq('actor_id', user.id);
+      if (saveError) return failed(500, 'Impossible de préparer la phase finale.');
+      // Lecture réussie : elle reste comptée, même si l'application est refusée.
+      read = null;
+      const { data: result, error: applyError } = await client.rpc('team_tenup_final_apply', { p_preview: begun.id });
+      if (applyError) return json(applyError.code === '42501' ? 403 : 400, { error: applyError.message });
+      return json(200, result);
     }
     if (body.kind === 'club') {
       // Page « Matchs par équipe » du club : la liste de ses équipes (aucune écriture ici).

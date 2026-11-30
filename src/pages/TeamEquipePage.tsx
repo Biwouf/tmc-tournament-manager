@@ -21,6 +21,7 @@ import {
   competitionLabel,
   stadesFromDepart,
 } from '../components/teamMatches/teamMatchLabels';
+import { syncTenupFinal, tenupFinalMessage } from '../components/teamMatches/tenupFinal';
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleString('fr-FR', {
@@ -45,6 +46,7 @@ export default function TeamEquipePage() {
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [showQualif, setShowQualif] = useState(false);
+  const [finalSync, setFinalSync] = useState<{ busy: boolean; message?: string; error?: boolean }>({ busy: false });
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -142,6 +144,38 @@ export default function TeamEquipePage() {
   // Pas de prérequis sur les rencontres de poule — permet de configurer
   // directement la phase finale (équipe saisie a posteriori).
   const canQualify = Boolean(equipe && equipe.qualifiee === null);
+  // Équipe importée de Ten'Up : sa phase finale se synchronise depuis le tableau Ten'Up.
+  const canSyncFinal = Boolean(equipe?.tenup_team_id && equipe.tenup_source_url);
+
+  const handleSyncFinal = async () => {
+    if (!equipe || !clubId) return;
+    setFinalSync({ busy: true });
+    try {
+      const result = await syncTenupFinal(supabase, clubId, equipe.id);
+      setFinalSync({ busy: false, message: tenupFinalMessage(result) });
+      if (result.status === 'ok') {
+        notifyInboxChanged();
+        load();
+      }
+    } catch (err) {
+      setFinalSync({ busy: false, error: true, message: err instanceof Error ? err.message : 'Synchronisation impossible.' });
+    }
+  };
+
+  const syncFinalButton = canSyncFinal && (
+    <button
+      onClick={handleSyncFinal}
+      disabled={finalSync.busy}
+      className="rounded-lg border bg-card px-4 py-2 text-sm font-medium text-foreground shadow-sm transition hover:bg-muted disabled:opacity-60"
+    >
+      {finalSync.busy ? 'Lecture Ten’Up…' : 'Synchroniser la phase finale'}
+    </button>
+  );
+  const syncFinalMessage = finalSync.message && (
+    <p role="status" className={`mb-4 text-sm ${finalSync.error ? 'text-red-700' : 'text-muted-foreground'}`}>
+      {finalSync.message}
+    </p>
+  );
 
   const handleDeleteJournee = async (etape: TeamEtape) => {
     if (!equipe) return;
@@ -303,6 +337,7 @@ export default function TeamEquipePage() {
           <SectionTitle
             id="section-poule" title="Phase de poule" className="mb-4"
             action={<>
+              {equipe.qualifiee !== true && syncFinalButton}
               {canQualify && (
                 <button
                   onClick={() => setShowQualif(true)}
@@ -313,6 +348,7 @@ export default function TeamEquipePage() {
               )}
             </>}
           />
+          {equipe.qualifiee !== true && syncFinalMessage}
 
           <div className="divide-y divide-border rounded-xl border bg-card/90">
             {pouleEtapes.map((etape) => (
@@ -337,6 +373,7 @@ export default function TeamEquipePage() {
             <SectionTitle
               id="section-finale" title="Phase finale" className="mb-4"
               action={<>
+                {syncFinalButton}
                 <button
                   onClick={handleAnnulerQualification}
                   className="rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm font-medium text-red-700 transition hover:bg-red-100"
@@ -345,6 +382,7 @@ export default function TeamEquipePage() {
                 </button>
               </>}
             />
+            {syncFinalMessage}
             <div className="divide-y divide-border rounded-xl border bg-card/90">
               {finaleEtapesVisibles.map((etape) => (
                 <EtapeRow

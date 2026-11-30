@@ -6,19 +6,22 @@ import { extractTenupCompetition } from './parse-competition.mjs';
 import { extractTenupClub } from './parse-club.mjs';
 import { poolDayButton, readTenupPool } from './read-pool.mjs';
 import { readTenupClubProfile } from './read-club-profile.mjs';
+import { readTenupFinal } from './read-final.mjs';
 import { pimpLogoFromUrl, validLogoUrl } from './pimp-logo.mjs';
 export const validPoolUrl = value => typeof value === 'string' && /^https:\/\/tenup\.fft\.fr\/championnat\/\d+\?division=\d+&phase=\d+&poule=\d+$/.test(value);
 /** SaaS S8b — racine de la page du club ; `/equipe`, `/offres` et l'installation en sont dérivées. */
 export const validClubProfileUrl = value => typeof value === 'string' && /^https:\/\/tenup\.fft\.fr\/club\/\d+$/.test(value);
 export const validClubUrl = value => typeof value === 'string' && /^https:\/\/tenup\.fft\.fr\/club\/\d+\/competitions\/rencontres$/.test(value);
 // `club-identity` (onboarding Ten'Up d'abord) : la seule page « Le club », budget de 8 s.
-const KINDS = ['rencontre', 'competition', 'pool', 'club', 'club-profile', 'club-identity'];
-const validKindUrl = (kind, url) => kind === 'pool' ? validPoolUrl(url) : kind === 'competition' ? validCompetitionUrl(url) : kind === 'club' ? validClubUrl(url) : (kind === 'club-profile' || kind === 'club-identity') ? validClubProfileUrl(url) : validUrl(url);
+// `final` : la phase finale (tableau) de la division d'une poule, lue depuis le lien de la poule.
+const KINDS = ['rencontre', 'competition', 'pool', 'final', 'club', 'club-profile', 'club-identity'];
+const validKindUrl = (kind, url) => kind === 'pool' || kind === 'final' ? validPoolUrl(url) : kind === 'competition' ? validCompetitionUrl(url) : kind === 'club' ? validClubUrl(url) : (kind === 'club-profile' || kind === 'club-identity') ? validClubProfileUrl(url) : validUrl(url);
 /** Club inconnu de Ten'Up (404) ou page sans JSON-LD : « introuvable », pas « indisponible ». */
 const NOT_FOUND = /^HTTP 404$|^Club profile not found$/;
 export const validCompetitionUrl = value => typeof value === 'string' && /^https:\/\/tenup\.fft\.fr\/championnat\/[0-9]+$/.test(value);
 
-export const validUrl = value => typeof value === 'string' && /^https:\/\/tenup\.fft\.fr\/championnat\/\d+\/division\/\d+\/phase\/\d+\/poule\/\d+\/rencontre\/\d+$/.test(value);
+// A knockout table's rencontre has no pool segment (phase finale, November 2026).
+export const validUrl = value => typeof value === 'string' && /^https:\/\/tenup\.fft\.fr\/championnat\/\d+\/division\/\d+\/phase\/\d+(?:\/poule\/\d+)?\/rencontre\/\d+$/.test(value);
 /** The club page is server-rendered with Ten'Up's empty state (« Aucun résultat »), then its
  * encounters load client-side (~0.5 s later, 11/11/2026). Wait for the cards; accept the empty
  * state only once that delay is over, for a club with no upcoming encounter. */
@@ -95,6 +98,7 @@ export function createHandler({ token, extract, pimp = pimpLogoFromUrl, deadline
         reply(502, { error: kind === 'competition'
           ? 'La fiche du championnat Ten’Up est indisponible. Réessayez plus tard ou saisissez la compétition manuellement.'
           : kind === 'pool' ? 'Le calendrier de la poule Ten’Up est indisponible. Réessayez plus tard ou créez l’équipe manuellement.'
+          : kind === 'final' ? 'La phase finale Ten’Up est indisponible. Réessayez plus tard.'
           : kind === 'club-profile' || kind === 'club-identity' ? 'Le profil du club Ten’Up est indisponible. Réessayez plus tard ou remplissez le site à la main.'
           : kind === 'club' ? 'La page du club Ten’Up est indisponible. Réessayez plus tard ou ajoutez vos équipes avec le lien de leur poule.'
           : 'Ten’Up ne fournit pas de feuille complète lisible pour le moment. Réessayez plus tard ou saisissez les résultats manuellement.' });
@@ -134,6 +138,11 @@ export async function extract(url, launchOptions = {}, kind = 'rencontre') {
     // Plusieurs pages dans la même session : la lecture gère ses propres attentes (S8b).
     if (kind === 'club-profile') return await readTenupClubProfile(page, url);
     if (kind === 'club-identity') return await readTenupClubProfile(page, url, { pages: ['club'] });
+    if (kind === 'final') {
+      await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30_000 });
+      if (page.url() !== url) throw new Error('Unexpected destination');
+      return await readTenupFinal(page, url);
+    }
     await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30_000 });
     if (kind === 'competition') await page.locator('main p').filter({ hasText: /^Nombre de points pour un double\s*:/ }).waitFor({ timeout: 12_000 });
     else if (kind === 'pool') await poolDayButton(page).waitFor({ timeout: 12_000 });
