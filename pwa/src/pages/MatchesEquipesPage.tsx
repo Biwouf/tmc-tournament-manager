@@ -23,6 +23,8 @@ import MatchEquipeList, {
 } from '../components/matchesEquipes/MatchEquipeList';
 import { competitionLabel, competitionShortLabel } from '../components/matchesEquipes/labels';
 import CalendarExport from '../components/matchesEquipes/CalendarExport';
+import ResultPosterBatch from '../components/matchesEquipes/ResultPosterBatch';
+import { posterReady, usePosterAdmin } from '../lib/resultPosters';
 import { useAuth } from '../hooks/useAuth';
 import '../components/matchesEquipes/matchesEquipes.css';
 import { LoadError, StaleNotice } from '../components/layout/LoadState';
@@ -48,6 +50,9 @@ export default function MatchesEquipesPage() {
       return p;
     }, { replace: true });
   const [openSheet, setOpenSheet] = useState<'saison' | 'equipe' | null>(null);
+  // Visuels de résultat en lot (admins, onglet « Passés ») : rencontres cochées, `null` hors sélection.
+  const posterAdmin = usePosterAdmin();
+  const [picked, setPicked] = useState<Set<string> | null>(null);
 
   // 1) Saisons (rare, cache long)
   const saisonsQuery = useQuery({
@@ -212,6 +217,20 @@ export default function MatchesEquipesPage() {
   }, [openSheet, saisons, equipesCtx]);
 
   const items = upcomingTab === 'upcoming' ? upcoming : past;
+  const posterBatch = posterAdmin && upcomingTab === 'past';
+  const picking = posterBatch ? picked : null;
+  const selectFor = picking ? (x: EnrichedRencontre) => {
+    const id = x.rencontre.id;
+    return {
+      checked: picking.has(id),
+      disabled: !posterReady(x.rencontre, x.comp),
+      onToggle: () => setPicked((prev) => {
+        const next = new Set(prev);
+        if (!next.delete(id)) next.add(id);
+        return next;
+      }),
+    };
+  } : undefined;
 
   // Compo sur les cartes des rencontres pas encore commencées (brief compo-equipes §0 bis) :
   // un seul appel pour toute la liste, jamais en anonyme ; le visiteur voit un cadenas.
@@ -280,7 +299,8 @@ export default function MatchesEquipesPage() {
                 <Link to="/login" state={fromHere(location)} className="flex min-h-11 shrink-0 items-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground">{COMPO_COPY.login}</Link>
               </div>
             )}
-            <MatchEquipeList items={items} state={upcomingTab} compoFor={compoFor} />
+            {posterBatch && <ResultPosterBatch items={items} picked={picking} onPick={setPicked} />}
+            <MatchEquipeList items={items} state={upcomingTab} compoFor={compoFor} selectFor={selectFor} />
           </>
         )}
       </PullToRefreshWrapper>

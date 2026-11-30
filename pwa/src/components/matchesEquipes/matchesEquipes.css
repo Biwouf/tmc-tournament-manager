@@ -159,6 +159,9 @@
   text-decoration: none;
 }
 .me-row:active { background: hsl(30 10% 96%); }
+/* Mode sélection (visuels de résultat) : case à la place du chevron ; résultat incomplet estompé. */
+.me-row.select { grid-template-columns: 36px minmax(0, 1fr) auto 22px; cursor: pointer; }
+.me-row.select.off { opacity: 0.45; cursor: default; }
 .me-group > li + li .me-row::before {
   content: "";
   position: absolute;

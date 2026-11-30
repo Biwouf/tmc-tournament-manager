@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react';
 import type { TeamCompetition, TeamEquipe, TeamEtape, TeamRencontre } from '../../types';
 import MatchEquipeCell from './MatchEquipeCell';
 import type { CardCompo } from '../../lib/teamLineup';
@@ -17,7 +18,10 @@ interface Props {
   state: 'upcoming' | 'past';
   /** Compo à montrer sur la carte d'une rencontre ; `undefined` = rien. */
   compoFor?: (rencontreId: string) => CardCompo | undefined;
+  /** Mode sélection (visuels de résultat en lot) ; absent = liens vers les fiches. */
+  selectFor?: (x: EnrichedRencontre) => MatchEquipeCellSelect;
 }
+type MatchEquipeCellSelect = ComponentProps<typeof MatchEquipeCell>['select'];
 
 interface CompGroup { comp: TeamCompetition; items: EnrichedRencontre[] }
 interface DayGroup { key: string; date: Date; count: number; comps: CompGroup[] }
@@ -57,7 +61,7 @@ function groupByDay(items: EnrichedRencontre[], state: Props['state']): DayGroup
   return state === 'past' ? list.reverse() : list;
 }
 
-export default function MatchEquipeList({ items, state, compoFor }: Props) {
+export default function MatchEquipeList({ items, state, compoFor, selectFor }: Props) {
   if (items.length === 0) {
     return (
       <p className="me-empty">
@@ -75,7 +79,7 @@ export default function MatchEquipeList({ items, state, compoFor }: Props) {
             <span className="n">{day.count} rencontre{day.count > 1 ? 's' : ''}</span>
           </h2>
           {day.comps.map(({ comp, items: rows }) => (
-            <CompSection key={comp.id} comp={comp} rows={rows} state={state} compoFor={compoFor} />
+            <CompSection key={comp.id} comp={comp} rows={rows} state={state} compoFor={compoFor} selectFor={selectFor} />
           ))}
         </section>
       ))}
@@ -83,12 +87,14 @@ export default function MatchEquipeList({ items, state, compoFor }: Props) {
   );
 }
 
-function CompSection({ comp, rows, state, compoFor }: { comp: TeamCompetition; rows: EnrichedRencontre[]; state: Props['state']; compoFor?: Props['compoFor'] }) {
+function CompSection({ comp, rows, state, compoFor, selectFor }: { comp: TeamCompetition; rows: EnrichedRencontre[]; state: Props['state']; compoFor?: Props['compoFor']; selectFor?: Props['selectFor'] }) {
   return (
     <>
       <h3 className="me-comp">{competitionLabel(comp)}</h3>
       <ul className="me-group">
-        {rows.map(({ rencontre, etape, equipe, isLive, isPending }) => (
+        {rows.map((row) => {
+          const { rencontre, etape, equipe, isLive, isPending } = row;
+          return (
           <li key={rencontre.id}>
             <MatchEquipeCell
               rencontre={rencontre}
@@ -98,9 +104,11 @@ function CompSection({ comp, rows, state, compoFor }: { comp: TeamCompetition; r
               isLive={isLive}
               isPending={isPending}
               compo={compoFor?.(rencontre.id)}
+              select={selectFor?.(row)}
             />
           </li>
-        ))}
+          );
+        })}
       </ul>
     </>
   );

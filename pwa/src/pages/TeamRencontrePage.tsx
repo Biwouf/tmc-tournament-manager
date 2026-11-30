@@ -21,6 +21,8 @@ import TeamSheet from '../components/teamMatches/TeamSheet';
 import { announceLiveStart } from '../lib/liveFollows';
 import TeamResultSheet from '../components/teamMatches/TeamResultSheet';
 import TeamPhotos from '../components/teamMatches/TeamPhotos';
+import TeamResultPoster from '../components/teamMatches/TeamResultPoster';
+import { posterResult, usePosterAdmin } from '../lib/resultPosters';
 import TeamLineupSection from '../components/teamMatches/TeamLineupSection';
 import { COMPO_COPY, parisHour } from '../../../shared/teamCompoCopy.mjs';
 import { ResultChip } from '../components/matchesEquipes/ResultChip';
@@ -38,6 +40,7 @@ export default function TeamRencontrePage() {
   const { clubId, club } = useClub();
   const { user } = useAuth();
   const membership = useCourseContext();
+  const posterAdmin = usePosterAdmin();
   const navigate = useNavigate();
   const location = useLocation();
   const [creating, setCreating] = useState(false);
@@ -226,6 +229,8 @@ export default function TeamRencontrePage() {
     {/* Une fois la rencontre commencée, la compo passe sous les matchs : la feuille de match prime. */}
     {started && lineupSection}
     {clubId && <TeamPhotos clubId={clubId} rencontreId={id} photoUrls={rencontre.photo_urls} userId={user?.id ?? null} canAdd={!!canReschedule.data} onChanged={() => void query.refetch()} />}
+    {/* Admins : visuel à publier, une fois le résultat définitif (photos juste au-dessus). */}
+    {posterAdmin && posterResult(detail) && <TeamResultPoster source={detail} />}
     {creating && clubId && <CreateTeamMatch detail={detail} clubId={clubId} onClose={close} />}
     {composing && clubId && <TeamCompoSheet detail={detail} clubId={clubId} slots={freeSimples} onClose={close} />}
     {selection?.mode === 'actions' && <TeamSheet title={lineLabel(selection.line)} onClose={close} busy={action.busy}>

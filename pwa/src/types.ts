@@ -159,6 +159,8 @@ export interface TeamRencontre {
   score_club: number | null; score_adverse: number | null;
   wo: boolean;
   photo_urls: string[];
+  /** Cadrage du visuel « Esprit d'équipe » par photo, réglé dans le BO (migration 2026111801). */
+  photo_crops?: Record<string, { x: number; y: number; zoom: number }>;
   confirmed_at: string | null;
   created_at: string; updated_at: string;
 }

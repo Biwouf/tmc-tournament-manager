@@ -1,0 +1,80 @@
+// Visuel de fin de rencontre — helpers purs partagés par le BO et la PWA (aucun DOM).
+// Le rendu canvas vit dans `renderResultPoster.ts`.
+
+export interface PosterPlayer { prenom: string; nom: string | null; classement: string }
+export interface PosterLine {
+  match_type: 'simple' | 'double';
+  gagnant: 'club' | 'adverse' | null;
+  /** BO : `slot` + `ordre` ; PWA : `slot` seul. */
+  slot?: number | null;
+  ordre?: number;
+  score: string | null;
+  joueurs_club: PosterPlayer[];
+  joueurs_adverse: PosterPlayer[];
+}
+export interface PosterFormatSpec { simples: number; doubles: number; doublePoints: number }
+
+/** Score final partageable, `null` tant qu'un résultat reste provisoire. */
+export function finalResult(
+  rencontre: { score_club: number | null; score_adverse: number | null; wo: boolean },
+  lines: Pick<PosterLine, 'match_type' | 'gagnant'>[],
+  spec: PosterFormatSpec,
+) {
+  const saved = rencontre.score_club !== null && rencontre.score_adverse !== null;
+  if (rencontre.wo || lines.length === 0) {
+    return saved ? { club: rencontre.score_club!, adverse: rencontre.score_adverse! } : null;
+  }
+  if (lines.length !== spec.simples + spec.doubles || lines.some(line => !line.gagnant)) return null;
+  let club = 0;
+  let adverse = 0;
+  for (const line of lines) {
+    const points = line.match_type === 'double' ? spec.doublePoints : 1;
+    if (line.gagnant === 'club') club += points;
+    else adverse += points;
+  }
+  return { club, adverse };
+}
+
+/** A cover crop that never exposes blank edges, including when zoomed. */
+export function photoCrop(iw: number, ih: number, width: number, height: number, x: number, y: number, zoom: number) {
+  const scale = Math.max(width / iw, height / ih) * zoom;
+  const sw = width / scale;
+  const sh = height / scale;
+  return { sx: Math.max(0, Math.min(iw - sw, iw * x / 100 - sw / 2)), sy: Math.max(0, Math.min(ih - sh, ih * y / 100 - sh / 2)), sw, sh };
+}
+
+/** Social posters list singles first, regardless of the order of match entry. */
+export function orderedResultLines<T extends Pick<PosterLine, 'match_type' | 'slot' | 'ordre'>>(lines: T[]): T[] {
+  return [...lines].sort((a, b) =>
+    Number(a.match_type === 'double') - Number(b.match_type === 'double') ||
+    (a.slot ?? a.ordre ?? 0) - (b.slot ?? b.ordre ?? 0) || (a.ordre ?? 0) - (b.ordre ?? 0)
+  );
+}
+
+export function posterPlayerLabel(player: PosterPlayer) {
+  const name = [player.prenom, player.nom].filter(Boolean).join(' ') || 'Joueur non renseigné';
+  // Unknown rankings (e.g. Ten'Up doubles) are left out rather than spelled out.
+  const classement = player.classement?.trim();
+  return classement && classement !== 'Non renseigné' ? `${name} (${classement})` : name;
+}
+
+// ── Bandeau du visuel : mêmes libellés que le BO (`competitionLabel`, `etapeLabel`) ──────────
+const GENRES: Record<string, string> = { hommes: 'Hommes', femmes: 'Femmes', mixte: 'Mixte', garcons: 'Garçons', filles: 'Filles' };
+const CATEGORIES: Record<string, string> = {
+  seniors: 'Seniors', '35_ans': '+35 ans', '60_ans': '+60 ans',
+  '17_18': '17/18 ans', '15_16': '15/16 ans', '13_14': '13/14 ans', '11_12': '11/12 ans',
+};
+const STADES: Record<string, string> = { '1/16': '1/16 de finale', '1/8': '1/8 de finale', '1/4': '1/4 de finale', '1/2': 'Demi-finale', finale: 'Finale' };
+
+/** « Pyrénées Interclubs — Hommes Seniors » et « Équipe 1 · J3 ». */
+export function resultPosterTitles(
+  competition: { nom: string; genre: string; categorie: string },
+  equipeNumero: number,
+  etape: { phase: 'poule' | 'finale'; numero_journee: number | null; stade_finale: string | null },
+) {
+  const stage = etape.phase === 'poule' ? `J${etape.numero_journee}` : etape.stade_finale ? STADES[etape.stade_finale] : 'Phase finale';
+  return {
+    heading: `${competition.nom} — ${GENRES[competition.genre]} ${CATEGORIES[competition.categorie] ?? competition.categorie}`,
+    stage: `Équipe ${equipeNumero} · ${stage}`,
+  };
+}
