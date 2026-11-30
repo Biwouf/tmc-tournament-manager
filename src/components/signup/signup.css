@@ -96,6 +96,11 @@
 .fl-card-logo { position: absolute; left: 18px; bottom: -30px; width: 64px; height: 64px; border-radius: 50%; border: 3px solid var(--fl-night-2); overflow: hidden; display: flex; align-items: center; justify-content: center; color: #fff; }
 .fl-card-logo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #fff; }
 .fl-card-logo b { font-size: 17px; letter-spacing: 0.02em; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35); }
+/* Logo déposé à la main (30/11/2026) : à droite de la pastille, sous le bandeau. */
+.fl-card-logo-pick { position: absolute; left: 92px; bottom: -28px; z-index: 1; display: inline-flex; align-items: center; min-height: 24px; color: var(--fl-stone-400); font-family: var(--mono); font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.fl-card-logo-pick:hover { color: var(--fl-chalk); }
+.fl-card-logo-pick:focus-within { outline: 2px solid var(--fl-chalk); outline-offset: 2px; }
+.fl-card-logo-pick input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
 .fl-card-body { padding: 40px 18px 16px; display: flex; flex-direction: column; gap: 8px; }
 .fl-card-name { margin: 0; font-size: 24px; font-weight: 500; line-height: 1.2; overflow-wrap: anywhere; }
 .fl-card-addr, .fl-card-facts { margin: 0; font-size: 15px; color: var(--fl-stone-400); }

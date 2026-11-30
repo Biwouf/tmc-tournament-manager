@@ -89,6 +89,7 @@ function Tunnel() {
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
+  const [picking, setPicking] = useState<'logo' | 'photo' | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [consent, setConsent] = useState(false);
   // P0 : ce qui manque à l'envoi d'une étape (les boutons ne sont jamais grisés), affiché sous le champ.
@@ -227,7 +228,7 @@ function Tunnel() {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
-    setError(''); setBusy(true);
+    setError(''); setBusy(true); setPicking(kind);
     try {
       const { dataUrl, palette } = await prepareSignupImage(file, kind);
       if (kind === 'photo') update({ photo: dataUrl });
@@ -237,7 +238,7 @@ function Tunnel() {
       }
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Image illisible : essayez un autre fichier.');
-    } finally { setBusy(false); }
+    } finally { setBusy(false); setPicking(null); }
   }
 
   function applyFailure(outcome: Extract<SignupOutcome, { ok: false }>, email: string, resend: boolean) {
@@ -323,7 +324,7 @@ function Tunnel() {
       ]);
       // Branche Ten'Up : jeton de lecture et nom court ; logo et bandeau sont copiés par le serveur.
       const tenup = draft.mode === 'tenup' && draft.tenup ? { lookupToken: draft.tenup.lookup_token, shortName: draft.shortName,
-        ...(tenupLogo(draft.tenup, draft.logoChoice).retouched ? { logoVariant: draft.logoChoice } : {}) } : {};
+        ...(!draft.logo && tenupLogo(draft.tenup, draft.logoChoice).retouched ? { logoVariant: draft.logoChoice } : {}) } : {};
       const outcome = await submitClubSignup(fetch, ENDPOINT, {
         name, city, slug: draft.slug, color: draft.color, email, turnstileToken: token, logo, photo, ...tenup,
       });
@@ -444,7 +445,7 @@ function Tunnel() {
           {step === 'confirm' && draft.tenup && (
             <ConfirmStep draft={{ ...draft, tenup: draft.tenup }} update={update} title={title} error={alert}
               slugCheck={slugCheck} setSlugCheck={setSlugCheck} onConfirm={() => go('account')} onNotMine={notMine}
-              onPickPhoto={event => void pickImage(event, 'photo')} photoBusy={busy}
+              onPickPhoto={event => void pickImage(event, 'photo')} onPickLogo={event => void pickImage(event, 'logo')} picking={picking}
               teams={teams?.id === draft.tenup.tenup_club_id ? teams.count : null} />
           )}
 

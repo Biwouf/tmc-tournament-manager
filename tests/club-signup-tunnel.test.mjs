@@ -207,6 +207,8 @@ async function renderTunnel({ draft, rawDraft, mobile = false, turnstileToken = 
   // P2 : « N équipes en championnat » (`tenup-lookup`, `{ lookup_token, teams: true }`), à part.
   const teamsRequests = [];
   globalThis.fetch = async (url, init) => {
+    // Image déposée (`dataUrlToBlob`) : relue sans réseau.
+    if (String(url).startsWith('data:image/')) return new Response(new Blob(['img'], { type: 'image/png' }));
     const lookup = String(url).endsWith('/tenup-lookup');
     if (lookup && JSON.parse(init.body).teams === true) {
       teamsRequests.push(JSON.parse(init.body));
@@ -1039,6 +1041,41 @@ test('écran 02 : photo du club toujours modifiable — « Ajouter » sans photo
       assert.match(input.getAttribute('accept'), /image\/webp/);
     } finally { await t.unmount(); }
   }
+});
+
+test('écran 02 : logo toujours modifiable — « Ajouter » sans logo Ten’Up, « Changer » sinon ; le logo déposé l’emporte', async () => {
+  const { logo_url: _l, ...noLogo } = MOISSAC;
+  for (const [lookup, label] of [[MOISSAC, 'Changer le logo'], [noLogo, 'Ajouter un logo'], [{ ...MOISSAC, logo_verdict: 'monogram' }, 'Ajouter un logo']]) {
+    const t = await renderTunnel({ turnstileToken: 'jeton', respond: network({ lookup: () => json(200, lookup) }) });
+    try {
+      await t.type('fl-tenup-url', LINK, { paste: true });
+      await t.click(t.button('Trouver mon club'));
+      await t.settle();
+      const pick = t.container.querySelector('.fl-card-logo-pick');
+      assert.equal(pick.textContent, label);
+      assert.match(pick.querySelector('input[type="file"]').getAttribute('accept'), /image\/webp/);
+    } finally { await t.unmount(); }
+  }
+
+  // Logo déposé sur un club au logo retouché : il remplace la pastille, plus de bascule ni de `logo_variant`.
+  const own = 'data:image/png;base64,iVBORw0KGgo=';
+  const t = await renderTunnel({ turnstileToken: 'jeton', respond: network({}),
+    draft: { step: 'confirm', mode: 'tenup', tenup: MOISSAC_W3, name: 'Moissac Tennis Club', city: 'Moissac', shortName: 'Moissac TC', logo: own } });
+  try {
+    await t.settle();
+    assert.equal(t.container.querySelector('.fl-card-logo img').getAttribute('src'), own);
+    assert.equal(t.container.querySelector('.fl-logo-row'), null, 'pas de Retouché / Original');
+    assert.equal(t.container.querySelector('.fl-card-logo-pick').textContent, 'Changer le logo');
+    await t.click(t.button('Oui, c’est mon club'));
+    await t.settle();
+    await t.type('fl-email', 'president@moissac-tc.fr');
+    await t.click(t.container.querySelector('#fl-consent'));
+    await t.click(t.button('Recevoir mon code'));
+    await t.settle(10);
+    const form = t.requests.find(r => r.kind === 'signup').form;
+    assert.ok(form.get('logo'), 'le fichier part');
+    assert.equal(form.get('logo_variant'), null);
+  } finally { await t.unmount(); }
 });
 
 test('arrivée depuis la landing (?tenup=) : lien repris, recherche automatique s’il est valide', () => {
