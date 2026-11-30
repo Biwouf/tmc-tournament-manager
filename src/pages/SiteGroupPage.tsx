@@ -40,7 +40,7 @@ export default function SiteGroupPage({ screen: key }: { screen: SiteScreenKey }
           )
         }
       />
-      <main className="container mx-auto px-4 py-10">
+      <main className="container mx-auto px-4 py-8">
         {!initial ? (
           <p className="text-sm text-muted-foreground">Chargement…</p>
         ) : (

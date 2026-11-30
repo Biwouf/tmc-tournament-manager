@@ -48,9 +48,9 @@ function bySection(items: ItemSpec[]): { heading: string | null; items: ItemSpec
   return sections;
 }
 
-/** Sur un écran dédié, un champ court partage sa ligne ; texte long, image, liste prennent tout. */
+/** Sur un écran dédié, un champ court ou une image partage sa ligne ; texte long et liste prennent tout. */
 function wide(item: ItemSpec): boolean {
-  return item.kind === 'list' || item.type === 'longtext' || item.type === 'image' || item.type === 'bool';
+  return item.kind === 'list' || item.type === 'longtext' || item.type === 'bool';
 }
 
 export default function GroupFields({
@@ -122,6 +122,7 @@ export default function GroupFields({
           onFocalChange={(focal) => edit((prev) => ({ ...prev, [focalKey(item.key)]: focal }))}
           error={error}
           collapseFocal={collapseFocal}
+          compact={variant === 'page'}
         />
       ) : (
         <ScalarField
@@ -129,6 +130,7 @@ export default function GroupFields({
           value={(value[item.key] as string) ?? ''}
           onChange={(fieldValue) => edit((prev) => ({ ...prev, [item.key]: fieldValue }))}
           error={error}
+          rows={variant === 'page' ? 3 : undefined}
         />
       );
     return (
@@ -181,7 +183,7 @@ export default function GroupFields({
   const sections = bySection(visible);
   const publication = sections.filter((section) => section.heading === PUBLICATION).flatMap((section) => section.items);
   return (
-    <div className="flex flex-col gap-9">
+    <div className="flex flex-col gap-7">
       {sections.filter((section) => section.heading !== PUBLICATION).map((section, index) => (
         <PageSection key={section.heading ?? `section-${index}`} heading={section.heading}>
           {section.items.map((item) => (
@@ -219,7 +221,7 @@ function PageSection({ heading, children }: { heading: string | null; children: 
           {heading}
         </h2>
       )}
-      <div className="grid gap-5 rounded-2xl border bg-card/90 p-5 shadow-sm md:grid-cols-2 md:p-6">{children}</div>
+      <div className="grid gap-5 rounded-2xl border bg-card/90 p-5 shadow-sm md:grid-cols-2">{children}</div>
     </section>
   );
 }
@@ -292,7 +294,7 @@ function RepeatableList({
       // Sur un écran dédié, le nom accessible dit à quelle entrée appartient le champ.
       const ariaLabel = page ? `${field.label} — ${list.singular} n° ${index + 1}` : undefined;
       return field.type === 'image' ? (
-        <div key={field.key} className={page ? 'md:col-span-2' : undefined}>
+        <div key={field.key}>
           <ImageField
             spec={field}
             value={entry[field.key] ?? ''}
@@ -304,6 +306,7 @@ function RepeatableList({
             error={page ? error : undefined}
             ariaLabel={ariaLabel}
             collapseFocal={collapseFocal}
+            compact={page}
           />
         </div>
       ) : (
@@ -314,24 +317,45 @@ function RepeatableList({
             onChange={(fieldValue) => onChangeEntry(index, field.key, fieldValue)}
             error={page ? error : undefined}
             ariaLabel={ariaLabel}
+            rows={page ? 3 : undefined}
           />
         </div>
       );
     });
 
+  // Écran dédié : une entrée à deux champs courts (chiffre clé, horaire) tient sur une demi-ligne ;
+  // à trois champs ou plus, ils vont par trois sur grand écran (image comprise).
+  const short = list.fields.length <= 2 && list.fields.every((f) => f.type !== 'image' && f.type !== 'longtext');
+  const fieldColumns = list.fields.length >= 3 ? 'md:grid-cols-2 xl:grid-cols-3' : 'md:grid-cols-2';
+
+  const addButton = (
+    <button
+      type="button"
+      onClick={onAdd}
+      className="rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground transition hover:bg-muted"
+    >
+      Ajouter un {list.singular}
+    </button>
+  );
+
   return (
     <div>
-      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-        <span className="text-sm font-medium text-foreground">{list.label}</span>
-        <button
-          type="button"
-          onClick={onAdd}
-          className="rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground transition hover:bg-muted"
-        >
-          Ajouter un {list.singular}
-        </button>
-      </div>
-      {list.help && <p className="mb-2 text-xs text-muted-foreground">{list.help}</p>}
+      {page ? (
+        // Écran dédié : la section titrée nomme déjà la liste ; aide et ajout sur une ligne.
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <span className="sr-only">{list.label}</span>
+          <p className="m-0 text-xs text-muted-foreground">{list.help}</p>
+          {addButton}
+        </div>
+      ) : (
+        <>
+          <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+            <span className="text-sm font-medium text-foreground">{list.label}</span>
+            {addButton}
+          </div>
+          {list.help && <p className="mb-2 text-xs text-muted-foreground">{list.help}</p>}
+        </>
+      )}
       {page && <FieldError id={listErrorId} error={fieldErrors[list.key]} />}
 
       {entries.length === 0 ? (
@@ -339,7 +363,7 @@ function RepeatableList({
           Aucun {list.singular} pour l’instant.
         </p>
       ) : page ? (
-        <div className="flex flex-col gap-3">
+        <div className={`grid gap-3 ${short ? 'xl:grid-cols-2' : ''}`}>
           {entries.map((entry, index) => (
             // Écran dédié : les actions à droite des champs plutôt qu'au-dessus, une ligne de moins
             // par entrée. Le groupe porte le numéro que l'en-tête de carte affichait.
@@ -347,9 +371,9 @@ function RepeatableList({
               key={index}
               role="group"
               aria-label={`${list.singular} n° ${index + 1}`}
-              className="flex flex-col gap-3 rounded-xl border border-border bg-muted/20 p-4 sm:flex-row sm:items-start"
+              className="flex flex-col gap-3 rounded-xl border border-border bg-muted/20 p-3 sm:flex-row sm:items-start"
             >
-              <div className="grid min-w-0 flex-1 gap-4 md:grid-cols-2">{fields(entry, index)}</div>
+              <div className={`grid min-w-0 flex-1 gap-4 ${fieldColumns}`}>{fields(entry, index)}</div>
               <div className="sm:pt-7">{actions(index)}</div>
             </div>
           ))}

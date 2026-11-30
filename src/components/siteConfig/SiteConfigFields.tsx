@@ -60,10 +60,13 @@ export function ScalarField({
   onChange,
   error,
   ariaLabel,
+  rows = 4,
 }: {
   spec: FieldSpec;
   value: string;
   onChange: (value: string) => void;
+  /** Hauteur d'un texte long. */
+  rows?: number;
   /** Message d'erreur de ce champ (`fieldErrors`), affiché dessous. */
   error?: string;
   /** Nom accessible plus précis que le libellé visible (« Libellé — chiffre clé n° 2 »). */
@@ -82,7 +85,7 @@ export function ScalarField({
           {...invalid}
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          rows={4}
+          rows={rows}
           placeholder={spec.placeholder}
           className={`${INPUT_CLASS} resize-y`}
         />
@@ -365,8 +368,11 @@ export function ImageField({
   error,
   ariaLabel,
   collapseFocal = false,
+  compact = false,
 }: {
   spec: FieldSpec;
+  /** Vignette réduite, pour une colonne étroite (entrée de liste d'un écran dédié). */
+  compact?: boolean;
   /** Message d'erreur de ce champ (`fieldErrors`), affiché dessous. */
   error?: string;
   /** Nom accessible du sélecteur de fichier, à défaut le libellé du champ. */
@@ -450,10 +456,10 @@ export function ImageField({
           <img
             src={shown}
             alt=""
-            className="h-20 w-20 rounded-lg border border-border bg-muted/40 object-contain"
+            className={`${compact ? 'h-14 w-14' : 'h-20 w-20'} rounded-lg border border-border bg-muted/40 object-contain`}
           />
         )}
-        <div className="flex min-w-0 basis-56 flex-1 flex-col gap-2">
+        <div className={`flex min-w-0 ${compact ? 'basis-40' : 'basis-56'} flex-1 flex-col gap-2`}>
           <p className={isDragging ? 'text-sm text-muted-foreground' : 'sr-only'} aria-live="polite">
             {isDragging ? 'Déposez l’image ici' : ''}
           </p>
