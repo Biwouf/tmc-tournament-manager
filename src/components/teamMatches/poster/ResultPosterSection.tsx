@@ -3,7 +3,7 @@ import { useClub } from '../../../contexts/ClubContext';
 import { useClubConfig } from '../../../hooks/useClubConfig';
 import { MAX_POSTER_PARTNERS, drawPosterPartners, newPartnerSeed } from '../../../lib/posterPartners';
 import type { TeamCompetition, TeamEquipe, TeamEtape, TeamMatchLine, TeamRencontre } from '../../../types';
-import { competitionLabel, etapeLabel } from '../teamMatchLabels';
+import { resultPosterTitles } from '../../../../shared/resultPoster.ts';
 import FileDrop from '../../FileDrop';
 import PhotoFocusPicker from './PhotoFocusPicker';
 import PhotoCropControls from './PhotoCropControls';
@@ -65,7 +65,7 @@ function ResultPosterEditor({ rencontre, lines, competition, equipe, etape, resu
   const [rendered, setRendered] = useState<{ input: ResultPosterInput; url?: string; error?: string } | null>(null);
   const input = useMemo<ResultPosterInput>(() => ({ rencontre, lines, config, partners, result, model, photo, crop,
     clubName: config.brand.name || club?.name || 'Notre club',
-    heading: competitionLabel(competition), stage: `Équipe ${equipe.numero} · ${etapeLabel(etape)}`,
+    ...resultPosterTitles(competition, equipe.numero, etape),
   }), [rencontre, lines, config, partners, result, model, photo, crop, club, competition, equipe.numero, etape]);
   const frameHeight = 1350 - resultPosterFooterHeight(partners.length) - 150;
   const needsPhoto = model === 'photo' && !photo;

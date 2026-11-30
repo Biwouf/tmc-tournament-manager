@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import { useClub } from '../../contexts/ClubContext';
 import { formatClubName } from '../../../../shared/formatClubName';
@@ -10,7 +10,7 @@ import {
 import TeamSheet from '../teamMatches/TeamSheet';
 import type { EnrichedRencontre } from './MatchEquipeList';
 
-interface Made { id: string; label: string; poster: PosterFile }
+interface Made { id: string; label: string; poster: PosterFile; rencontreId: string; model: PosterModel; photo: number }
 type Render =
   | { step: 'loading'; done: number; total: number }
   | { step: 'ready'; made: Made[]; skipped: string[] }
@@ -49,6 +49,9 @@ function Sheet({ items, dayLabel, onClose }: { items: EnrichedRencontre[]; dayLa
   const [render, setRender] = useState<Render | null>(null);
   const [status, setStatus] = useState('');
   const [retry, setRetry] = useState(0);
+  // Photo retenue par rencontre (la première par défaut) ; gardée quand on change de format ou de modèles.
+  const photoPick = useRef<Record<string, number>>({});
+  const [cycling, setCycling] = useState<string | null>(null);
 
   // Matchs des rencontres du jour, une requête à l'ouverture.
   useEffect(() => {
@@ -71,13 +74,16 @@ function Sheet({ items, dayLabel, onClose }: { items: EnrichedRencontre[]; dayLa
     return wanted.map((model) => ({ x, model }));
   });
   const jobsKey = jobs.map((j) => `${j.x.rencontre.id}-${j.model}`).join();
+  const inputFor = (x: EnrichedRencontre, model: PosterModel, photo: number) => brand.data && lines
+    ? posterInput({ rencontre: x.rencontre, competition: x.comp, equipe: x.equipe, etape: x.etape, lines: lines.filter((l) => l.rencontre_id === x.rencontre.id) },
+      brand.data, model, x.rencontre.photo_urls[photo] ?? '', undefined, format)
+    : null;
 
   // Rendu à chaque changement de format ou de modèles ; un rendu dépassé n'écrase jamais le courant.
   useEffect(() => {
     if (!lines || !brand.data || jobs.length === 0) return;
     let cancelled = false;
     const alive = () => !cancelled;
-    const brandData = brand.data;
     const made: Made[] = [];
     const skipped: string[] = [];
     setStatus('');
@@ -87,12 +93,12 @@ function Sheet({ items, dayLabel, onClose }: { items: EnrichedRencontre[]; dayLa
         if (!alive()) break;
         const { rencontre } = x;
         const label = `${formatClubName(rencontre.club_adverse)} (${MODEL_LABEL[model].toLowerCase()})`;
-        const input = posterInput({ rencontre, competition: x.comp, equipe: x.equipe, etape: x.etape, lines: lines.filter((l) => l.rencontre_id === rencontre.id) },
-          brandData, model, rencontre.photo_urls[0] ?? '', undefined, format);
+        const photo = photoPick.current[rencontre.id] ?? 0;
+        const input = inputFor(x, model, photo);
         if (!input) skipped.push(label);
         else {
           try {
-            made.push({ id: `${rencontre.id}-${model}`, label, poster: await renderPosterFile(input, posterFileName(rencontre, model, format)) });
+            made.push({ id: `${rencontre.id}-${model}`, label, rencontreId: rencontre.id, model, photo, poster: await renderPosterFile(input, posterFileName(rencontre, model, format)) });
           } catch (err) {
             console.error(err);
             skipped.push(label);
@@ -109,7 +115,36 @@ function Sheet({ items, dayLabel, onClose }: { items: EnrichedRencontre[]; dayLa
   }, [lines, brand.data, format, jobsKey]);
 
   const made = render?.step === 'ready' ? render.made : null;
-  useEffect(() => () => made?.forEach((m) => URL.revokeObjectURL(m.poster.url)), [made]);
+  // Libère les aperçus remplacés (une photo changée garde les autres), et tout à la fermeture.
+  const shown = useRef<string[]>([]);
+  useEffect(() => {
+    const next = made?.map((m) => m.poster.url) ?? [];
+    shown.current.filter((url) => !next.includes(url)).forEach((url) => URL.revokeObjectURL(url));
+    shown.current = next;
+  }, [made]);
+  useEffect(() => () => shown.current.forEach((url) => URL.revokeObjectURL(url)), []);
+
+  /** Photo suivante pour une rencontre qui en a plusieurs : seul ce visuel est refait. */
+  const nextPhoto = async (m: Made) => {
+    const x = items.find((i) => i.rencontre.id === m.rencontreId);
+    if (!x || render?.step !== 'ready') return;
+    const photo = (m.photo + 1) % x.rencontre.photo_urls.length;
+    const input = inputFor(x, 'photo', photo);
+    if (!input) return;
+    setCycling(m.id);
+    try {
+      const poster = await renderPosterFile(input, posterFileName(x.rencontre, 'photo', format));
+      photoPick.current[m.rencontreId] = photo;
+      setStatus('');
+      setRender((prev) => prev?.step === 'ready'
+        ? { ...prev, made: prev.made.map((item) => item.id === m.id ? { ...item, photo, poster } : item) }
+        : (URL.revokeObjectURL(poster.url), prev));
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setCycling(null);
+    }
+  };
 
   const share = async () => {
     if (!made?.length) return;
@@ -125,7 +160,7 @@ function Sheet({ items, dayLabel, onClose }: { items: EnrichedRencontre[]; dayLa
   const frame = format === 'story' ? 'aspect-[9/16]' : 'aspect-[4/5]';
   const chip = (active: boolean) => `min-h-11 flex-1 rounded-lg px-3 text-sm font-semibold ${active ? 'bg-card shadow-sm' : 'text-muted-foreground'}`;
 
-  return <TeamSheet title={`Résultats du ${dayLabel.toLowerCase()}`} onClose={onClose}>
+  return <TeamSheet title={dayLabel} onClose={onClose}>
     <div className="space-y-4">
       <div role="group" aria-label="Format" className="flex gap-1 rounded-xl bg-muted p-1">
         {([['story', 'Story'], ['feed', 'Fil']] as const).map(([value, label]) =>
@@ -151,10 +186,17 @@ function Sheet({ items, dayLabel, onClose }: { items: EnrichedRencontre[]; dayLa
           </p>}
           {/* Un aperçu à la fois, lisible ; on glisse pour voir les suivants. */}
           <ul className="-mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-1" aria-label={`${render.made.length} visuels`}>
-            {render.made.map((m, index) => <li key={m.id} className="shrink-0 snap-center">
-              <img src={m.poster.url} alt={`Visuel ${index + 1} sur ${render.made.length} : ${m.label}`}
-                className={`${frame} h-[46dvh] w-auto rounded-lg border border-border`} />
-            </li>)}
+            {render.made.map((m, index) => {
+              const count = items.find((i) => i.rencontre.id === m.rencontreId)?.rencontre.photo_urls.length ?? 0;
+              return <li key={m.id} className="shrink-0 snap-center">
+                <img src={m.poster.url} alt={`Visuel ${index + 1} sur ${render.made.length} : ${m.label}`}
+                  className={`${frame} h-[46dvh] w-auto rounded-lg border border-border`} />
+                {m.model === 'photo' && count > 1 && <button type="button" disabled={cycling === m.id} onClick={() => void nextPhoto(m)}
+                  className="mt-1 min-h-11 w-full text-sm font-semibold text-primary disabled:opacity-50">
+                  {cycling === m.id ? 'Changement…' : `Autre photo (${m.photo + 1}/${count})`}
+                </button>}
+              </li>;
+            })}
           </ul>
           {render.made.length > 0 && <button type="button" onClick={() => void share()}
             className="min-h-12 w-full rounded-xl bg-primary p-3 font-semibold text-primary-foreground">

@@ -3,16 +3,24 @@ import assert from 'node:assert/strict';
 import { finalResult, orderedResultLines, resultPosterTitles } from '../shared/resultPoster.ts';
 import { competitionLabel, etapeLabel, FORMAT_SPECS } from '../src/components/teamMatches/teamMatchLabels.ts';
 
-test('PWA posters carry exactly the BO heading and stage', () => {
-  const competitions = ['hommes', 'femmes', 'mixte', 'garcons', 'filles'].flatMap(genre =>
-    ['seniors', '35_ans', '60_ans', '17_18', '15_16', '13_14', '11_12', '+70 ans'].map(categorie => ({ nom: 'Interclubs', genre, categorie })));
+test('Poster stage keeps the BO round labels', () => {
   const etapes = [
     { phase: 'poule', numero_journee: 3, stade_finale: null },
     ...['1/16', '1/8', '1/4', '1/2', 'finale', null].map(stade_finale => ({ phase: 'finale', numero_journee: null, stade_finale })),
   ];
-  for (const competition of competitions) for (const etape of etapes) {
-    assert.deepEqual(resultPosterTitles(competition, 2, etape), { heading: competitionLabel(competition), stage: `Équipe 2 · ${etapeLabel(etape)}` });
-  }
+  for (const etape of etapes) assert.equal(resultPosterTitles({ nom: 'X', genre: 'hommes', categorie: 'seniors' }, 2, etape).stage, `Équipe 2 · ${etapeLabel(etape)}`);
+});
+
+test('Poster heading never repeats the gender or category already in the competition name', () => {
+  const etape = { phase: 'poule', numero_journee: 1, stade_finale: null };
+  const heading = (nom, genre, categorie) => resultPosterTitles({ nom, genre, categorie }, 1, etape).heading;
+  assert.equal(heading("Challenge d'Hiver Codep - Seniors Dames", 'femmes', 'seniors'), "Challenge d'Hiver Codep - Seniors Dames");
+  assert.equal(heading("Challenge d'Hiver Codep - Seniors Messieurs", 'hommes', 'seniors'), "Challenge d'Hiver Codep - Seniors Messieurs");
+  assert.equal(heading('Championnat +35 ans', 'hommes', '35_ans'), 'Championnat +35 ans — Hommes');
+  assert.equal(heading('Coupe 15-16', 'filles', '15_16'), 'Coupe 15-16 — Filles');
+  assert.equal(heading('Interclubs', 'mixte', '+70 ans'), 'Interclubs — Mixte +70 ans');
+  // Sans redondance, le libellé reste celui du BO (`competitionLabel`).
+  assert.equal(heading('Interclubs', 'hommes', 'seniors'), competitionLabel({ nom: 'Interclubs', genre: 'hommes', categorie: 'seniors' }));
 });
 
 test('PWA lines (slot only, no ordre) list singles first, by slot', () => {

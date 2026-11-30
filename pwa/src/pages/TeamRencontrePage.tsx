@@ -144,6 +144,7 @@ export default function TeamRencontrePage() {
     if (await action.run('resolve_rule', { ...base, set3_format: rule })) close();
   };
   const manage = canEdit && !rencontre.wo;
+  const sharing = posterAdmin && !!posterResult(detail);
   const login = <Link to="/login" state={fromHere(location)} className="flex min-h-12 w-full items-center justify-center rounded-xl border border-border bg-card px-4 text-[15px] font-semibold">Se connecter pour suivre la rencontre</Link>;
   // Feuille de match du jour J (photo des deux feuilles) : « compo » désigne désormais la liste des joueurs.
   // Rencontre commencée (heure prévue passée) : prendre les feuilles en photo devient l'action principale.
@@ -178,12 +179,13 @@ export default function TeamRencontrePage() {
           ? <span className="me-res live">En direct</span>
           : <p className="text-xs font-[650] text-muted-foreground">{!heroIssue ? 'En attente' : rencontre.confirmed_at ? 'Rencontre confirmée' : 'Provisoire'}</p>}
       </div>
-      <p className="mt-3 text-xs text-muted-foreground">{spec.simples} simples · {spec.doubles} double{spec.doubles > 1 ? 's' : ''}{spec.doublePoints > 1 ? ' · double à 2 points' : ''}</p>
-      <p className="mt-1 text-xs text-muted-foreground">3e set des simples : {competition.singles_set3_format === 'super_tiebreak' ? 'super tie-break' : competition.singles_set3_format === 'normal' ? 'set classique' : 'à configurer'} · doubles : super tie-break</p>
+{/* Résultat définitif côté admin : on allège l'en-tête pour que le partage tienne dans le premier écran. */}
+      {!sharing && <><p className="mt-3 text-xs text-muted-foreground">{spec.simples} simples · {spec.doubles} double{spec.doubles > 1 ? 's' : ''}{spec.doublePoints > 1 ? ' · double à 2 points' : ''}</p>
+      <p className="mt-1 text-xs text-muted-foreground">3e set des simples : {competition.singles_set3_format === 'super_tiebreak' ? 'super tie-break' : competition.singles_set3_format === 'normal' ? 'set classique' : 'à configurer'} · doubles : super tie-break</p></>}
     </section>
     {query.isError && <StaleNotice onRetry={() => void query.refetch()}>Actualisation impossible, les scores affichés peuvent avoir changé.</StaleNotice>}
     {/* Admins : partage du résultat, premier bloc utile une fois le résultat définitif. */}
-    {posterAdmin && posterResult(detail) && <TeamResultPoster source={detail} />}
+    {sharing && <TeamResultPoster source={detail} />}
     {!started && lineupSection}
     {!user && !lineupLocked && lines.length > 0 && login}
     {membership.isError && user && <button className="min-h-11 text-sm underline" onClick={() => void membership.refetch()}>Vérifier à nouveau mon accès membre</button>}

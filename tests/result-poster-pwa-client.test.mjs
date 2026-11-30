@@ -59,9 +59,10 @@ const item = (id, date, score, photos = []) => ({
   rencontre: { id, club_adverse: `Adv ${id}`, date_heure: date, domicile: true, wo: false, score_club: score, score_adverse: score === null ? null : 3 - score, photo_urls: photos },
 });
 const sunday = '2026-11-29T09:00:00Z';
-const items = [item('a', sunday, 2, ['https://example.test/p.jpg']), item('b', sunday, 1), item('partial', sunday, null), item('old', '2026-11-22T09:00:00Z', null)];
+const items = [item('a', sunday, 2, ['https://example.test/p1.jpg', 'https://example.test/p2.jpg']), item('b', sunday, 1), item('partial', sunday, null), item('old', '2026-11-22T09:00:00Z', null)];
 // Même câblage que MatchesEquipesPage.
 const dayAction = (dayItems, label) => {
+  label = 'Dimanche 29 novembre';
   const ready = dayItems.filter(x => posterLib.posterReady(x.rencontre));
   return ready.length ? h(DayResultsShare, { items: ready, dayLabel: label }) : null;
 };
@@ -81,9 +82,20 @@ test('List: no selection mode, one share button per day with finished rencontres
     // Story et modèle photo par défaut ; sans photo, le détail des matchs.
     assert.deepEqual(renders.map(r => `${r.id}-${r.model}-${r.format}`).sort(), ['a-photo-story', 'b-details-story']);
     assert.equal(document.querySelectorAll('dialog img').length, 2);
+    // Titre court : le jour seul, jamais caché par le bouton Fermer.
+    assert.equal(document.querySelector('dialog h2').textContent, 'Dimanche 29 novembre');
+    // Plusieurs photos : on change celle d'une rencontre sans refaire les autres.
+    const before = renders.length;
+    await click(button('Autre photo (1/2)'));
+    await settle();
+    assert.equal(renders.length, before + 1);
+    assert.deepEqual([renders.at(-1).id, renders.at(-1).photo], ['a', 'https://example.test/p2.jpg']);
+    assert.ok(button('Autre photo (2/2)'));
     await click(button('Fil'));
     await settle();
     assert.deepEqual(renders.slice(-2).map(r => r.format), ['feed', 'feed']);
+    // La photo choisie est gardée au changement de format.
+    assert.ok(renders.slice(-2).some(r => r.photo === 'https://example.test/p2.jpg'));
     await click(button('Détail des matchs'));
     await settle();
     assert.deepEqual(renders.slice(-3).map(r => `${r.id}-${r.model}`).sort(), ['a-details', 'a-photo', 'b-details']);

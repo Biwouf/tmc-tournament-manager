@@ -60,23 +60,50 @@ export function posterPlayerLabel(player: PosterPlayer) {
   return classement && classement !== 'Non renseigné' ? `${name} (${classement})` : name;
 }
 
-// ── Bandeau du visuel : mêmes libellés que le BO (`competitionLabel`, `etapeLabel`) ──────────
+// ── Bandeau du visuel (BO et PWA) ─────────────────────────────────────────────────────────
 const GENRES: Record<string, string> = { hommes: 'Hommes', femmes: 'Femmes', mixte: 'Mixte', garcons: 'Garçons', filles: 'Filles' };
 const CATEGORIES: Record<string, string> = {
   seniors: 'Seniors', '35_ans': '+35 ans', '60_ans': '+60 ans',
   '17_18': '17/18 ans', '15_16': '15/16 ans', '13_14': '13/14 ans', '11_12': '11/12 ans',
 };
 const STADES: Record<string, string> = { '1/16': '1/16 de finale', '1/8': '1/8 de finale', '1/4': '1/4 de finale', '1/2': 'Demi-finale', finale: 'Finale' };
+// Même règle que l'affiche des rencontres du BO (`posterCompetitionLabel`) : Dames = Femmes, Messieurs = Hommes.
+const GENRE_WORDS: Record<string, string[]> = {
+  hommes: ['messieurs', 'hommes', 'masculin', 'masculins'],
+  femmes: ['dames', 'femmes', 'feminin', 'feminine', 'feminins', 'feminines'],
+  mixte: ['mixte', 'mixtes'], garcons: ['garcons'], filles: ['filles'],
+};
+const fold = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const stems = (text: string) => new Set((fold(text).match(/[a-z]+/g) ?? []).map(w => w.replace(/s$/, '')));
+const nameSaysGenre = (nom: string, genre: string) => (GENRE_WORDS[genre] ?? []).some(w => stems(nom).has(w.replace(/s$/, '')));
+function nameSaysCategorie(nom: string, label: string) {
+  const name = fold(nom);
+  const youth = /^(\d+)\/(\d+) ans$/.exec(label);
+  if (youth) return new RegExp(`(^|[^0-9])${youth[1]}\\s*[/-]\\s*${youth[2]}(?![0-9])`).test(name);
+  const veteran = /^\+(\d+) ans$/.exec(label);
+  if (veteran) return new RegExp(`(^|[^0-9])\\+?\\s?${veteran[1]}(?![0-9])`).test(name);
+  const words = stems(name);
+  const wanted = [...stems(label)];
+  return wanted.length > 0 && wanted.every(w => words.has(w));
+}
 
-/** « Pyrénées Interclubs — Hommes Seniors » et « Équipe 1 · J3 ». */
+/**
+ * « Interclubs — Hommes Seniors » et « Équipe 1 · J3 ». Genre et catégorie ne sont ajoutés que si
+ * le nom ne les dit pas déjà (« Challenge d'hiver - Seniors Dames » reste tel quel).
+ */
 export function resultPosterTitles(
   competition: { nom: string; genre: string; categorie: string },
   equipeNumero: number,
   etape: { phase: 'poule' | 'finale'; numero_journee: number | null; stade_finale: string | null },
 ) {
   const stage = etape.phase === 'poule' ? `J${etape.numero_journee}` : etape.stade_finale ? STADES[etape.stade_finale] : 'Phase finale';
+  const categorie = (CATEGORIES[competition.categorie] ?? competition.categorie ?? '').trim();
+  const extra = [
+    nameSaysGenre(competition.nom, competition.genre) ? '' : GENRES[competition.genre] ?? '',
+    !categorie || nameSaysCategorie(competition.nom, categorie) ? '' : categorie,
+  ].filter(Boolean).join(' ');
   return {
-    heading: `${competition.nom} — ${GENRES[competition.genre]} ${CATEGORIES[competition.categorie] ?? competition.categorie}`,
+    heading: extra ? `${competition.nom} — ${extra}` : competition.nom,
     stage: `Équipe ${equipeNumero} · ${stage}`,
   };
 }
