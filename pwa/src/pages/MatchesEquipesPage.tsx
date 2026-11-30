@@ -23,6 +23,8 @@ import MatchEquipeList, {
 } from '../components/matchesEquipes/MatchEquipeList';
 import { competitionLabel, competitionShortLabel } from '../components/matchesEquipes/labels';
 import CalendarExport from '../components/matchesEquipes/CalendarExport';
+import DayResultsShare from '../components/matchesEquipes/DayResultsShare';
+import { posterReady, usePosterAdmin } from '../lib/resultPosters';
 import { useAuth } from '../hooks/useAuth';
 import '../components/matchesEquipes/matchesEquipes.css';
 import { LoadError, StaleNotice } from '../components/layout/LoadState';
@@ -48,6 +50,8 @@ export default function MatchesEquipesPage() {
       return p;
     }, { replace: true });
   const [openSheet, setOpenSheet] = useState<'saison' | 'equipe' | null>(null);
+  // Partage des résultats d'un jour (admins, onglet « Passés »).
+  const posterAdmin = usePosterAdmin();
 
   // 1) Saisons (rare, cache long)
   const saisonsQuery = useQuery({
@@ -212,6 +216,10 @@ export default function MatchesEquipesPage() {
   }, [openSheet, saisons, equipesCtx]);
 
   const items = upcomingTab === 'upcoming' ? upcoming : past;
+  const dayAction = posterAdmin && upcomingTab === 'past' ? (dayItems: EnrichedRencontre[], label: string) => {
+    const ready = dayItems.filter((x) => posterReady(x.rencontre, x.comp));
+    return ready.length ? <DayResultsShare items={ready} dayLabel={label} /> : null;
+  } : undefined;
 
   // Compo sur les cartes des rencontres pas encore commencées (brief compo-equipes §0 bis) :
   // un seul appel pour toute la liste, jamais en anonyme ; le visiteur voit un cadenas.
@@ -280,7 +288,7 @@ export default function MatchesEquipesPage() {
                 <Link to="/login" state={fromHere(location)} className="flex min-h-11 shrink-0 items-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground">{COMPO_COPY.login}</Link>
               </div>
             )}
-            <MatchEquipeList items={items} state={upcomingTab} compoFor={compoFor} />
+            <MatchEquipeList items={items} state={upcomingTab} compoFor={compoFor} dayAction={dayAction} />
           </>
         )}
       </PullToRefreshWrapper>

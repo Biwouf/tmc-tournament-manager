@@ -3,7 +3,7 @@ import { useClub } from '../contexts/ClubContext';
 import { useClubConfig } from '../hooks/useClubConfig';
 import { drawPosterPartners, newPartnerSeed } from '../lib/posterPartners';
 import type { RencontreEntry } from './teamMatches/gridTypes';
-import { competitionLabel, etapeLabel } from './teamMatches/teamMatchLabels';
+import { resultPosterTitles } from '../../shared/resultPoster.ts';
 import { finalResult } from './teamMatches/poster/resultPoster';
 import { savedPhotoCrop, useCropAutoSave } from './teamMatches/poster/photoCrops';
 import PhotoCropControls from './teamMatches/poster/PhotoCropControls';
@@ -96,7 +96,7 @@ export default function ActuGenerateImages({ chosen, lines, onChange }: {
           rencontre: e.rencontre, lines: lines[e.rencontre.id], config, partners, model: 'photo', photo: photoOf(e), crop: cropOf(e),
           result: finalResult(e.rencontre, lines[e.rencontre.id], e.competition.format)!,
           clubName: config.brand.name || club?.name || 'Notre club',
-          heading: competitionLabel(e.competition), stage: `Équipe ${e.equipe.numero} · ${etapeLabel(e.etape)}`,
+          ...resultPosterTitles(e.competition, e.equipe.numero, e.etape),
         }} onDone={url => {
           setRendered(previous => ({ ...previous, [renderKey(e)]: url }));
           if (url) setLastRendered(previous => ({ ...previous, [e.rencontre.id]: url }));

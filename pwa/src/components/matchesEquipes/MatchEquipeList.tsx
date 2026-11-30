@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { TeamCompetition, TeamEquipe, TeamEtape, TeamRencontre } from '../../types';
 import MatchEquipeCell from './MatchEquipeCell';
 import type { CardCompo } from '../../lib/teamLineup';
@@ -17,10 +18,12 @@ interface Props {
   state: 'upcoming' | 'past';
   /** Compo à montrer sur la carte d'une rencontre ; `undefined` = rien. */
   compoFor?: (rencontreId: string) => CardCompo | undefined;
+  /** Action sous l'en-tête d'un jour (ex. partage des résultats du jour, admins) ; rien si `null`. */
+  dayAction?: (items: EnrichedRencontre[], label: string) => ReactNode;
 }
 
 interface CompGroup { comp: TeamCompetition; items: EnrichedRencontre[] }
-interface DayGroup { key: string; date: Date; count: number; comps: CompGroup[] }
+interface DayGroup { key: string; date: Date; count: number; comps: CompGroup[]; items: EnrichedRencontre[] }
 
 const time = (x: EnrichedRencontre) => +new Date(x.rencontre.date_heure);
 
@@ -47,17 +50,18 @@ function groupByDay(items: EnrichedRencontre[], state: Props['state']): DayGroup
     const date = new Date(x.rencontre.date_heure);
     const key = dayKey(date);
     let day = days.get(key);
-    if (!day) days.set(key, (day = { key, date, count: 0, comps: [] }));
+    if (!day) days.set(key, (day = { key, date, count: 0, comps: [], items: [] }));
     let group = day.comps.find((c) => c.comp.id === x.comp.id);
     if (!group) day.comps.push((group = { comp: x.comp, items: [] }));
     group.items.push(x);
+    day.items.push(x);
     day.count += 1;
   }
   const list = [...days.values()];
   return state === 'past' ? list.reverse() : list;
 }
 
-export default function MatchEquipeList({ items, state, compoFor }: Props) {
+export default function MatchEquipeList({ items, state, compoFor, dayAction }: Props) {
   if (items.length === 0) {
     return (
       <p className="me-empty">
@@ -74,6 +78,7 @@ export default function MatchEquipeList({ items, state, compoFor }: Props) {
             {dayLabel(day.date)}
             <span className="n">{day.count} rencontre{day.count > 1 ? 's' : ''}</span>
           </h2>
+          {dayAction?.(day.items, dayLabel(day.date))}
           {day.comps.map(({ comp, items: rows }) => (
             <CompSection key={comp.id} comp={comp} rows={rows} state={state} compoFor={compoFor} />
           ))}

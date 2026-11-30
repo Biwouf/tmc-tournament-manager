@@ -142,6 +142,37 @@ rencontre depuis sa fiche ; comme au BO, la rencontre repasse alors à confirmer
   propriétaire). Un échec de cette suppression laisse un fichier orphelin, sans effet visible.
 - Les photos ajoutées depuis la PWA sont les mêmes que celles du BO (visuel de résultat, actu).
 
+### Visuels de fin de rencontre — 30 novembre 2026
+- Réservés aux **admins du club** (et super-admins, `course_is_admin`) ; les capitaines n'y ont
+  pas accès. Même rendu que le BO (`shared/renderResultPoster.ts`), même règle de résultat
+  définitif (`finalResult`) : tous les matchs ont un vainqueur, ou score figé / WO.
+- Revue UX de la PR #297 (option A) : on **partage** un visuel déjà prêt, on ne le fabrique pas.
+  Pas de mode sélection, pas de bouton « Générer ».
+- **Formats** : Story 1080×1920 (9:16, défaut ; zones sûres de 230 px en haut et 320 px en bas)
+  ou Fil 1080×1350 (4:5, seul format du BO). Bandeau : intitulé complet de l'épreuve (une ou deux
+  lignes, jamais tronqué ; genre et catégorie ajoutés seulement si le nom ne les dit pas, BO
+  compris), puis équipe · journée · date · lieu. Badge VICTOIRE / MATCH NUL /
+  DÉFAITE conservé (décision du 30/11). Un joueur sans nom ou masqué par Ten'Up (« Joueur
+  ANONYME ») apparaît en « — », un score de match manquant n'est pas écrit.
+- **Fiche rencontre** : section « Partager le résultat » juste sous l'en-tête une fois le résultat
+  définitif ; l'en-tête perd alors ses deux lignes de règles (format, 3e set) et la hauteur de
+  l'aperçu s'ajuste pour que « Partager » soit visible dès l'ouverture, au-dessus des onglets
+  (vérifié à 390 et 1440 px). La zone qui défile a un `scroll-padding-bottom` de la hauteur des
+  onglets : un bouton atteint par le focus ou `scrollIntoView` n'est plus masqué. Aperçu rendu d'emblée (photo s'il y en a une, sinon détail des matchs), bascule
+  Story / Fil, « Voir le détail des matchs » / « Voir la version photo », points pour changer de
+  photo, « Autre tirage des partenaires », puis « Partager ». Le cadrage est celui enregistré dans
+  le BO (centré à défaut) ; pas de recadrage dans l'app pour l'instant.
+- **Liste, onglet *Passés*** : sous chaque jour qui a au moins une rencontre terminée (score
+  couvrant tous les points du format, WO compris), « Partager les N résultats ». Feuille : Story /
+  Fil, modèles Photo (défaut) et Détail des matchs, l'un, l'autre ou les deux (une rencontre sans
+  photo a toujours son détail) ; aperçus en carrousel, un par un, avec « Autre photo » pour une
+  rencontre qui en a plusieurs ; « Partager les N visuels » (N = nombre réel de fichiers).
+- **Partage** : une web app ne peut pas écrire dans la pellicule ; on ouvre la feuille de partage
+  native avec tous les PNG (« Enregistrer N images », Instagram, WhatsApp…). Sans partage de
+  fichiers (ordinateur), chaque PNG est téléchargé.
+- Marque et partenaires lus dans `club_settings.config` (RLS du club) : partenaires tirés au
+  hasard, 10 au plus, comme au BO. Aucune migration.
+
 Le lot 4 (hors connexion transversal) reste à développer. Les nouvelles commandes sont
 rejouables, mais aucune file locale durable ni synchronisation automatique n'est encore
 livrée. Une erreur réseau ne doit pas être présentée comme une sauvegarde réussie.

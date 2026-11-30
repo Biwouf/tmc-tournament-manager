@@ -197,6 +197,7 @@ test('Fiche : avant la rencontre la compo prime, après son heure la photo des f
     '/hooks/useCourses.ts': { useCourseContext: () => ({ data: { is_member: true, can_manage: false }, isError: false }) },
     '/hooks/useLiveTopic.ts': { LIVE_SAFETY_POLL: 120000, useLiveTopic: () => false },
     '/hooks/useTeamAction.ts': { useTeamAction: () => ({ busy: false, error: '', clearError() {}, run: async () => null }) },
+    '/lib/resultPosters.ts': { usePosterAdmin: () => false, posterResult: () => null },
     '/components/teamMatches/TeamPhotos.tsx': { default: () => null },
   });
   mocks['/lib/supabase.ts'].supabase.rpc = async name => ({ data: name === 'team_compo_get' ? lineup : name === 'team_can_reschedule' ? true : [], error: null });
