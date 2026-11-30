@@ -1017,7 +1017,7 @@ en mode lien). Le parcours `admin.feelike.pro` via `/etc/hosts` reste à passer.
 | Club déjà rattaché (`clubs.tenup_club_id`, club `pending` compris) | `200 { ok, tenup_club_id, already_on_feelike: true, name? }` immédiat, sans lecture ; `name` = nom Ten'Up du cache s'il existe, **rien** du club existant |
 | Cache `tenup_lookup_cache` de moins de 24 h | `200`, `cached: true`, `read_at` = date de la lecture d'origine ; ni lecture ni décompte |
 | `tenup_lookup_throttle` : 20 lectures / h / IP (empreinte SHA-256 de `cf-connecting-ip`, réécrit par Cloudflare ; `x-forwarded-for` seulement à défaut — `_shared/client-ip.ts`, aussi utilisé par `club-signup`) | `429 throttled` |
-| Worker `kind: 'club-identity'` (page « Le club » seule, budget 8 s), délai client 10 s | `404 not_found` (404 Ten'Up, page sans JSON-LD) ; `504 tenup_unavailable` (délai, Queue-it, worker occupé ou en erreur, réponse hors schéma, worker non configuré) |
+| Worker `kind: 'club-identity'` (page « Le club » seule, budget 8 s), délai client 18 s (démarrage à froid du worker compris) | `404 not_found` (404 Ten'Up, page sans JSON-LD) ; `504 tenup_unavailable` (délai, Queue-it, worker occupé ou en erreur, réponse hors schéma, worker non configuré) |
 | Logo et bandeau copiés de `cmsclub.fft.fr` dans `content-images/_lookup/<id>/<ts>-logo.<ext>` et `-banner` (signature PNG / JPEG / WebP, ≤ 5 Mo). Sans image dans le JSON-LD, le bandeau est la photo de la première carte « Installations » de la même page (`installation_image`, image `cmsclub` seulement ; Balma, 28/11/2026) | image illisible : champ absent, pas d'erreur |
 
 Réponse (`LookupResult` du brief §4.3) : `ok`, `tenup_club_id`, `name` (tel quel Ten'Up),
@@ -1105,7 +1105,7 @@ lance pas la lecture. Turnstile invisible (`interaction-only`) : envoyé avant l
 | `200` libre | 02 |
 | `200` `already_on_feelike` | 01b |
 | `404` | message + « Saisir à la main » |
-| `504`, coupure réseau, délai navigateur (25 s) | message ; « Réessayer » principal, « Continuer à la main » secondaire ; lien gardé (`tenupUrl`) |
+| `504`, coupure réseau, délai navigateur (30 s) | message ; « Réessayer » principal, « Continuer à la main » secondaire ; lien gardé (`tenupUrl`) |
 | `429` | message + « Saisir à la main » |
 | `403` | « La vérification anti-robot a échoué. Rechargez la page… » |
 | hors ligne (`navigator.onLine`) | « Pas de connexion internet… », aucune requête, « Réessayer » |
@@ -1319,7 +1319,7 @@ Feelike). Un club actif (CAC…) garde son objet ; le corps de ses liens de conn
 **Carte 02** : « N équipes en championnat » — `tenup-lookup` `{ lookup_token, teams: true }` (le jeton
 remplace Turnstile ; cache 24 h dans `tenup_lookup_cache.payload`, limite par IP, 12 s). Worker occupé,
 lent ou en erreur → `teams: null`, pas de ligne. Priorité à l'identité : elle attend son tour (une
-tentative par seconde dans ses 10 s) quand le worker répond 429 ; la lecture « équipes » renonce.
+tentative par seconde dans ses 18 s) quand le worker répond 429 ; la lecture « équipes » renonce.
 
 **Écran 04** (`AppReadyStep`, étape `equipes` d'un club dont `tenup_club_id` est connu ; sinon l'étape
 d'avant) : lecture d'office, « N équipes trouvées dans M championnats. Importer mes équipes · Choisir »,

@@ -258,8 +258,9 @@ export function lookupOutcome(status: number | 'offline' | 'network', body?: Rec
   }
 }
 
-/** Au-delà, le navigateur abandonne : l'Edge coupe le worker à 10 s, le reste est du réseau. */
-const LOOKUP_TIMEOUT_MS = 25_000;
+/** Au-delà, le navigateur abandonne : l'Edge coupe le worker à 18 s, plus Turnstile (5 s) et la
+ *  copie des images (5 s) au pire ; le reste est du réseau. */
+const LOOKUP_TIMEOUT_MS = 30_000;
 
 export async function lookupTenupClub(
   fetcher: typeof fetch, endpoint: string, url: string, turnstileToken: string, online = true,
