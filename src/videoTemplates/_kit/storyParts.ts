@@ -32,3 +32,12 @@ export function splitStoryParts(n: number, duration: (i: number, j: number) => n
     }
   }
 }
+
+/**
+ * Story partagée depuis les premiers pas (W1) : la vidéo entière sous 30 s, sinon seulement la
+ * première de ses parties (les suivantes restent dans /medias). L'aperçu montre cette même
+ * timeline : ce qu'on voit est ce qu'on publie. `whole` : la vidéo entière, pour sa durée.
+ */
+export function shareableStory<Tl extends { total: number }>(parts: Tl[], whole: () => Tl): { tl: Tl; parts: number; fullSeconds: number } {
+  return { tl: parts[0], parts: parts.length, fullSeconds: parts.length > 1 ? whole().total : parts[0].total };
+}

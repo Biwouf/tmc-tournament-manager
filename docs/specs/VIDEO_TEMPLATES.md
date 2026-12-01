@@ -1,6 +1,6 @@
 # Bibliothèque de modèles vidéo
 
-> Statut : **spec, rien de livré** (30/11/2026). Module concerné : section « Visuels » du BO
+> Statut : **VT0 livré** (01/12/2026, branche `feat/video-templates-vt0`) ; VT1 à faire. Module concerné : section « Visuels » du BO
 > (`/medias`, types Tournoi et Matchs par équipe) et premiers pas (`AffichesStep`).
 > Specs liées : `GEN_PROG.md` (affiches et stories actuelles), `MULTI_TENANT.md` §6.1 (config club).
 
@@ -10,8 +10,8 @@ Aujourd'hui, chaque sujet n'a **qu'un seul modèle de vidéo**, écrit en dur :
 
 | Sujet | Code actuel | Variantes |
 |---|---|---|
-| Tournoi (programme du jour) | `src/components/programmeAnimation/` | story / carré |
-| Matchs par équipe (prochaines rencontres) | `src/components/rencontresAnimation/` | avec / sans compo |
+| Tournoi (programme du jour) | `src/components/programmeAnimation/` (avant VT0) | story / carré |
+| Matchs par équipe (prochaines rencontres) | `src/components/rencontresAnimation/` (avant VT0) | avec / sans compo |
 
 On veut une **bibliothèque** : plusieurs modèles par sujet, parmi lesquels l'utilisateur choisit le
 rendu au moment de générer. L'équipe feelike ajoute de nouveaux modèles au fil du temps.
@@ -45,71 +45,73 @@ empêche d'avoir plusieurs modèles :
 
 ## 4. Architecture
 
-### 4.1 Arborescence cible
+### 4.1 Arborescence (livrée en VT0)
 
 ```
 src/videoTemplates/
-  types.ts              contrat VideoTemplate, données par sujet, BaseTimeline
-  registry.ts           id → import() paresseux, liste par sujet
+  types.ts              contrat VideoTemplate, données et textes par sujet, BaseTimeline
+  registry.ts           registre statique : templateById, getTemplate, listTemplates, DEFAULT_TEMPLATE
   _kit/                 primitives partagées (ex-exports de programmeAnimation)
-    draw.ts             calques, ombres, rr/fillRR/clip, textLine, ellipsize, grain, court…
-    motion.ts           clamp, Easing, M, decay, BEAT
-    fonts.ts            polices embarquées (ex-programmeAnimation/fonts.ts)
-    palette.ts          animationPalette (ex-programmeAnimation/palette.ts)
-    storyParts.ts       splitStoryParts, STORY_MAX_SECONDS
-  tournoi-classique/    l'animation actuelle du programme
+    draw.ts             calques, ombres, rr/fillRR/clip, textLine, ellipsize, grain, court, shine…
+    motion.ts           clamp, Easing, M, decay
+    format.ts           formatHeure, formatDateLabel
+    storyParts.ts       STORY_MAX_SECONDS, splitStoryParts, shareableStory (premiers pas)
+    fonts.ts            polices embarquées
+    palette.ts          animationPalette
+  tournoi-classique/    l'animation d'origine du programme
     index.ts            l'objet VideoTemplate
     timeline.ts
     renderFrame.ts
-  rencontres-classique/ la story actuelle des rencontres
+  rencontres-classique/ la story d'origine des rencontres
     index.ts
     timeline.ts
     renderFrame.ts
 src/components/videoExport/
-  encodeAnimation.ts    moteur générique (ex-programmeAnimation)
+  encodeAnimation.ts    moteur générique, piloté par templateId
   exportWorker.ts
   exportMp4.ts
   bitmaps.ts
   storyPublish.ts
-  useVideoExport.ts     hook générique (ex-useRencontresVideo + logique de ProgrammeAnimationSection)
-  VideoTemplatePicker.tsx
+  useVideoExport.ts     hook commun (polices, logos, encodeur, export, annulation)
+src/components/programmeAnimation/ProgrammeAnimationSection.tsx   sujet tournoi (UI + données)
+src/components/rencontresAnimation/RencontresAnimationSection.tsx sujet rencontres (UI)
+src/components/rencontresAnimation/useRencontresVideo.ts          sujet rencontres (textes, compo) sur useVideoExport
 ```
 
-Les dossiers `programmeAnimation/` et `rencontresAnimation/` disparaissent. Leurs sections
-(`ProgrammeAnimationSection`, `RencontresAnimationSection`) deviennent de fines enveloppes
-propres à chaque sujet : elles préparent les données et les textes, puis délèguent au hook et au
-sélecteur.
+Les sections et `useRencontresVideo` **restent à leur place** : ce sont les enveloppes de chaque
+sujet (données, textes, compo, interface), sans plus aucun code de rendu ni d'export.
+`useRencontresVideo` garde sa signature (`encode(timeline, suffixe, débit?)`), ce qui épargne les
+premiers pas. VT1 y ajoutera le sélecteur (`VideoTemplatePicker`, dans `components/videoExport/`).
 
 ### 4.2 Le contrat
 
 ```ts
 type VideoDomain = 'tournoi' | 'rencontres';
 type VideoFormat = 'story' | 'carre';
-
-/** Ce que tout modèle doit exposer pour le moteur et le lecteur. */
 type BaseTimeline = { W: number; H: number; total: number };
 
 /** Entrées d'un sujet : identiques pour tous les modèles de ce sujet. */
 type VideoInput = {
-  tournoi:    { matches: ProgrammeMatch[]; homeClub: string | null; texts: AnimationTexts };
-  rencontres: { matches: TeamMatch[]; texts: RencontresTexts };
+  tournoi:    { matches: ProgrammeMatch[]; homeClub: string | null };
+  rencontres: { matches: TeamMatch[] };          // TeamMatch.compo chargée par l'appelant
 };
+type VideoTexts = { tournoi: TournoiTexts; rencontres: RencontresTexts };
+type BuildOptions = { format: VideoFormat; compo: boolean; partners: number };
 
-type VideoTemplate<D extends VideoDomain = VideoDomain, Tl extends BaseTimeline = BaseTimeline> = {
+interface VideoTemplate<D extends VideoDomain = VideoDomain, Tl extends BaseTimeline = BaseTimeline> {
   id: string;                      // 'tournoi-classique' — stable, sert de clé en base
   domain: D;
   label: string;                   // « Classique »
   description?: string;
   status: 'live' | 'preview';      // preview : visible du super-admin seulement
-  formats: VideoFormat[];          // formats proposés
-  options?: { compo?: boolean };   // options proposées dans l'interface
-  /** Instant de l'image fixe utilisée comme vignette dans le sélecteur. */
-  posterTime: (tl: Tl) => number;
-  buildTimeline(input: VideoInput[D], o: { format: VideoFormat; compo?: boolean; partners: number }): Tl;
-  /** Découpage en stories Facebook de `maxSeconds` au plus. */
-  buildStoryParts(input: VideoInput[D], maxSeconds: number, o: { compo?: boolean; partners: number }): Tl[];
-  render(g: Ctx2D, tl: Tl, T: number, ctx: { pal: AnimPalette; texts: VideoInput[D]['texts']; assets: FrameAssets }): void;
-};
+  formats: VideoFormat[];          // formats proposés, le premier par défaut
+  compo: boolean;                  // sait montrer la compo (sujet rencontres)
+  buildTimeline(input: VideoInput[D], o: BuildOptions): Tl;
+  buildStoryParts(input: VideoInput[D], maxSeconds: number, o: BuildOptions): Tl[];
+  posterTime(tl: Tl): number;      // image fixe (vignette, prefers-reduced-motion)
+  warnings?(tl: Tl, o: BuildOptions): string[];
+  render(g: Ctx2D, tl: Tl, T: number, pal: AnimPalette, texts: VideoTexts[D], assets: FrameAssets): void;
+}
 ```
 
 Règles :
@@ -123,34 +125,29 @@ Règles :
   Un modèle retiré du registre fait retomber les clubs concernés sur le modèle par défaut du sujet.
 - Les polices propres à un modèle sont déclarées dans le kit (`fonts.ts`) et chargées par le lecteur
   comme par le worker. Il n'y a pas de police par modèle tant qu'aucun n'en a besoin.
+- Un modèle ignore les réglages qu'il ne propose pas : `compo` hors `template.compo` est forcé à `false`
+  par l'appelant, un format absent de `formats` n'est pas proposé.
 
 ### 4.3 Le registre
 
-```ts
-// registry.ts
-const LOADERS = {
-  'tournoi-classique':    () => import('./tournoi-classique'),
-  'rencontres-classique': () => import('./rencontres-classique'),
-} satisfies Record<string, () => Promise<{ default: VideoTemplate }>>;
+`registry.ts` importe **statiquement** chaque modèle et expose :
 
-export const DEFAULT_TEMPLATE: Record<VideoDomain, TemplateId> = {
-  tournoi: 'tournoi-classique',
-  rencontres: 'rencontres-classique',
-};
-export function loadTemplate(id: string): Promise<VideoTemplate>;   // id inconnu → modèle par défaut du sujet
-export function listTemplates(domain: VideoDomain, { superAdmin }): Promise<VideoTemplate[]>;
-```
+- `templateById(id)` : pour le worker d'export ;
+- `getTemplate(domain, id?)` : le modèle demandé, sinon `DEFAULT_TEMPLATE[domain]` (id inconnu, retiré,
+  ou d'un autre sujet) ;
+- `listTemplates(domain, { superAdmin })` : les modèles proposés, `preview` pour le super-admin seul.
 
-- **Un `import()` par modèle** : Vite découpe chaque modèle en morceau séparé, le BO n'embarque pas
-  toute la bibliothèque et le worker ne charge que le modèle exporté.
-- Les métadonnées (`label`, `status`, `formats`) sont dans le module du modèle. Pour afficher le
-  sélecteur, on charge donc tous les modèles du sujet. C'est acceptable tant qu'il y en a une dizaine ;
-  au-delà, on sortira ces métadonnées dans un manifeste léger.
+**Écart à la première version de cette spec** : elle prévoyait un `import()` paresseux par modèle.
+Le lecteur, l'aperçu des premiers pas et le worker ont besoin du modèle de façon synchrone ; un
+chargement asynchrone aurait ajouté un état « modèle en cours de chargement » à chaque écran. Rien
+ne change par rapport à avant VT0 : `/medias` n'est pas chargée à la demande et embarquait déjà les
+deux animations dans le bundle principal. On passera à `import()` (ou on chargera `/medias` à la
+demande) quand la bibliothèque grossira (repère : le worker d'export fait 86 ko avec les deux modèles).
 
 ### 4.4 Le moteur
 
-`ExportJob` devient `{ templateId; tl; color; texts; assets; bitrate? }`. Le worker appelle
-`loadTemplate(templateId)`, puis `template.render(…)` pour chaque image. Le reste ne change pas
+`ExportJob` devient `{ templateId; tl; color; texts; assets; bitrate? }`. Le moteur appelle
+`templateById(templateId)`, puis `template.render(…)` pour chaque image. Le reste ne change pas
 (choix de l'encodeur, muxer, annulation, repli sur le thread principal, débits `DEFAULT_BITRATE` et
 `SHARE_BITRATE`).
 
@@ -168,7 +165,8 @@ export function listTemplates(domain: VideoDomain, { superAdmin }): Promise<Vide
   (`programme-2026-12-06-neon.mp4`), pour que les noms actuels ne changent pas.
 - **Publication en story Facebook** : inchangée. Elle envoie les parties de `template.buildStoryParts`.
 - **Premiers pas (`AffichesStep`)** : pas de sélecteur. On utilise le modèle par défaut du club, ou à
-  défaut celui du sujet.
+  défaut celui du sujet. L'aperçu (`StoryPlayer`) dessine avec `template.render` et fige l'image
+  `template.posterTime` ; la story partagée vient de `shareableStory` (`_kit/storyParts.ts`).
 
 ## 5. Ajouter un modèle (procédure)
 
@@ -176,7 +174,7 @@ export function listTemplates(domain: VideoDomain, { superAdmin }): Promise<Vide
    que sa `timeline.ts` et son `renderFrame.ts`.
 2. Le passer en `status: 'preview'` : seul le super-admin le voit en production, ce qui permet de le
    tester avec les données réelles d'un club.
-3. L'ajouter à `LOADERS` dans `registry.ts`.
+3. L'ajouter à `TEMPLATES` dans `registry.ts`.
 4. Tests : la timeline au minimum (durée, découpage en parties de 30 s au plus), sur le modèle des
    tests existants (`test:programme-animation`, `test:rencontres-animation`).
 5. Une fois validé, passer en `status: 'live'` dans une PR dédiée.
@@ -209,7 +207,7 @@ videos: { defaults: { tournoi?: string; rencontres?: string } }
 
 | PR | Contenu | Changement visible | Vérification |
 |---|---|---|---|
-| **VT0** | Contrat (`types.ts`), `_kit/`, registre, moteur piloté par `templateId`. Les deux modèles actuels deviennent `tournoi-classique` et `rencontres-classique`, avec un **rendu identique**. `useVideoExport` remplace `useRencontresVideo` et la logique d'export de `ProgrammeAnimationSection`. Mise à jour de `CODEBASE.md` et `GEN_PROG.md`. | Aucun | Les tests existants passent sans modification de leurs attentes. Comparer quelques images (`posterTime`, mi-parcours, fin) avant et après le refactoring, pour chaque format et option, à partir des mêmes données. Exporter un MP4 de chaque sujet et le publier en story sur DEV. |
+| **VT0** ✅ | Contrat (`types.ts`), `_kit/`, registre, moteur piloté par `templateId`. Les deux modèles actuels deviennent `tournoi-classique` et `rencontres-classique`, avec un **rendu identique**. `useVideoExport` porte le moteur ; `useRencontresVideo` devient l'enveloppe du sujet rencontres, `ProgrammeAnimationSection` celle du tournoi. Mise à jour de `CODEBASE.md` et `GEN_PROG.md`. | Aucun | Les tests existants passent sans modification de leurs attentes. Fait : journal de **tous les appels de dessin** (contextes 2D et OffscreenCanvas, dégradés compris) sur 1 696 images (8 cas : story, carré, sans club, partie de story, rencontres avec et sans compo et partenaires ; 2 jeux de logos ; 2 couleurs), **identique** avant et après (1,9 M d'appels). Les pixels, eux, varient d'une passe à l'autre sur le même code (Chrome bascule le canvas entre GPU et CPU) : ils ne prouvent rien. Exporter un MP4 de chaque sujet et le publier en story sur DEV. |
 | **VT1** | `VideoTemplatePicker`, statut `preview`, groupe `config.videos` (lecture et écriture), défaut appliqué dans `/medias` et les premiers pas. | Aucun tant qu'il n'y a qu'un modèle par sujet | Tests de `clubConfig` (clé absente, id inconnu, écriture stricte). Un modèle de démonstration en `preview` dans une branche de test : visible du super-admin, invisible d'un admin. Défaut écrit par un admin, non écrit par un membre. |
 | **VT2+** | Un modèle par PR, d'abord en `preview`, puis passage en `live`. | Nouveau choix proposé | §5 |
 

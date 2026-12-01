@@ -7,7 +7,6 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 're
 import { useClub } from '../../contexts/ClubContext';
 import { ExportCancelled } from '../videoExport/exportMp4';
 import { confirmStories, describeParts, partSuffix, publishLabel, sendStories, useCanPublishStory, type StoryResult } from '../videoExport/storyPublish';
-import { renderRencontresFrame } from '../../videoTemplates/rencontres-classique/renderFrame';
 import { useRencontresVideo, type RencontresVideoInput } from './useRencontresVideo';
 
 type Props = RencontresVideoInput & {
@@ -31,7 +30,7 @@ export default function RencontresAnimationSection({ ready, fileName, exportRequ
   /** Version affichée, téléchargée et publiée ; avec la compo par défaut. */
   const [compo, setCompo] = useState(true);
   const video = useRencontresVideo({ ...input, compo });
-  const { tl, storyParts, palette, texts, assets, fontsReady, encoderOk, exporting, progress, exportError, canExport, compoLoading } = video;
+  const { template, tl, storyParts, palette, texts, assets, fontsReady, encoderOk, exporting, progress, exportError, canExport, compoLoading } = video;
   const [T, setT] = useState(0);
   const [playing, setPlaying] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   /** Étape de la publication en story, affichée sous le bouton. */
@@ -70,8 +69,8 @@ export default function RencontresAnimationSection({ ready, fileName, exportRequ
     if (c.width !== w || c.height !== h) Object.assign(c, { width: w, height: h });
     const g = c.getContext('2d')!;
     g.setTransform(w / tl.W, 0, 0, h / tl.H, 0, 0);
-    renderRencontresFrame(g, tl, T, palette, texts, assets);
-  }, [T, tl, palette, texts, assets, fontsReady, previewW, ready]);
+    template.render(g, tl, T, palette, texts, assets);
+  }, [T, template, tl, palette, texts, assets, fontsReady, previewW, ready]);
 
   const handleExport = () => video.download(compo ? `${fileName}-compo` : fileName);
 

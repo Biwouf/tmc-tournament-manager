@@ -1,11 +1,10 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { AnimPalette } from '../../videoTemplates/_kit/palette';
 import type { FrameAssets } from '../../videoTemplates/_kit/draw';
-import { renderRencontresFrame, type RencontresTexts } from '../../videoTemplates/rencontres-classique/renderFrame';
-import type { RencontresTimeline } from '../../videoTemplates/rencontres-classique/timeline';
+import type { BaseTimeline, RencontresTexts, VideoTemplate } from '../../videoTemplates/types';
 
 // W1 — aperçu animé de la story dans « Vos affiches » : la fonction de rendu de l'export
-// (`renderRencontresFrame`) dessinée en temps réel dans un canvas, comme le lecteur de /medias.
+// (`template.render`) dessinée en temps réel dans un canvas, comme le lecteur de /medias.
 // Muet (il n'y a pas de son : aucun contrôle de volume), en boucle, Pause/Lire au clavier
 // (WCAG 2.2.2). `prefers-reduced-motion` : image fixe de l'écran final et bouton Lire.
 
@@ -13,7 +12,8 @@ import type { RencontresTimeline } from '../../videoTemplates/rencontres-classiq
 export const PREVIEW_SEEN_MS = 3000;
 
 type Props = {
-  tl: RencontresTimeline;
+  template: VideoTemplate<'rencontres'>;
+  tl: BaseTimeline;
   palette: AnimPalette;
   texts: RencontresTexts;
   assets: FrameAssets | null;
@@ -26,10 +26,10 @@ type Props = {
 
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
-export default function StoryPlayer({ tl, palette, texts, assets, fontsReady, encoding, onSeen }: Props) {
+export default function StoryPlayer({ template, tl, palette, texts, assets, fontsReady, encoding, onSeen }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  // Image fixe : l'écran final (logo, « Venez nous encourager ! »), avant le fondu de sortie.
-  const still = tl.end + 2.5;
+  // Image fixe : celle que le modèle choisit (l'écran final pour le modèle classique).
+  const still = template.posterTime(tl);
   const [playing, setPlaying] = useState(() => !reducedMotion());
   const [T, setT] = useState(() => (reducedMotion() ? still : 0));
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -70,8 +70,8 @@ export default function StoryPlayer({ tl, palette, texts, assets, fontsReady, en
     const g = c.getContext('2d');
     if (!g) return;
     g.setTransform(w / tl.W, 0, 0, h / tl.H, 0, 0);
-    renderRencontresFrame(g, tl, at, palette, texts, assets!);
-  }, [at, tl, palette, texts, assets, ready, size]);
+    template.render(g, tl, at, palette, texts, assets!);
+  }, [at, template, tl, palette, texts, assets, ready, size]);
 
   // Étape validée après 3 s d'aperçu affiché, onglet visible (pause comprise : l'image est vue).
   const seen = useEffectEvent(onSeen);

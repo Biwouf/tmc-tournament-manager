@@ -2,12 +2,10 @@
 // `VideoEncoder` (WebCodecs) encode en H.264 et `mp4-muxer` assemble le fichier. Sans DOM :
 // tourne dans le worker d'export (`exportWorker.ts`) comme sur le thread principal (repli).
 import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
-import { animationPalette } from '../../videoTemplates/_kit/palette';
 import type { Ctx2D, FrameAssets } from '../../videoTemplates/_kit/draw';
-import { renderFrame, type AnimationTexts } from '../../videoTemplates/tournoi-classique/renderFrame';
-import type { Timeline } from '../../videoTemplates/tournoi-classique/timeline';
-import { renderRencontresFrame, type RencontresTexts } from '../../videoTemplates/rencontres-classique/renderFrame';
-import type { RencontresTimeline } from '../../videoTemplates/rencontres-classique/timeline';
+import { animationPalette } from '../../videoTemplates/_kit/palette';
+import { templateById } from '../../videoTemplates/registry';
+import type { BaseTimeline, VideoTexts } from '../../videoTemplates/types';
 
 export const FPS = 30;
 /** Débit de /medias (téléchargement, story Facebook). */
@@ -34,13 +32,16 @@ export async function pickEncoderConfig(width: number, height: number, bitrate =
 
 export class ExportCancelled extends Error {}
 
-/** Tout ce qu'il faut pour rendre la vidéo ; clonable vers un worker (la palette est recalculée).
- *  `kind` choisit la scène : programme d'un tournoi ou story des rencontres par équipes.
- *  `bitrate` : `DEFAULT_BITRATE` s'il est absent. */
-export type ExportJob = (
-  | { kind: 'programme'; tl: Timeline; color: string; texts: AnimationTexts; assets: FrameAssets }
-  | { kind: 'rencontres'; tl: RencontresTimeline; color: string; texts: RencontresTexts; assets: FrameAssets }
-) & { bitrate?: number };
+/** Tout ce qu'il faut pour rendre la vidéo ; clonable vers un worker (la palette est recalculée,
+ *  le modèle retrouvé par son id dans le registre). `bitrate` : `DEFAULT_BITRATE` s'il est absent. */
+export type ExportJob = {
+  templateId: string;
+  tl: BaseTimeline;
+  color: string;
+  texts: VideoTexts[keyof VideoTexts];
+  assets: FrameAssets;
+  bitrate?: number;
+};
 type Progress = (frame: number, frames: number) => void;
 
 // Rend la main à la boucle d'événements par un message (un `setTimeout` est bridé à 1 s
@@ -55,6 +56,8 @@ const yieldTask = () => new Promise<void>((resolve) => {
 export async function encodeAnimation(job: ExportJob, onProgress: Progress, isCancelled: () => boolean = () => false): Promise<ArrayBuffer> {
   const { tl, color } = job;
   const { W, H } = tl;
+  const template = templateById(job.templateId);
+  if (!template) throw new Error(`Modèle vidéo inconnu : ${job.templateId}`);
   const config = await pickEncoderConfig(W, H, job.bitrate);
   if (!config) throw new Error('Ce navigateur ne sait pas encoder de vidéo H.264.');
   const canvas = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(W, H) : Object.assign(document.createElement('canvas'), { width: W, height: H });
@@ -78,8 +81,7 @@ export async function encodeAnimation(job: ExportJob, onProgress: Progress, isCa
   try {
     for (let i = 0; i < frames; i++) {
       if (isCancelled()) throw new ExportCancelled();
-      if (job.kind === 'rencontres') renderRencontresFrame(g, job.tl, i / FPS, pal, job.texts, job.assets);
-      else renderFrame(g, job.tl, i / FPS, pal, job.texts, job.assets);
+      template.render(g, tl, i / FPS, pal, job.texts as never, job.assets);
       const frame = new VideoFrame(canvas, { timestamp: Math.round((i * 1e6) / FPS), duration: Math.round(1e6 / FPS) });
       encoder.encode(frame, { keyFrame: i % (FPS * 2) === 0 });
       frame.close();

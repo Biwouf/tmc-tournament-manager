@@ -404,7 +404,9 @@ Les téléchargements sont déclenchés séquentiellement.
 
 Portage dans le BO de la skill Claude `tournoi-animation-facebook` (v2 du 11/10/2026, avec l'extension
 `tournoi-animation-facebook-multi-matchs`) : mêmes séquences, mêmes durées, rendu fonction pure du temps `T`.
-Code : `src/components/programmeAnimation/`.
+Code : modèle `src/videoTemplates/tournoi-classique/` (timeline, rendu), section
+`src/components/programmeAnimation/`, moteur `src/components/videoExport/` — cf. `VIDEO_TEMPLATES.md`
+(bibliothèque de modèles, VT0 du 01/12/2026).
 
 ### Disponibilité
 
@@ -489,7 +491,7 @@ Hors périmètre : mode Résultats, musique.
 En format **story**, un bouton **« Publier en story Facebook »** (admin, manager ou super-admin du club ; masqué pour
 un `member`) publie l'animation sur la page Facebook connectée dans *Admin → Comptes sociaux*. Même bouton sur la story
 des rencontres par équipes (§ suivant), avec la même logique ; seuls le découpage en écrans et l'emplacement du numéro
-de partie changent. Logique d'envoi partagée : `programmeAnimation/storyPublish.ts`. Facebook seulement (pas
+de partie changent. Logique d'envoi partagée : `videoExport/storyPublish.ts`. Facebook seulement (pas
 d'Instagram), vidéo seulement (pas l'affiche en story photo).
 
 - **Durée** : `STORY_MAX_SECONDS = 30` (`timeline.ts`). Meta Business Suite bloque à 30 s ; l'API en accepte 60 à 90
@@ -517,9 +519,10 @@ d'Instagram), vidéo seulement (pas l'affiche en story photo).
 Portage dans le BO de la skill Claude `rencontres-equipes-animation` (v1 du 07/11/2026) : mêmes
 séquences et mêmes durées que son gabarit, rendu Canvas fonction pure du temps `T`, export par le
 **même pipeline** que l'animation du programme (worker, `VideoEncoder`, `mp4-muxer`, repli thread
-principal). Code : `src/components/rencontresAnimation/` (timeline, rendu, section) ; les
-primitives de dessin (calques d'opacité, texte, ombres, court, grain) sont importées de
-`programmeAnimation/renderFrame.ts`, et `ExportJob` porte un `kind` (`programme` | `rencontres`).
+principal). Code : modèle `src/videoTemplates/rencontres-classique/` (timeline, rendu), section et
+hook dans `src/components/rencontresAnimation/` ; les primitives de dessin (calques d'opacité,
+texte, ombres, court, grain) viennent de `videoTemplates/_kit/draw.ts`, et `ExportJob` porte le
+`templateId` du modèle (cf. `VIDEO_TEMPLATES.md`).
 
 ### Disponibilité
 

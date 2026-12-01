@@ -16,15 +16,15 @@ import {
   type Ctx2D, type FrameAssets,
 } from '../_kit/draw';
 import { Easing, M, clamp, decay } from '../_kit/motion';
+import type { TournoiTexts } from '../types';
 import {
   BEAT, CARD_H, DERBY_LEAD, PARTNERS_BOTTOM, PARTNERS_H, TITLE_HIT, derbyOn,
   type AnimCard, type AnimPlayer, type Timeline,
 } from './timeline';
 
-export type AnimationTexts = { title: string; kicker: string; datePrefix: string; dateLabel: string };
 const VS_FONT = '"Arial Black", Impact, sans-serif';
 
-type Ctx = { tl: Timeline; T: number; pal: AnimPalette; texts: AnimationTexts; assets: FrameAssets };
+type Ctx = { tl: Timeline; T: number; pal: AnimPalette; texts: TournoiTexts; assets: FrameAssets };
 
 function background(g: Ctx2D, { tl, T, pal }: Ctx) {
   const { W, H, cues, total } = tl;
@@ -667,7 +667,7 @@ function recap(g: Ctx2D, { tl, T, pal, assets }: Ctx) {
 }
 
 /** Dessine l'instant `T` de l'animation dans `g`, à l'échelle de sa transformation courante. */
-export function renderFrame(g: Ctx2D, tl: Timeline, T: number, pal: AnimPalette, texts: AnimationTexts, assets: FrameAssets) {
+export function renderFrame(g: Ctx2D, tl: Timeline, T: number, pal: AnimPalette, texts: TournoiTexts, assets: FrameAssets) {
   const ctx: Ctx = { tl, T, pal, texts, assets };
   const { cues, total, W, H } = tl;
   const out = M.draw(T, cues.Outro, total - cues.Outro - 0.05);

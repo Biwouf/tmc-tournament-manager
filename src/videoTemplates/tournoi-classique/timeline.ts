@@ -3,31 +3,18 @@
 // `tournoi-animation-facebook` (template.html, v2 du 11/10/2026) : mêmes séquences, mêmes durées.
 // Aucune dépendance au DOM ni à React — testé par `npm run test:programme-animation`.
 
+import type { ProgrammeMatch, VideoFormat } from '../types.ts';
 import { formatHeure } from '../_kit/format.ts';
 import { M } from '../_kit/motion.ts';
 import { STORY_MAX_SECONDS, splitStoryParts } from '../_kit/storyParts.ts';
 
-export type AnimationFormat = 'story' | 'carre';
+export type AnimationFormat = VideoFormat;
 
 export type AnimPlayer = { first: string; last: string; rank: string; club: string; home: boolean };
 export type AnimMatch = { time: string; cat: string; a: AnimPlayer; b: AnimPlayer; derby: boolean; banner: string | null };
 export type AnimSlot = { /** Horaires de l'écran, sans doublon. */ times: string[]; matches: AnimMatch[]; derby: boolean; cue: string };
 export type AnimCard = { key: string; m: AnimMatch; time: string; s: number; e: number; top: number; impact: number };
 export type AnimImpact = { t: number; x: number; y: number; big: boolean };
-
-/** Sous-ensemble du `Match` de `/medias` dont l'animation a besoin. */
-export type ProgrammeMatch = {
-  heure: string;
-  type_tournoi: string;
-  j1_prenom: string;
-  j1_nom: string;
-  j1_classement: string;
-  j1_club: string;
-  j2_prenom: string;
-  j2_nom: string;
-  j2_classement: string;
-  j2_club: string;
-};
 
 export type Timeline = {
   format: AnimationFormat;

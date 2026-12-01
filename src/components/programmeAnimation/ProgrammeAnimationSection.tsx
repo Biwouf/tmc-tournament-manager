@@ -4,15 +4,11 @@
 // rend disponible qu'une fois l'affiche téléchargée avec les réglages courants (`ready`).
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useClub } from '../../contexts/ClubContext';
-import { toBitmap } from '../videoExport/bitmaps';
-import { loadAnimationFonts } from '../../videoTemplates/_kit/fonts';
-import { ExportCancelled, exportMp4, pickEncoderConfig } from '../videoExport/exportMp4';
-import { animationPalette } from '../../videoTemplates/_kit/palette';
-import type { FrameAssets } from '../../videoTemplates/_kit/draw';
 import { formatDateLabel } from '../../videoTemplates/_kit/format';
-import { renderFrame } from '../../videoTemplates/tournoi-classique/renderFrame';
+import { getTemplate } from '../../videoTemplates/registry';
+import type { ProgrammeMatch, VideoFormat } from '../../videoTemplates/types';
 import { confirmStories, describeParts, partSuffix, publishLabel, sendStories, useCanPublishStory, type StoryResult } from '../videoExport/storyPublish';
-import { MAX_RECAP_ROWS, buildStoryParts, buildTimeline, type AnimationFormat, type ProgrammeMatch } from '../../videoTemplates/tournoi-classique/timeline';
+import { ExportCancelled, useVideoExport } from '../videoExport/useVideoExport';
 
 type Props = {
   ready: boolean;
@@ -33,7 +29,7 @@ type Props = {
   exportRequest: number;
 };
 
-const FORMATS: { value: AnimationFormat; label: string }[] = [
+const FORMATS: { value: VideoFormat; label: string }[] = [
   { value: 'story', label: 'Story (1080 × 1920)' },
   { value: 'carre', label: 'Carré (1080 × 1080)' },
 ];
@@ -42,62 +38,31 @@ const PREVIEW_H = 560;
 export default function ProgrammeAnimationSection({
   ready, matches, date, highlightedClub, partnerLogos, color, logo, logoInverse, clubName, clubSlug, defaultTitle, exportRequest,
 }: Props) {
-  const [format, setFormat] = useState<AnimationFormat>('story');
+  const template = getTemplate('tournoi');
+  const [format, setFormat] = useState<VideoFormat>('story');
   // Titre prérempli par l'événement choisi sur la page, tant que l'admin ne l'a pas modifié.
   const [editedTitle, setTitle] = useState<string | null>(null);
   const title = editedTitle ?? defaultTitle;
   const [T, setT] = useState(0);
   const [playing, setPlaying] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const [assets, setAssets] = useState<FrameAssets | null>(null);
-  const [fontsReady, setFontsReady] = useState(false);
-  const [encoderOk, setEncoderOk] = useState<boolean | null>(null);
-  const [exporting, setExporting] = useState(false);
-  const [progress, setProgress] = useState<{ frame: number; frames: number } | null>(null);
-  const [exportError, setExportError] = useState('');
   /** Étape de la publication en story, affichée sous le bouton. */
   const [storyStep, setStoryStep] = useState('');
   const [storyResult, setStoryResult] = useState<StoryResult | null>(null);
   const { clubId } = useClub();
   const canPublishStory = useCanPublishStory();
-  const cancelRef = useRef(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   /** Dernière demande d'export traitée : celle présente au montage ne déclenche rien. */
   const handledRequest = useRef(exportRequest);
 
-  const tl = useMemo(() => buildTimeline(matches, highlightedClub, format), [matches, highlightedClub, format]);
-  // Story Facebook : 30 s au plus par story, au-delà l'animation part en plusieurs parties.
-  const storyParts = useMemo(() => (format === 'story' ? buildStoryParts(matches, highlightedClub) : []), [matches, highlightedClub, format]);
-  const palette = useMemo(() => animationPalette(color), [color]);
+  const input = useMemo(() => ({ matches, homeClub: highlightedClub }), [matches, highlightedClub]);
   const texts = useMemo(
     () => ({ title: title.trim(), kicker: clubName.toUpperCase(), datePrefix: 'Programme du ', dateLabel: date ? formatDateLabel(date) : '' }),
     [title, clubName, date],
   );
-
-  useEffect(() => {
-    // Polices en échec : on dessine quand même, en police de repli.
-    loadAnimationFonts().finally(() => setFontsReady(true));
-  }, []);
-
-  const partnersKey = partnerLogos.join('\n');
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      const [l, li, ...partners] = await Promise.all([toBitmap(logo), toBitmap(logoInverse), ...partnersKey.split('\n').filter(Boolean).map(toBitmap)]);
-      if (alive) setAssets({ logo: l, logoOnDark: li, partners: partners.filter((p): p is ImageBitmap => !!p) });
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [logo, logoInverse, partnersKey]);
-
-  useEffect(() => {
-    let alive = true;
-    pickEncoderConfig(tl.W, tl.H).then((c) => alive && setEncoderOk(!!c));
-    return () => {
-      alive = false;
-    };
-  }, [tl.W, tl.H]);
+  const options = { format, compo: false, partners: partnerLogos.length };
+  const video = useVideoExport({ template, input, options, texts, partnerLogos, color, logo, logoInverse });
+  const { tl, storyParts, palette, assets, fontsReady, encoderOk, exporting, progress, exportError } = video;
 
   // Lecteur : `T` avance en temps réel et boucle ; en pause pendant un export.
   useEffect(() => {
@@ -112,7 +77,7 @@ export default function ProgrammeAnimationSection({
     return () => cancelAnimationFrame(raf);
   }, [playing, exporting, tl.total]);
 
-  // Lecteur : la même `renderFrame` que l'export, dans un canvas à la résolution de l'écran.
+  // Lecteur : la même fonction de rendu que l'export, dans un canvas à la résolution de l'écran.
   const previewW = Math.round((tl.W * PREVIEW_H) / tl.H);
   useLayoutEffect(() => {
     const c = canvasRef.current;
@@ -122,57 +87,32 @@ export default function ProgrammeAnimationSection({
     if (c.width !== w || c.height !== h) Object.assign(c, { width: w, height: h });
     const g = c.getContext('2d')!;
     g.setTransform(w / tl.W, 0, 0, h / tl.H, 0, 0);
-    renderFrame(g, tl, T, palette, texts, assets);
-  }, [T, tl, palette, texts, assets, fontsReady, previewW]);
+    template.render(g, tl, T, palette, texts, assets);
+  }, [T, template, tl, palette, texts, assets, fontsReady, previewW]);
 
-  async function handleExport() {
-    if (!assets || !fontsReady) return;
-    setExportError('');
-    cancelRef.current = false;
-    setProgress({ frame: 0, frames: Math.round(tl.total * 30) });
-    setExporting(true);
-    try {
-      const blob = await exportMp4({ kind: 'programme', tl, color: palette.red, texts, assets }, (frame, frames) => setProgress({ frame, frames }), () => cancelRef.current);
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `programme-${clubSlug}-${date}-${format}.mp4`;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    } catch (e) {
-      if (!(e instanceof ExportCancelled)) setExportError(e instanceof Error ? e.message : 'La génération de la vidéo a échoué.');
-    } finally {
-      setExporting(false);
-      setProgress(null);
-    }
-  }
+  const handleExport = () => video.download(`programme-${clubSlug}-${date}-${format}`);
 
   async function handlePublishStory() {
     if (!assets || !fontsReady || !clubId) return;
     const n = storyParts.length;
     if (!confirmStories(n)) return;
-    setExportError('');
+    video.setExportError('');
     setStoryResult(null);
-    cancelRef.current = false;
-    setExporting(true);
-    try {
-      // Toutes les parties sont générées avant le premier envoi (cf. storyPublish.ts).
-      const videos: Blob[] = [];
-      for (let p = 0; p < n; p++) {
-        setStoryStep(n > 1 ? `Génération de la partie ${p + 1} / ${n}…` : 'Génération de la vidéo…');
-        setProgress({ frame: 0, frames: Math.round(storyParts[p].total * 30) });
-        videos.push(await exportMp4({ kind: 'programme', tl: storyParts[p], color: palette.red, texts: { ...texts, dateLabel: texts.dateLabel + partSuffix(p, n) }, assets },
-          (frame, frames) => setProgress({ frame, frames }), () => cancelRef.current));
+    await video.run(async () => {
+      try {
+        // Toutes les parties sont générées avant le premier envoi (cf. storyPublish.ts).
+        const videos: Blob[] = [];
+        for (let p = 0; p < n; p++) {
+          setStoryStep(n > 1 ? `Génération de la partie ${p + 1} / ${n}…` : 'Génération de la vidéo…');
+          videos.push(await video.encode(storyParts[p], { ...texts, dateLabel: texts.dateLabel + partSuffix(p, n) }));
+        }
+        setStoryResult(await sendStories(clubId, videos, setStoryStep));
+      } catch (e) {
+        if (!(e instanceof ExportCancelled)) setStoryResult({ ok: false, message: e instanceof Error ? e.message : 'La publication de la story a échoué.' });
+      } finally {
+        setStoryStep('');
       }
-      setProgress(null);
-      setStoryResult(await sendStories(clubId, videos, setStoryStep));
-    } catch (e) {
-      if (!(e instanceof ExportCancelled)) setStoryResult({ ok: false, message: e instanceof Error ? e.message : 'La publication de la story a échoué.' });
-    } finally {
-      setExporting(false);
-      setProgress(null);
-      setStoryStep('');
-    }
+    });
   }
 
   // Export demandé par la page : on attend que l'affiche, les polices, les images et la détection
@@ -182,7 +122,7 @@ export default function ProgrammeAnimationSection({
     handledRequest.current = exportRequest;
     if (!encoderOk) return; // le message « navigateur non compatible » est déjà affiché
     if (!title.trim()) {
-      setExportError('Ajoutez un titre, puis cliquez sur « Télécharger la vidéo ».');
+      video.setExportError('Ajoutez un titre, puis cliquez sur « Télécharger la vidéo ».');
       return;
     }
     rootRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -204,8 +144,8 @@ export default function ProgrammeAnimationSection({
     );
   }
 
-  const tooManyRows = tl.nRows > MAX_RECAP_ROWS[format];
-  const canExport = !!assets && fontsReady && encoderOk === true && !!title.trim() && !exporting;
+  const warnings = template.warnings?.(tl, options) ?? [];
+  const canExport = video.canExport && !!title.trim();
   const partsNote = describeParts(tl.total, storyParts.map((p) => p.total));
 
   return (
@@ -234,11 +174,7 @@ export default function ProgrammeAnimationSection({
       {!highlightedClub && (
         <p className="text-sm text-muted-foreground">Aucun club mis en valeur sur l’affiche : la vidéo n’aura ni bandeau « joueur du club » ni derby.</p>
       )}
-      {tooManyRows && (
-        <p className="text-sm text-destructive">
-          {tl.nRows} matchs : le récapitulatif final n’en affiche correctement que {MAX_RECAP_ROWS[format]} au plus, la fin de la vidéo débordera.
-        </p>
-      )}
+      {warnings.map((w) => <p key={w} className="text-sm text-destructive">{w}</p>)}
 
       <div className="flex flex-col items-start gap-3">
         <canvas ref={canvasRef} className="rounded-lg shadow-xl" style={{ width: previewW, height: PREVIEW_H, background: palette.dark }}
@@ -267,7 +203,7 @@ export default function ProgrammeAnimationSection({
             </button>
           )}
           {exporting && progress && (
-            <button type="button" onClick={() => { cancelRef.current = true; }} className="text-sm underline">Annuler</button>
+            <button type="button" onClick={video.cancel} className="text-sm underline">Annuler</button>
           )}
         </div>
         {partsNote && canPublishStory && !exporting && <p className="text-xs text-muted-foreground">{partsNote}</p>}

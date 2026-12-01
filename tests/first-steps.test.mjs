@@ -122,6 +122,7 @@ function load(relative) {
     // W1 : la story vidéo (polices, encodeur, worker) n'existe pas sous jsdom ; l'aperçu, l'encodage
     // demandé (timeline, suffixe, débit) et le partage sont testés.
     if (file.endsWith('/rencontresAnimation/useRencontresVideo.ts')) return { ExportCancelled, useRencontresVideo: (input) => ({
+      template: read(resolve(dirname(file), '../../videoTemplates/rencontres-classique/index.ts')).default,
       texts: { kicker: 'TC ALPHA', title: 'Prochaines rencontres', homeName: 'TC ALPHA' }, palette: { dark: '#111' },
       assets: { logo: null, logoOnDark: null, partners: [] }, fontsReady: true,
       encoderOk: video.encoderOk ?? true, canExport: video.encoderOk ?? true, exporting: false, progress: null, cancel() {},
