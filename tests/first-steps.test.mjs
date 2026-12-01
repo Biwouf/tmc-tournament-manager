@@ -364,9 +364,12 @@ test('reload resumes at the right step; final screen: real QR code, copy, dashbo
   assert.match(text(), /Première actu publiée/);
   assert.match(text(), /Vos équipes et leur calendrier/);
   assert.match(text(), /Affiche du week-end prête/);
-  // « À découvrir » prend la place du téléphone, pour être vu sans défiler (14/11/2026).
-  assert.ok(document.querySelector('.fs-layout > .fs-discover'), 'discover cards beside the step');
+  // Brief fin d'onboarding (D1) : une seule colonne, ni grille « à découvrir » ni téléphone.
+  assert.ok(document.querySelector('.fs-layout-single'), 'a single column');
+  assert.equal(document.querySelector('.fs-discover'), null, 'the discover grid left the final screen');
   assert.ok(!document.querySelector('.fs-stage'), 'no phone preview on the final screen');
+  assert.match(text(), /Votre site est déjà en ligne\. Relisez-le en 2 minutes depuis le tableau de bord\./);
+  assert.doesNotMatch(text(), /Prochaine étape/);
   assert.doesNotMatch(text(), /Déjà publiée/);
   assert.match(text(), /app-tc-alpha\.feelike\.pro/);
   const qr = document.querySelector('svg[role="img"]');
@@ -375,19 +378,12 @@ test('reload resumes at the right step; final screen: real QR code, copy, dashbo
   await click('Copier le lien');
   assert.equal(clipboard, 'https://app-tc-alpha.feelike.pro');
   assert.match(text(), /Lien copié/);
-  for (const [label, href] of [['Le live score', '/live-score'], ['La gestion des cours', '/courses'], ['La feuille de match en photo', '/team-matches']]) {
-    const card = [...document.querySelectorAll('article')].find(a => a.textContent.includes(label));
-    assert.equal(card.querySelector('a').getAttribute('href'), href, label);
-  }
-  assert.equal([...document.querySelectorAll('article')].find(a => a.textContent.includes('Et plus encore')).querySelector('a'), null);
   assert.doesNotMatch(text(), /Passer à la saison/);
   assert.doesNotMatch(text(), /Je finirai plus tard/);
-  // « Finir l'installation » sous l'étape et dans la carte « Et plus encore » (14/11/2026).
   const finishButtons = [...document.querySelectorAll('button')].filter(b => b.textContent === 'Finir l’installation');
-  assert.equal(finishButtons.length, 2);
-  assert.ok(finishButtons[1].closest('.fs-disc-more'), 'repeated in « Et plus encore »');
+  assert.equal(finishButtons.length, 1, 'a single « Finir l’installation »');
   assert.doesNotMatch(text(), /Aller au tableau de bord/);
-  await act(async () => finishButtons[1].click()); await flush();
+  await act(async () => finishButtons[0].click()); await flush();
   assert.equal(where(), '/');
   assert.ok(db.club_settings[0].config.onboarding.finished_at);
   assert.deepEqual(events(), [['first_steps_finished', {}]]);

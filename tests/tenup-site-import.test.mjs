@@ -406,3 +406,48 @@ test('S8b-bis — what Ten’Up does not give: president’s word, partners, key
     club: { president: { quote: 'Bienvenue' } }, partners: [{ logo: 'x' }], home: { stats: [{ value: '6', label: 'courts' }] },
   })), []);
 });
+
+// ── Brief fin d'onboarding, commit 1 : « Ouvrir à Google », manques en liens, ⬤ ───────────
+test('/admin/site: « visible par lien », gaps as links, ⬤ only on what Google needs', async () => {
+  reset();
+  const unmount = await mount();
+  try {
+    const card = document.querySelector('section[aria-labelledby="site-publication-title"]');
+    assert.equal(card.querySelector('h2').textContent, 'Visible par lien · pas encore sur Google');
+    const links = Object.fromEntries([...card.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href')]));
+    assert.equal(links['la page d’accueil'], '/admin/site/accueil');
+    assert.equal(links['les tarifs'], '/admin/site/tarifs');
+    assert.equal(links['l’adresse'], '/admin/site#panneau-contact');
+    assert.equal(links['un moyen de vous joindre'], '/admin/site#panneau-contact');
+    assert.match(card.textContent, /Voir mon site/);
+    assert.equal(buttonNamed('Ouvrir à Google'), undefined, 'nothing to click while gaps remain');
+    assert.doesNotMatch(text(), /Publier le site|Site non publié|Cliquez sur le titre/);
+    // Le ⬤ ne marque que ce qu'exige `siteGaps` (panneaux : le contact), pas le nom du club.
+    // Le lien d'un manque déplie le panneau Contact.
+    await act(async () => [...card.querySelectorAll('a')].find((a) => a.textContent === 'l’adresse').click());
+    await flush();
+    const marked = [...document.querySelectorAll('label')].filter((l) => l.textContent.includes('⬤')).map((l) => l.textContent.replace('⬤', '').trim());
+    assert.deepEqual(marked, ['Rue', 'Code postal', 'Ville', 'Téléphone', 'E-mail public']);
+  } finally { await unmount(); }
+});
+
+test('/admin/site: open and close to Google in one click, no confirmation window', async () => {
+  reset({ config: {
+    brand: { name: 'TC Alpha' },
+    home: { published: true, hero_title: 'Bienvenue' },
+    pricing: { published: true, season: '2026/2027', membership: [{ name: 'Adulte', price: 180 }] },
+    contact: { published: true, address_street: '1 rue du Court', address_postal_code: '82100', address_city: 'Moissac', email: 'club@example.test' },
+  } });
+  const confirm = dom.window.confirm;
+  dom.window.confirm = () => { throw new Error('no window.confirm'); };
+  const unmount = await mount();
+  try {
+    assert.match(text(), /Votre site apparaîtra dans les résultats de recherche\. Vous pourrez le refermer à tout moment\./);
+    await click('Ouvrir à Google');
+    assert.deepEqual(log.filter(([, n]) => n === 'club_set_site_published').at(-1)[2], { p_club: CLUB, p_published: true });
+    assert.equal(document.querySelector('#site-publication-title').textContent, 'Visible sur Google');
+    await click('Refermer à Google');
+    assert.deepEqual(log.filter(([, n]) => n === 'club_set_site_published').at(-1)[2], { p_club: CLUB, p_published: false });
+    assert.equal(document.querySelector('#site-publication-title').textContent, 'Visible par lien · pas encore sur Google');
+  } finally { dom.window.confirm = confirm; await unmount(); }
+});

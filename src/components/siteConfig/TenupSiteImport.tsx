@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { siteGaps } from '../../../shared/siteReadiness.mjs';
+import SiteGapLinks from './SiteGapLinks';
 import { normalizeTenupClubProfileUrl } from '../../../shared/tenupSite.mjs';
 import type { ClubConfig } from '../../lib/clubConfig';
 import { saveClubConfigGroup } from '../../lib/clubConfigWrite';
@@ -180,8 +181,8 @@ export default function TenupSiteImport({ clubId, config, onSaved }: {
               <h2 id="tenup-site-title" className="m-0 text-base font-semibold">{filled} champ{filled > 1 ? 's' : ''} rempli{filled > 1 ? 's' : ''} depuis Ten’Up</h2>
               <p className="m-0 mt-0.5 text-sm text-muted-foreground">
                 {siteGaps(config).length
-                  ? `Il manque encore : ${siteGaps(config).join(', ')}. Complétez-les ci-dessous ou dans les écrans du site vitrine.`
-                  : 'Votre site est complet : vous pouvez le publier avec « Publier le site ».'}
+                  ? <>Pour ouvrir votre site à Google, il manque encore <SiteGapLinks gaps={siteGaps(config)} />.</>
+                  : 'Votre site est complet : vous pouvez l’ouvrir à Google.'}
               </p>
               {/* Brief admin du site, PR1 : l'accueil, les tarifs et les partenaires ont quitté
                   cette page ; l'import remplit les deux premiers. */}
@@ -211,7 +212,7 @@ export default function TenupSiteImport({ clubId, config, onSaved }: {
               )}
             </div>
             {!siteGaps(config).length && (
-              <button type="button" className={primary} onClick={() => document.getElementById('site-publication-title')?.scrollIntoView({ block: 'center' })}>Publier le site</button>
+              <button type="button" className={primary} onClick={() => document.getElementById('site-publication-title')?.scrollIntoView({ block: 'center' })}>Ouvrir à Google</button>
             )}
             {rereadLink}
           </div>

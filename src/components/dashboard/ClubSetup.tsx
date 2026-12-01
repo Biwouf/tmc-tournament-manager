@@ -6,14 +6,14 @@ import { useClubRole } from '../../contexts/ClubRoleContext';
 import { useSitePublication } from '../../hooks/useSitePublication';
 import type { ClubConfig } from '../../lib/clubConfig';
 import { listClubMembers } from '../../lib/clubMembers';
-import { clubAppHost, clubSiteHost, markAppShared } from '../../lib/firstSteps';
+import { clubAppHost, markAppShared } from '../../lib/firstSteps';
 import { extraPanelPath, missingSiteExtras } from '../../lib/siteExtras';
 import {
   checklistComplete, checklistItems, checklistProgress, eligibleForChecklist, firstStepPath,
   passwordState, trialBanner, type ChecklistItem,
 } from '../../lib/dashboardChecklist';
-import Modal from './Modal';
 import PasswordDialog from './PasswordDialog';
+import SiteGapLinks from '../siteConfig/SiteGapLinks';
 
 const AppShareDialog = lazy(() => import('./AppShareDialog'));
 
@@ -51,7 +51,7 @@ function Eligible({ club, config, reloadConfig }: { club: Club; config: ClubConf
   const { published, setSitePublished } = useSitePublication(club);
   const [team, setTeam] = useState<boolean | null>(null);
   const [passwordSet, setPasswordSet] = useState<boolean | null>(null);
-  const [dialog, setDialog] = useState<'publish' | 'password' | 'share' | null>(null);
+  const [dialog, setDialog] = useState<'password' | 'share' | null>(null);
   const [collapsed, setCollapsed] = useState(() => readCollapsed(club.id));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -85,10 +85,8 @@ function Eligible({ club, config, reloadConfig }: { club: Club; config: ClubConf
   };
   const publish = async () => {
     setBusy(true);
-    const problem = await setSitePublished(true);
+    setError(await setSitePublished(true));
     setBusy(false);
-    setError(problem);
-    if (!problem) setDialog(null);
   };
   const share = () => {
     setDialog('share');
@@ -103,8 +101,10 @@ function Eligible({ club, config, reloadConfig }: { club: Club; config: ClubConf
     if (item.done) return null;
     const style = item.id === current ? primary : secondary;
     if (item.id === 'site') return <Link to="/admin/site" className={style}>Compléter</Link>;
+    // Réversible (« Refermer à Google » dans Site et identité) : pas de fenêtre de confirmation.
+    // Tant que le site est incomplet, c'est la ligne « Compléter » qui porte l'action.
     if (item.id === 'publish') {
-      return <button type="button" className={style} disabled={!siteReady} aria-describedby={siteReady ? undefined : 'checklist-publish-hint'} onClick={() => { setError(null); setDialog('publish'); }}>Publier le site</button>;
+      return siteReady && <button type="button" className={style} disabled={busy} onClick={publish}>{busy ? 'Ouverture…' : 'Ouvrir à Google'}</button>;
     }
     if (item.id === 'team') return <Link to="/admin/members" className={style}>Inviter</Link>;
     if (item.id === 'share') return <button type="button" className={style} onClick={share}>Partager</button>;
@@ -147,10 +147,15 @@ function Eligible({ club, config, reloadConfig }: { club: Club; config: ClubConf
                     <p className={`m-0 font-semibold ${item.done ? 'text-muted-foreground line-through decoration-1' : 'text-card-foreground'}`}>
                       {item.title}{item.optional && <span className="ml-2 text-xs font-normal text-muted-foreground">facultatif</span>}
                     </p>
-                    <p className="m-0 mt-0.5 text-sm text-muted-foreground">{item.detail}</p>
-                    {item.id === 'publish' && !item.done && !siteReady && (
-                      <p id="checklist-publish-hint" className="m-0 mt-0.5 text-sm text-muted-foreground">Complétez d’abord votre site.</p>
+                    <p className="m-0 mt-0.5 text-sm text-muted-foreground">
+                      {item.gaps?.length ? <>Il manque <SiteGapLinks gaps={item.gaps} />.</> : item.detail}
+                    </p>
+                    {item.id === 'publish' && !item.done && siteReady && !config.settings.search_indexing && (
+                      <p className="m-0 mt-0.5 text-sm text-amber-800">
+                        Le référencement est désactivé dans « Affichage des sections » : Google ne le montrera pas tant que vous ne l’autorisez pas.
+                      </p>
                     )}
+                    {item.id === 'publish' && error && <p role="alert" className="m-0 mt-0.5 text-sm text-destructive">{error}</p>}
                   </div>
                   {!item.done && <div className="col-start-2 sm:col-start-3">{action(item)}</div>}
                 </li>
@@ -163,30 +168,6 @@ function Eligible({ club, config, reloadConfig }: { club: Club; config: ClubConf
         </section>
       )}
 
-      {dialog === 'publish' && (
-        <Modal title="Publier le site ?" onClose={() => setDialog(null)}>
-          <p className="mb-4 text-sm text-muted-foreground">
-            Votre site devient visible des moteurs de recherche : Google pourra le proposer à ceux qui
-            cherchent un club. Vous pourrez le dépublier à tout moment depuis « Configuration du site ».
-          </p>
-          <p className="mb-4 text-sm">
-            <a href={`https://${clubSiteHost(club.slug)}`} target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline-offset-2 hover:underline">
-              Voir le site avant de le publier<span className="sr-only"> (nouvel onglet)</span><span aria-hidden> ↗</span>
-            </a>
-          </p>
-          {!config.settings.search_indexing && (
-            <p className="mb-4 text-sm text-amber-800">
-              Le référencement est désactivé dans « Configuration du site » : le site restera invisible tant
-              que vous ne l’autorisez pas.
-            </p>
-          )}
-          {error && <p role="alert" className="mb-4 text-sm text-destructive">{error}</p>}
-          <div className="flex flex-wrap justify-end gap-2">
-            <button type="button" className={secondary} onClick={() => setDialog(null)}>Annuler</button>
-            <button type="button" className={primary} disabled={busy} onClick={publish}>{busy ? 'Publication…' : 'Publier'}</button>
-          </div>
-        </Modal>
-      )}
       {dialog === 'password' && <PasswordDialog onClose={() => setDialog(null)} onDone={() => { setPasswordSet(true); setDialog(null); }} />}
       {dialog === 'share' && (
         <Suspense fallback={null}>

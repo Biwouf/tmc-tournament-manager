@@ -44,11 +44,9 @@ export type FirstStep = {
   Component: ComponentType<StepProps>;
   /** L'aperçu à droite : l'onglet de la PWA concerné par l'étape. */
   Preview: ComponentType<StepPreviewProps>;
-  /** À droite de l'étape, à la place de l'aperçu (écran final : « à découvrir »). */
-  Side?: ComponentType<Pick<StepProps, 'finish'>>;
   /** Récapitulatif de l'écran final. */
   recap?: { done: string; todo: string };
-  /** Écran de fin : absent du décompte « Étape X sur N ». */
+  /** Écran de fin : absent du décompte « Étape X sur N », seul sur sa colonne (pas d'aperçu). */
   final?: boolean;
 };
 
@@ -78,7 +76,7 @@ export default function FirstStepsFlow({ club, config, steps, initialStepId }: {
   const step = steps[index];
   const progress = stepProgress(steps, index);
   const nextStep = steps[index + 1];
-  const { Component, Preview, Side } = step;
+  const { Component, Preview } = step;
   const name = config.brand.name || club.name;
   const data: PreviewData = { name, city: config.brand.city, slug: club.slug, color: config.brand.color ?? '', logo: config.brand.logo || null, photo: config.home.hero_image || null };
 
@@ -141,7 +139,7 @@ export default function FirstStepsFlow({ club, config, steps, initialStepId }: {
           <div aria-hidden="true" className="fs-bar"><div style={{ width: `${progress.percent}%` }} /></div>
         </nav>
 
-        <div className="fs-layout">
+        <div className={step.final ? 'fs-layout fs-layout-single' : 'fs-layout'}>
           <section ref={card} className="fs-card fs-step" aria-live="polite">
             <Component
               key={step.id}
@@ -163,14 +161,14 @@ export default function FirstStepsFlow({ club, config, steps, initialStepId }: {
             )}
           </section>
 
-          {Side
-            ? <Side finish={finish} />
-            : <section className={`fs-stage${previewOpen ? ' open' : ''}`} aria-label="Aperçu de l'app">
+          {!step.final && (
+              <section className={`fs-stage${previewOpen ? ' open' : ''}`} aria-label="Aperçu de l'app">
                 <button type="button" className="fs-btn fs-btn-o fs-preview-toggle" aria-expanded={previewOpen} aria-controls="fs-preview" onClick={() => setPreviewOpen((open) => !open)}>
                   {previewOpen ? 'Masquer l’aperçu' : 'Voir l’aperçu'}
                 </button>
                 <div id="fs-preview" className="fs-phone"><Preview club={club} data={data} version={version} /></div>
-              </section>}
+              </section>
+          )}
         </div>
       </main>
     </div>

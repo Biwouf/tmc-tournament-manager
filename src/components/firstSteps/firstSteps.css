@@ -52,6 +52,7 @@
 
 /* Étape */
 .fs-layout { display: grid; grid-template-columns: minmax(0, 440px) minmax(0, 1fr); gap: 28px; align-items: start; }
+.fs-layout-single { grid-template-columns: minmax(0, 560px); justify-content: center; }
 .fs-card { background: #fff; border: 1px solid var(--line); border-radius: 14px; }
 .fs-step { padding: 26px; display: flex; flex-direction: column; align-items: stretch; gap: 16px; }
 .fs-step > .fs-btn { align-self: flex-start; }

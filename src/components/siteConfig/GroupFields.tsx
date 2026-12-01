@@ -21,6 +21,7 @@ import {
 import { BoolField, FieldError, ImageField, LogoVariantSwitch, ScalarField } from './SiteConfigFields';
 import { entryPath, type PendingFiles, type useGroupEditor } from './useGroupEditor';
 import PartnersList from './PartnersList';
+import { isIndexingField } from '../../lib/siteScreens';
 
 type Editor = ReturnType<typeof useGroupEditor>;
 
@@ -106,6 +107,9 @@ export default function GroupFields({
       );
     }
     const error = fieldErrors[item.key] ?? fieldErrors[focalKey(item.key)];
+    // Au niveau du groupe, le ⬤ n'est qu'un repère (non bloquant) : on ne le montre que sur ce
+    // qu'exige l'ouverture du site à Google. Dans une entrée de liste, il bloque et reste affiché.
+    const marked = { ...item, required: isIndexingField(group.key, item.key) };
     const field =
       item.type === 'bool' ? (
         <BoolField
@@ -117,7 +121,7 @@ export default function GroupFields({
         />
       ) : item.type === 'image' ? (
         <ImageField
-          spec={item}
+          spec={marked}
           value={(value[item.key] as string) ?? ''}
           file={files[item.key] ?? null}
           // `asFocal` et non un cast : après un enregistrement, l'état porte la SORTIE
@@ -132,7 +136,7 @@ export default function GroupFields({
         />
       ) : (
         <ScalarField
-          spec={item}
+          spec={marked}
           value={(value[item.key] as string) ?? ''}
           onChange={(fieldValue) => edit((prev) => ({ ...prev, [item.key]: fieldValue }))}
           error={error}

@@ -35,15 +35,14 @@ export default function FinalStep({ club, state, steps, finish }: StepProps) {
       </div>
     </div>
     <div className="fs-todo">
-      <span className="fs-label">Pour finir d’installer le club</span>
-      <span className="fs-note">Prochaine étape : l’aperçu de votre site, à relire avant de le publier, puis votre bureau. Tout est dans la checklist du tableau de bord.</span>
+      <span className="fs-note">Votre site est déjà en ligne. Relisez-le en 2 minutes depuis le tableau de bord.</span>
     </div>
     <FinishButton finish={finish} />
   </>;
 }
 
 /** « Finir l'installation » : clôt les premiers pas (`finished_at`) et ouvre le tableau de bord,
- *  où la checklist attend. Présent sous l'étape et dans la carte « Et plus encore ». */
+ *  où la checklist attend. Le seul bouton de l'écran final. */
 function FinishButton({ finish }: Pick<StepProps, 'finish'>) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -58,7 +57,9 @@ function FinishButton({ finish }: Pick<StepProps, 'finish'>) {
   </>;
 }
 
-/** « Et ce n'est que l'échauffement » : des liens vers les pages du BO. */
+/** « Et ce n'est que l'échauffement » : des liens vers les pages du BO. Retiré de l'écran final
+ *  (brief fin d'onboarding, D1) ; rendu nulle part en attendant son déplacement en bas du tableau
+ *  de bord, une fois la checklist terminée (commit 4 du brief). */
 export function Discover({ finish }: Pick<StepProps, 'finish'>) {
   return (
     <section className="fs-discover" aria-labelledby="fs-discover-title">

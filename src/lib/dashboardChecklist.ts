@@ -7,6 +7,7 @@ import type { Club } from '../contexts/ClubContext';
 import type { ClubRole } from '../contexts/ClubRoleContext';
 import { trialDaysLeft, trialLabel } from './firstSteps';
 import { missingSiteExtras } from './siteExtras';
+import { siteGapLink } from './siteScreens';
 
 /** Clubs self-serve (essai ou abonnés), ouverts par un admin, hors support. Rien pour `internal`. */
 export function eligibleForChecklist(club: Club | null, role: ClubRole | null, isSupport: boolean): boolean {
@@ -47,6 +48,8 @@ export type ChecklistItem = {
   done: boolean;
   /** Facultatif : hors compteur, ne retient pas la carte. */
   optional?: boolean;
+  /** Manques du site (`siteGaps`), que l'écran rend en liens vers l'écran qui les comble. */
+  gaps?: string[];
 };
 
 export type ChecklistFacts = {
@@ -74,14 +77,17 @@ export function checklistItems({ config, sitePublished, team, passwordSet }: Che
     },
     ...reminders.filter((item) => item.id !== 'step:actu'),
     {
-      id: 'site', title: 'Compléter votre site', done: gaps.length === 0,
-      detail: gaps.length ? `Il manque : ${list(gaps)}.` : 'Accueil, tarifs et contact sont prêts.',
+      id: 'site', title: 'Compléter votre site', done: gaps.length === 0, gaps,
+      detail: gaps.length ? `Il manque : ${list(gaps.map((gap) => siteGapLink(gap).label))}.` : 'Accueil, tarifs et contact sont prêts.',
     },
     {
-      id: 'publish', title: 'Publier le site', done: sitePublished,
+      // Le site est en ligne dès l'inscription (`noindex`) : cette ligne n'ouvre que Google.
+      id: 'publish', title: 'Ouvrir votre site à Google', done: sitePublished,
       detail: sitePublished
-        ? 'Votre site est ouvert aux moteurs de recherche.'
-        : 'Il reste invisible des moteurs de recherche tant que vous ne l’ouvrez pas.',
+        ? 'Votre site est visible sur Google.'
+        : gaps.length
+          ? 'Il est déjà en ligne pour qui a le lien. Complétez-le d’abord pour l’ouvrir à Google.'
+          : 'Votre site apparaîtra dans les résultats de recherche. Vous pourrez le refermer à tout moment.',
     },
     {
       id: 'team', title: 'Inviter votre bureau', done: team === true,
