@@ -80,6 +80,8 @@ const { siteUrlFor } = load(resolve(project, 'src/lib/siteScreens.ts'));
 const flush = () => act(async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0)); });
 const text = () => document.body.textContent;
 const button = (name) => [...document.querySelectorAll('button')].find((b) => b.textContent.trim().startsWith(name));
+/** Bouton d'ajout, précédé d'un « + » décoratif. */
+const addButtonNamed = (name) => [...document.querySelectorAll('button')].find((b) => b.textContent.replace(/^\+\s*/, '') === name);
 // Comme au clavier : le bouton a le focus quand on l'active.
 const click = async (element) => { assert.ok(element); element.focus(); await act(async () => element.click()); await flush(); };
 const h1 = () => document.querySelector('h1');
@@ -176,9 +178,9 @@ test('Annuler remet l’état publié, « Rétablir » rend la saisie ; Publier 
 test('Tarifs : erreur sous le champ, liée, focus dessus, résumé dans la barre ; un échec réseau ne perd rien', async () => {
   const view = await mount(['/admin/site/tarifs'], PRICING);
   try {
-    const price = labelled('Prix — formule n° 1');
+    const price = labelled('Prix — Loisir');
     assert.ok(price, 'price field');
-    assert.ok(button('Ajouter une formule'), 'feminine article');
+    assert.ok(addButtonNamed('Ajouter une formule'), 'feminine article');
     assert.match(document.title, /^Tarifs · /);
     await type(price, 'deux cents');
     await click(button('Publier'));
@@ -261,7 +263,7 @@ test('menu : groupe « Site vitrine », « Site et identité » actif sur /admin
 test('une valeur remise à l’identique n’est pas une modification : ni barre, ni garde', async () => {
   const view = await mount(['/admin/site/tarifs'], PRICING);
   try {
-    const price = labelled('Prix — formule n° 1');
+    const price = labelled('Prix — Loisir');
     await type(price, '999');
     assert.match(text(), /1 modification non publiée/);
     await type(price, '210');
@@ -430,5 +432,200 @@ test('logo : réduit à 480 px de large, même format ; SVG et image étroite te
     delete globalThis.createImageBitmap;
     delete canvas.getContext;
     delete canvas.toBlob;
+  }
+});
+
+// ── Brief admin du site, PR3 : écran Tarifs en tableau éditable ───────────────────────────────
+
+const GRID = {
+  pricing: {
+    page_title: 'Nos tarifs',
+    season: '2026 / 2027',
+    lessons: [
+      { name: 'Mini-tennis', subtitle: '5/6 ans', frequency: '1h / semaine', price: 150 },
+      { name: 'Loisir', subtitle: '7 / 11 ans', price: 230 },
+      { name: 'Loisir', subtitle: '12 / 18 ans', price: 250 },
+    ],
+    membership: [{ name: 'Adultes', price: 175 }],
+    other_fees: [{ label: 'Location court', price: '15 € / h' }],
+  },
+};
+const { normalizeAmount } = load(resolve(project, 'src/lib/amount.ts'));
+const key = async (element, k, init = {}) => {
+  await act(async () => element.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...init })));
+  await flush();
+};
+const lessonPrices = () => [...document.querySelectorAll('table')][0].querySelectorAll('input[aria-label^="Prix — "]');
+/** « Annuler » du toast de suppression (la barre a aussi son « Annuler »). */
+const undoDeletion = (name) => [...document.querySelectorAll('button')].find((b) => b.textContent === 'Annuler' && b.parentElement.textContent.includes(`« ${name} » supprimée`));
+const menuItem = (name) => [...document.querySelectorAll('[role="menuitem"]')].find((b) => b.textContent === name);
+
+test('Tarifs : trois tableaux natifs, en-têtes de colonne, noms « colonne — ligne », « / an » seulement dans l’aide', async () => {
+  const view = await mount(['/admin/site/tarifs'], GRID);
+  try {
+    const tables = [...document.querySelectorAll('table')];
+    assert.deepEqual(tables.map((t) => t.querySelector('caption').textContent),
+      ['Formules avec cours', 'Formules d’adhésion', 'Autres frais et prestations']);
+    assert.equal(document.querySelector('[role="grid"]'), null);
+    assert.deepEqual([...tables[0].querySelectorAll('th[scope="col"]')].map((th) => th.textContent),
+      ['Nom', 'Sous-titre', 'Fréquence', 'Prix (€)', 'Public concerné', 'Actions']);
+    assert.deepEqual([...tables[2].querySelectorAll('th[scope="col"]')].map((th) => th.textContent),
+      ['Libellé', 'Tarif (texte libre)', 'Actions']);
+    assert.ok(labelled('Prix — Loisir 7 / 11 ans'));
+    assert.ok(labelled('Fréquence — Mini-tennis 5/6 ans'));
+    assert.ok(labelled('Tarif (texte libre) — Location court'));
+    assert.equal(labelled('Prix — Mini-tennis 5/6 ans').value, '150');
+    for (const table of tables) assert.doesNotMatch(table.textContent, /\/ an/);
+    assert.match(text(), /Prix en euros par an : « \/ an » est ajouté par le site/);
+    assert.equal(document.querySelectorAll('input[value="2026 / 2027"]').length, 1, 'one season field');
+    const banner = [...document.querySelectorAll('details')].find((d) => d.querySelector('summary').textContent === 'Bandeau d’inscription');
+    assert.equal(banner.open, false, 'collapsed');
+    assert.ok([...document.querySelectorAll('details summary')].some((s) => s.textContent.startsWith('Avancé')));
+  } finally { await view.unmount(); }
+});
+
+test('Tarifs : Entrée / ↓ descendent dans la colonne, Maj+Entrée / ↑ remontent, contenu sélectionné ; rien sur la dernière ligne', async () => {
+  const view = await mount(['/admin/site/tarifs'], GRID);
+  try {
+    const [p1, p2, p3] = lessonPrices();
+    p1.focus();
+    await key(p1, 'Enter');
+    assert.ok(document.activeElement === p2, 'Entrée : ligne suivante, même colonne');
+    assert.equal(p2.selectionStart, 0);
+    assert.equal(p2.selectionEnd, p2.value.length, 'content selected on keyboard arrival');
+    await key(p2, 'ArrowDown');
+    assert.ok(document.activeElement === p3);
+    await key(p3, 'Enter');
+    assert.ok(document.activeElement === p3, 'Entrée sur la dernière ligne : rien');
+    assert.equal(lessonPrices().length, 3, 'no row added');
+    await key(p3, 'Enter', { shiftKey: true });
+    assert.ok(document.activeElement === p2, 'Maj+Entrée : ligne précédente');
+    await key(p2, 'ArrowUp');
+    assert.ok(document.activeElement === p1);
+    // Tab reste natif : l'ordre de lecture est celui du DOM, cellule après cellule.
+    const cells = [...document.querySelectorAll('table')[0].querySelectorAll('tbody tr:first-child input')];
+    assert.deepEqual(cells.map((c) => c.getAttribute('aria-label').split(' — ')[0]), ['Nom', 'Sous-titre', 'Fréquence', 'Prix', 'Public concerné']);
+    assert.equal(document.querySelector('table [tabindex="-1"]'), null);
+  } finally { await view.unmount(); }
+});
+
+test('Tarifs : le prix accepte « 250 € », « 250,00 », « 1 200 » et devient un entier en quittant la cellule', async () => {
+  assert.equal(normalizeAmount('250'), '250');
+  assert.equal(normalizeAmount('250 €'), '250');
+  assert.equal(normalizeAmount('250€'), '250');
+  assert.equal(normalizeAmount('250,00'), '250');
+  assert.equal(normalizeAmount(' 1 200 '), '1200');
+  assert.equal(normalizeAmount('295,50'), '295.5', 'real decimals are kept, never rounded');
+  assert.equal(normalizeAmount('250 euros'), '250 euros', 'not an amount: left for validation');
+  assert.equal(normalizeAmount(''), '');
+  const view = await mount(['/admin/site/tarifs'], GRID);
+  try {
+    const price = labelled('Prix — Mini-tennis 5/6 ans');
+    price.focus();
+    await type(price, '155,00 €');
+    await act(async () => price.blur());
+    assert.equal(price.value, '155');
+    const fee = labelled('Tarif (texte libre) — Location court');
+    fee.focus();
+    await type(fee, '16 € / h');
+    await act(async () => fee.blur());
+    assert.equal(fee.value, '16 € / h', 'other fees stay free text');
+    assert.match(price.className, /bg-primary\/5/, 'modified cell is tinted');
+    assert.doesNotMatch(labelled('Prix — Loisir 7 / 11 ans').className, /bg-primary\/5/);
+    await click(button('Publier'));
+    assert.equal(stored.pricing.lessons[0].price, 155);
+  } finally { await view.unmount(); }
+});
+
+test('Tarifs : une valeur non numérique est signalée sous la cellule, liée, focus dessus, résumé dans la barre', async () => {
+  const view = await mount(['/admin/site/tarifs'], GRID);
+  try {
+    const price = labelled('Prix — Loisir 12 / 18 ans');
+    await type(price, '250 euros');
+    await click(button('Publier'));
+    assert.equal(price.getAttribute('aria-invalid'), 'true');
+    const message = document.getElementById(price.getAttribute('aria-describedby'));
+    assert.equal(message.textContent, 'Chiffres seulement. Exemple : 250');
+    assert.ok(message.closest('td') === price.closest('td'), 'message under the cell');
+    assert.ok(document.activeElement === price);
+    assert.match(document.querySelector('[role="alert"]').textContent, /1 erreur à corriger avant de publier/);
+  } finally { await view.unmount(); }
+});
+
+test('Tarifs : menu ⋯ (Dupliquer, Monter, Descendre, Supprimer) ; « Supprimer la formule » se défait par « Annuler »', async () => {
+  const view = await mount(['/admin/site/tarifs'], GRID);
+  try {
+    const names = () => [...lessonPrices()].map((p) => p.getAttribute('aria-label').replace('Prix — ', ''));
+    const before = names();
+    await click(menuOf('« Mini-tennis »'));
+    assert.deepEqual([...document.querySelectorAll('[role="menuitem"]')].map((b) => b.textContent),
+      ['Dupliquer', 'Descendre d’une ligne', 'Supprimer la formule'], 'first row cannot move up');
+    assert.ok(document.activeElement === menuItem('Dupliquer'), 'focus on the first action');
+    await key(document.activeElement, 'ArrowDown');
+    assert.ok(document.activeElement === menuItem('Descendre d’une ligne'));
+    await key(document.activeElement, 'Escape');
+    assert.equal(document.querySelector('[role="menu"]'), null);
+    assert.ok(document.activeElement === menuOf('« Mini-tennis »'), 'Échap rend le focus au bouton');
+
+    await click(menuOf('« Mini-tennis »'));
+    await click(menuItem('Descendre d’une ligne'));
+    assert.deepEqual(names(), [before[1], before[0], before[2]]);
+    assert.ok(document.activeElement === document.querySelector('[data-row-menu="1"]'), 'focus follows the moved row');
+    await click(document.querySelector('[data-row-menu="1"]'));
+    await click(menuItem('Monter d’une ligne'));
+    assert.deepEqual(names(), before);
+    assert.equal(button('Publier'), undefined, 'back in place: no change');
+
+    await click(document.querySelector('[data-row-menu="0"]'));
+    await click(menuItem('Dupliquer'));
+    assert.equal(lessonPrices().length, 4);
+    assert.ok(document.activeElement === document.querySelector('[data-cell="1:0"]'), 'focus on the copy');
+    assert.equal(document.activeElement.value, 'Mini-tennis');
+
+    await click(document.querySelector('[data-row-menu="1"]'));
+    await click(menuItem('Supprimer la formule'));
+    assert.deepEqual(names(), before, 'the copy is gone');
+    await click(menuOf('« Loisir »'));
+    await click(menuItem('Supprimer la formule'));
+    assert.deepEqual(names(), [before[0], before[2]], 'removed at once');
+    assert.match(text(), /Formule « Loisir » supprimée/);
+    assert.match(text(), /modifications? non publiées?/);
+    await click(undoDeletion('Loisir'));
+    assert.deepEqual(names(), before, 'back at the same rank');
+    assert.equal(button('Publier'), undefined, 'nothing left to publish');
+    assert.ok(document.activeElement === document.querySelector('[data-row-menu="1"]'));
+  } finally { await view.unmount(); }
+});
+
+test('Tarifs : « Ajouter » en fin de tableau, focus sur la première cellule ; tableau vide = phrase + bouton', async () => {
+  const view = await mount(['/admin/site/tarifs'], { pricing: { lessons: [{ name: 'Loisir', price: 210 }] } });
+  try {
+    assert.match(text(), /Aucune adhésion\./);
+    await click(addButtonNamed('Ajouter une formule'));
+    assert.equal(lessonPrices().length, 2);
+    assert.ok(document.activeElement === document.querySelector('[data-cell="1:0"]'));
+    assert.equal(document.activeElement.getAttribute('aria-label'), 'Nom — ligne 2');
+    await click(addButtonNamed('Ajouter un frais'));
+    assert.ok(labelled('Libellé — ligne 1'));
+  } finally { await view.unmount(); }
+});
+
+test('Tarifs mobile : une carte par formule, quatre champs par deux, « … N autres formules » replié', async () => {
+  const matchMedia = dom.window.matchMedia;
+  dom.window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  const lessons = Array.from({ length: 7 }, (_, i) => ({ name: `Formule ${i + 1}`, price: 100 + i }));
+  const view = await mount(['/admin/site/tarifs'], { pricing: { lessons } });
+  try {
+    assert.equal(document.querySelector('table'), null);
+    const cards = document.querySelectorAll('ul[aria-label="Formules avec cours"] > li');
+    assert.equal(cards.length, 4);
+    assert.equal(cards[0].querySelectorAll('.grid-cols-2 input').length, 4);
+    assert.ok(labelled('Prix — Formule 1'));
+    await click(button('… 3 autres formules'));
+    assert.equal(document.querySelectorAll('ul[aria-label="Formules avec cours"] > li').length, 7);
+    assert.match(addButtonNamed('Ajouter une formule').className, /min-h-11/);
+  } finally {
+    dom.window.matchMedia = matchMedia;
+    await view.unmount();
   }
 });
