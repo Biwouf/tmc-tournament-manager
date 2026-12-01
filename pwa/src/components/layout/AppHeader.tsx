@@ -5,6 +5,7 @@ import { useClub } from '../../contexts/ClubContext';
 import { useClubConfig } from '../../hooks/useClubConfig';
 import { useAuth } from '../../hooks/useAuth';
 import { useCourseContext } from '../../hooks/useCourses';
+import { usePendingInterviews } from '../../hooks/usePendingInterviews';
 import Avatar from '../Avatar';
 import { useAvatarUrls } from '../../hooks/useAvatarUrls';
 import { isMinor } from '../../lib/minor';
@@ -75,6 +76,10 @@ function AccountButton() {
   const profile = user ? context.data?.profile : null;
   const avatarPath = profile && isMinor(profile.birth_year) !== true ? profile.avatar_path : null;
   const photos = useAvatarUrls([avatarPath], 32);
+  // Pastille : interview d'après-match en attente (membres seulement, cache partagé avec la carte du Live).
+  const { clubId } = useClub();
+  const interviews = usePendingInterviews(clubId, user?.id ?? null, !!context.data?.is_member);
+  const waiting = interviews.data?.length ?? 0;
   if (loading) return null;
   const here = `${location.pathname}${location.search}`;
   if (!user) {
@@ -86,10 +91,13 @@ function AccountButton() {
     <button
       type="button"
       onClick={() => navigate(`/profil?returnTo=${encodeURIComponent(here)}`)}
-      aria-label="Mon compte"
-      className="flex h-11 w-11 items-center justify-center rounded-full active:opacity-70"
+      aria-label={waiting ? `Mon compte, ${waiting > 1 ? `${waiting} interviews` : 'une interview'} en attente` : 'Mon compte'}
+      className="relative flex h-11 w-11 items-center justify-center rounded-full active:opacity-70"
     >
       <Avatar size={32} person={person} src={avatarPath ? photos.get(avatarPath) : undefined} />
+      {waiting > 0 && (
+        <span aria-hidden="true" className="absolute right-1 top-1 h-3 w-3 rounded-full bg-primary ring-2 ring-background" />
+      )}
     </button>
   );
 }
