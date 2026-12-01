@@ -27,6 +27,12 @@ export function getTemplate<D extends VideoDomain>(domain: D, id?: string | null
   return t as VideoTemplate<D>;
 }
 
+/** Modèle à présélectionner : le défaut enregistré par le club s'il existe et est proposé à ce
+ *  visiteur (un modèle `preview` ne l'est qu'au super-admin), sinon le modèle par défaut du sujet. */
+export function defaultTemplateFor(domain: VideoDomain, saved: string | null | undefined, { superAdmin = false } = {}): string {
+  return listTemplates(domain, { superAdmin }).find((t) => t.id === saved)?.id ?? DEFAULT_TEMPLATE[domain];
+}
+
 /** Modèles proposés pour un sujet, dans l'ordre du registre ; `preview` pour le super-admin seul. */
 export function listTemplates<D extends VideoDomain>(domain: D, { superAdmin = false } = {}): VideoTemplate<D>[] {
   return TEMPLATES.filter((t) => t.domain === domain && (t.status === 'live' || superAdmin)) as VideoTemplate<D>[];

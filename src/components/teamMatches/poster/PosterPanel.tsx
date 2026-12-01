@@ -258,6 +258,7 @@ export default function PosterPanel({
             homeName={config.brand.city || config.brand.short_name || config.brand.name}
             fileName={`story-rencontres-${weekendFileDate(weekend)}`}
             exportRequest={videoRequest}
+            defaultTemplateId={config.videos.defaults.rencontres}
           />
         </div>
       )}

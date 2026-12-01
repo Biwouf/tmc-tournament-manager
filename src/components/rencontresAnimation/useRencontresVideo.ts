@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useClub } from '../../contexts/ClubContext';
 import { fetchLineup } from '../../lib/teamLineup';
 import type { TeamMatch, TeamMatchPlayer } from '../../types';
+import { opponentLogoUrls } from '../../videoTemplates/_kit/rencontres';
 import { getTemplate } from '../../videoTemplates/registry';
 import type { BaseTimeline } from '../../videoTemplates/types';
 import { ExportCancelled, useVideoExport } from '../videoExport/useVideoExport';
@@ -75,8 +76,10 @@ export function useRencontresVideo({ matches: rawMatches, partnerLogos, color, l
     () => ({ kicker: clubName.toLocaleUpperCase('fr-FR'), title: TITLE, homeName: homeName.toLocaleUpperCase('fr-FR') }),
     [clubName, homeName],
   );
+  // Logos des clubs adverses (`TeamMatch.opponentLogo`), un décodage par club.
+  const images = useMemo(() => opponentLogoUrls(rawMatches), [rawMatches]);
   const video = useVideoExport({
-    template, input, texts, partnerLogos, color, logo, logoInverse,
+    template, input, texts, partnerLogos, color, logo, logoInverse, images,
     options: { format: 'story', compo, partners: partnerLogos.length },
   });
 

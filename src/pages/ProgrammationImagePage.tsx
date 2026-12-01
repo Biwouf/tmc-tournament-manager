@@ -1147,6 +1147,7 @@ export default function ProgrammationImagePage({ hidden }: { hidden: boolean }) 
             clubSlug={club?.slug ?? 'club'}
             defaultTitle={events.find((ev) => ev.id === selectedEventId)?.titre ?? ''}
             exportRequest={videoRequest}
+            defaultTemplateId={config.videos.defaults.tournoi}
           />
         )}
       </main>

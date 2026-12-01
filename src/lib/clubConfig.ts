@@ -366,6 +366,21 @@ const postersSchema = z.object({
   team_match_backgrounds: z.array(posterBackgroundSchema).catch([]),
 });
 
+// ── videos.* — modèle de vidéo par défaut du club (bibliothèque de modèles, VT1) ─
+/**
+ * Un identifiant de modèle par sujet (`src/videoTemplates/registry.ts`), écrit par les sections
+ * vidéo de /medias quand un ADMIN exporte ou publie avec un autre modèle que le défaut enregistré
+ * (la RLS refuse l'écriture aux autres rôles : leur choix vaut pour la session). Un id inconnu ou
+ * retiré du registre retombe sur le modèle par défaut du sujet à la lecture (`defaultTemplateFor`).
+ * Pas une donnée de la vitrine ; lisible par `anon` comme le reste de `config`, rien de sensible.
+ */
+const videosSchema = z.object({
+  defaults: z
+    .object({ tournoi: optionalText, rencontres: optionalText })
+    .catch(() => ({}))
+    .default(() => ({})),
+});
+
 // ── onboarding.* — avancement des premiers pas d'un club self-serve (SaaS S5) ─
 /**
  * État EXPLICITE, jamais déduit des données : une actu supprimée ne rouvre pas le parcours.
@@ -420,6 +435,7 @@ export const clubConfigSchema = z.object({
   onboarding: onboardingSchema
     .catch(() => onboardingSchema.parse({}))
     .default(() => onboardingSchema.parse({})),
+  videos: videosSchema.catch(() => videosSchema.parse({})).default(() => videosSchema.parse({})),
 });
 
 export type ClubConfig = z.infer<typeof clubConfigSchema>;

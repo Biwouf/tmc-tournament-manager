@@ -2,7 +2,7 @@
 // parties de story du modèle, polices, logos décodés, détection de l'encodeur, export MP4 avec
 // progression et annulation. Le sujet (données, textes, compo) est préparé par l'appelant :
 // `ProgrammeAnimationSection` pour le tournoi, `useRencontresVideo` pour les rencontres.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FrameAssets } from '../../videoTemplates/_kit/draw';
 import { loadAnimationFonts } from '../../videoTemplates/_kit/fonts';
 import { animationPalette } from '../../videoTemplates/_kit/palette';
@@ -23,9 +23,12 @@ export type VideoExportInput<D extends VideoDomain> = {
   color: string;
   logo: string;
   logoInverse: string;
+  /** Images propres au sujet (logos adverses), décodées une fois par URL dans `assets.images`.
+   *  Un échec de chargement laisse l'URL absente : le modèle passe en repli. */
+  images?: string[];
 };
 
-export function useVideoExport<D extends VideoDomain>({ template, input, options, texts, partnerLogos, color, logo, logoInverse }: VideoExportInput<D>) {
+export function useVideoExport<D extends VideoDomain>({ template, input, options, texts, partnerLogos, color, logo, logoInverse, images = [] }: VideoExportInput<D>) {
   const [assets, setAssets] = useState<FrameAssets | null>(null);
   const [fontsReady, setFontsReady] = useState(false);
   const [encoderOk, setEncoderOk] = useState<boolean | null>(null);
@@ -43,22 +46,35 @@ export function useVideoExport<D extends VideoDomain>({ template, input, options
   );
   const palette = useMemo(() => animationPalette(color), [color]);
 
+  // Vignettes du sélecteur : chaque modèle du sujet, mêmes données et mêmes réglages (format et
+  // compo ramenés à ce que le modèle propose), figé sur son `posterTime`.
+  const timelineOf = useCallback(
+    (t: VideoTemplate<D>) => t.buildTimeline(input, { format: t.formats.includes(format) ? format : t.formats[0], compo: compo && t.compo, partners }),
+    [input, format, compo, partners],
+  );
+
   useEffect(() => {
     // Polices en échec : on dessine quand même, en police de repli.
     loadAnimationFonts().finally(() => setFontsReady(true));
   }, []);
 
   const partnersKey = partnerLogos.join('\n');
+  const imagesKey = [...new Set(images.filter(Boolean))].join('\n');
   useEffect(() => {
     let alive = true;
     (async () => {
-      const [l, li, ...bitmaps] = await Promise.all([toBitmap(logo), toBitmap(logoInverse), ...partnersKey.split('\n').filter(Boolean).map(toBitmap)]);
-      if (alive) setAssets({ logo: l, logoOnDark: li, partners: bitmaps.filter((p): p is ImageBitmap => !!p) });
+      const urls = imagesKey.split('\n').filter(Boolean);
+      const [l, li, decoded, ...bitmaps] = await Promise.all([
+        toBitmap(logo), toBitmap(logoInverse), Promise.all(urls.map(toBitmap)), ...partnersKey.split('\n').filter(Boolean).map(toBitmap),
+      ]);
+      const byUrl: Record<string, ImageBitmap> = {};
+      urls.forEach((u, i) => { if (decoded[i]) byUrl[u] = decoded[i]!; });
+      if (alive) setAssets({ logo: l, logoOnDark: li, partners: bitmaps.filter((p): p is ImageBitmap => !!p), images: byUrl });
     })();
     return () => {
       alive = false;
     };
-  }, [logo, logoInverse, partnersKey]);
+  }, [logo, logoInverse, partnersKey, imagesKey]);
 
   useEffect(() => {
     let alive = true;
@@ -109,8 +125,15 @@ export function useVideoExport<D extends VideoDomain>({ template, input, options
     });
   }
 
+  const drawPoster = useMemo(
+    () => (assets && fontsReady
+      ? (t: VideoTemplate<D>, g: CanvasRenderingContext2D, ttl: BaseTimeline) => t.render(g, ttl, t.posterTime(ttl), palette, texts, assets)
+      : null),
+    [assets, fontsReady, palette, texts],
+  );
+
   return {
-    template, tl, storyParts, palette, texts, assets, fontsReady, encoderOk,
+    template, tl, storyParts, palette, texts, assets, fontsReady, encoderOk, thumbs: { timelineOf, draw: drawPoster },
     exporting, progress, exportError, setExportError,
     canExport: !!assets && fontsReady && encoderOk === true && !exporting,
     encode, run, download,

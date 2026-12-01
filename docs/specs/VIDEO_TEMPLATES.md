@@ -1,6 +1,6 @@
 # Bibliothèque de modèles vidéo
 
-> Statut : **VT0 livré** (01/12/2026, branche `feat/video-templates-vt0`) ; VT1 à faire. Module concerné : section « Visuels » du BO
+> Statut : **VT0** (PR #303) et **VT1** (sélecteur, défaut du club, 3 modèles de rencontres en `preview`, 02/12/2026) livrés ; reste la validation des 3 modèles puis leur passage en `live`, et les logos adverses côté données. Module concerné : section « Visuels » du BO
 > (`/medias`, types Tournoi et Matchs par équipe) et premiers pas (`AffichesStep`).
 > Specs liées : `GEN_PROG.md` (affiches et stories actuelles), `MULTI_TENANT.md` §6.1 (config club).
 
@@ -185,7 +185,7 @@ primitive doit évoluer, on ajoute une option, ou on la copie dans le modèle.
 ## 6. Défaut du club
 
 Nouvelle clé **additive** dans `club_settings.config`, déclarée dans `src/lib/clubConfig.ts` (lecture
-tolérante) et `src/lib/clubConfigWrite.ts` (écriture stricte) :
+tolérante, avec sa copie `web/src/lib/clubConfig.ts`) :
 
 ```ts
 videos: { defaults: { tournoi?: string; rencontres?: string } }
@@ -193,10 +193,15 @@ videos: { defaults: { tournoi?: string; rencontres?: string } }
 
 - **Pas de migration** : comme les autres groupes, `config = '{}'` reste le cas nominal, et
   `CLUB_CONFIG_VERSION` ne change pas.
-- **Lecture** : `config.videos.defaults[domain]`. Si la clé est absente ou si l'id est inconnu du
-  registre, on prend `DEFAULT_TEMPLATE[domain]`.
-- **Écriture** : à l'**export ou à la publication** d'une vidéo (pas à chaque clic dans le sélecteur),
-  si le modèle diffère du défaut enregistré. L'écriture passe par `saveClubConfigGroup('videos', …)`.
+- **Lecture** : `defaultTemplateFor(domain, config.videos.defaults[domain], { superAdmin })`. Si la
+  clé est absente, si l'id est inconnu du registre, ou si le modèle est en `preview` et que le visiteur
+  n'est pas super-admin, on prend `DEFAULT_TEMPLATE[domain]`. Les premiers pas lisent ce défaut sans
+  jamais retenir un modèle `preview`.
+- **Écriture** (`useTemplateChoice.remember`) : au **lancement d'un export ou d'une publication**
+  (pas à chaque clic dans le sélecteur), si le modèle diffère du défaut enregistré et qu'il est `live`
+  (un modèle `preview` ne devient jamais le défaut : les admins ne le verraient pas). Elle passe par
+  `updateClubConfigKey(clubId, 'videos', …)`, qui relit la ligne brute et ne réécrit que cette clé ;
+  pas de schéma d'écriture strict, la valeur venant du registre et non d'une saisie.
 - ⚠️ **Droits.** `/medias` est ouvert à tout membre connecté, mais la RLS de `club_settings` ne permet
   l'`UPDATE` qu'à l'admin du club (et au super-admin). Le choix d'un membre **n'est donc pas enregistré** :
   l'écriture n'est même pas tentée, ce qui évite une erreur silencieuse. Seul le choix d'un admin
@@ -208,8 +213,8 @@ videos: { defaults: { tournoi?: string; rencontres?: string } }
 | PR | Contenu | Changement visible | Vérification |
 |---|---|---|---|
 | **VT0** ✅ | Contrat (`types.ts`), `_kit/`, registre, moteur piloté par `templateId`. Les deux modèles actuels deviennent `tournoi-classique` et `rencontres-classique`, avec un **rendu identique**. `useVideoExport` porte le moteur ; `useRencontresVideo` devient l'enveloppe du sujet rencontres, `ProgrammeAnimationSection` celle du tournoi. Mise à jour de `CODEBASE.md` et `GEN_PROG.md`. | Aucun | Les tests existants passent sans modification de leurs attentes. Fait : journal de **tous les appels de dessin** (contextes 2D et OffscreenCanvas, dégradés compris) sur 1 696 images (8 cas : story, carré, sans club, partie de story, rencontres avec et sans compo et partenaires ; 2 jeux de logos ; 2 couleurs), **identique** avant et après (1,9 M d'appels). Les pixels, eux, varient d'une passe à l'autre sur le même code (Chrome bascule le canvas entre GPU et CPU) : ils ne prouvent rien. Exporter un MP4 de chaque sujet et le publier en story sur DEV. |
-| **VT1** | `VideoTemplatePicker`, statut `preview`, groupe `config.videos` (lecture et écriture), défaut appliqué dans `/medias` et les premiers pas. | Aucun tant qu'il n'y a qu'un modèle par sujet | Tests de `clubConfig` (clé absente, id inconnu, écriture stricte). Un modèle de démonstration en `preview` dans une branche de test : visible du super-admin, invisible d'un admin. Défaut écrit par un admin, non écrit par un membre. |
-| **VT2+** | Un modèle par PR, d'abord en `preview`, puis passage en `live`. | Nouveau choix proposé | §5 |
+| **VT1** ✅ | `VideoTemplatePicker` (vignettes), `useTemplateChoice`, groupe `config.videos` (lecture et écriture), défaut appliqué dans `/medias` et les premiers pas. Fusionné avec la première livraison de modèles : **Affiche matchday**, **Court en caméra**, **Broadcast TV** (prototype validé du 28/11/2026, porté tel quel, cf. `GEN_PROG.md` « Modèles de la story ») en `preview`. `useVideoExport` décode les images propres au sujet (`images` → `assets.images`) pour les logos adverses. | Visible du super-admin seul tant que les 3 modèles sont en `preview` | `npm run test:video-templates` (registre, défaut, `config.videos`, contrat de chaque modèle) et `test:rencontres-templates` (11 tests du prototype). Appels de dessin des deux modèles classiques identiques à la référence. Export MP4 réel des 4 modèles de rencontres, avec et sans logos (dont une URL en 404), dans le worker. Sélecteur monté seul : vignettes et sélection. **Non vérifié** : `/medias` connecté, écriture du défaut par un admin, Safari. |
+| **Suite** | Passage des 3 modèles en `live` après validation (Chrome et Safari) ; logos adverses côté données (migration `logo_path`, worker Ten'Up, données des rencontres, `posterHelpers`) dans un chantier séparé. | Choix ouvert à tous les clubs | §5 |
 
 VT0 est la plus risquée : c'est un déplacement d'environ 3 500 lignes. On n'y change **aucune**
 logique de rendu. Les renommages de fichiers et la création du kit se font dans des commits séparés
