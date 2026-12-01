@@ -1,6 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { readMyPendingInterviews } from '../../lib/interviews';
+import { usePendingInterviews } from '../../hooks/usePendingInterviews';
 import './interviews.css';
 
 /**
@@ -8,11 +7,7 @@ import './interviews.css';
  * sur la page du live concerné (`matchId`), où mène la notification.
  */
 export default function InterviewInvite({ clubId, userId, matchId }: { clubId: string | null; userId: string | null; matchId?: string }) {
-  const pending = useQuery({
-    queryKey: ['interviews-pending', clubId, userId],
-    queryFn: () => readMyPendingInterviews(clubId!),
-    enabled: !!clubId && !!userId,
-  });
+  const pending = usePendingInterviews(clubId, userId);
   const list = (pending.data ?? []).filter((i) => !matchId || i.live_match_id === matchId);
   if (!list.length) return null;
   return (

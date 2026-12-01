@@ -139,7 +139,11 @@ affichée « expirée ».
   live et, pour le joueur concerné, sur la page du live terminé, au-dessus du récap (là où mène la
   notification), tant que l'interview est `pending` ou `ready`. Les joueurs sans push n'ont que
   ces signaux.
-- **Mon compte → « Mes interviews »** (`MyInterviews`, 01/12/2026, migration
+- **Pastille** sur le rond de compte de l'en-tête (`AppHeader`) tant qu'une interview attend une
+  réponse ; nom accessible « Mon compte, une interview en attente ». Même requête en cache que les
+  cartes (`usePendingInterviews`).
+- **Mon compte → « Mes interviews »** (`InterviewsSection` de `ProfilePage`, lignes `Row` comme le
+  reste de la page, pastille devant chaque demande en attente ; 01/12/2026, migration
   `2026120101_interview_my_list.sql`) : section affichée aux membres qui ont au moins une
   interview, sous « Profil joueur ». Les demandes en attente d'abord (« À répondre · encore 31 h »,
   « Répondre » → `/interviews/<id>`), puis les 5 dernières publiées (« Publiée le 18 nov. »,

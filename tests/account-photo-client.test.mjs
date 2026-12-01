@@ -621,3 +621,19 @@ test('P1-c : header, le rond de compte porte la photo (128 px) ; mineur en initi
     } finally { await page.close(); }
   }
 });
+
+test('interviews : pastille sur le rond de compte tant qu’une interview attend une réponse', async () => {
+  const mock = api({});
+  const rpc = mock.supabase.rpc;
+  mock.supabase.rpc = (name, args) => name === 'interview_my_pending'
+    ? (mock.calls.push({ name, args }), { abortSignal: async () => ({ data: [{ id: 'i1' }, { id: 'i2' }], error: null }) })
+    : rpc(name, args);
+  const page = await mount(mock, '/actu', 'components/layout/AppHeader.tsx');
+  try {
+    await flush();
+    const account = document.querySelector('button[aria-label="Mon compte, 2 interviews en attente"]');
+    assert.ok(account, 'accessible name tells how many interviews wait');
+    assert.ok(account.querySelector('span.rounded-full.bg-primary'), 'badge shown');
+    assert.deepEqual(mock.calls.filter((c) => c.name === 'interview_my_pending').map((c) => c.args), [{ p_club: 'club-a' }]);
+  } finally { await page.close(); }
+});
