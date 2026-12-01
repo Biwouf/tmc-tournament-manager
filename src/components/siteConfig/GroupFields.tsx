@@ -6,7 +6,9 @@
 //   - `page` : les écrans dédiés (Accueil du site, Tarifs, Partenaires), où chaque `section` de
 //     la spec devient une section titrée (`h2`, la page a son `h1`) dans sa propre carte, les
 //     champs courts vont par deux, et les erreurs s'affichent SOUS leur champ (`fieldErrors`).
-//     Une liste sans ordre (`unordered`, les partenaires) a son rendu compact : `PartnersList`.
+//     Une liste sans ordre (`unordered`, les partenaires) a son rendu compact : `PartnersList` ;
+//     une liste `table` (les tarifs) devient un tableau éditable : `TableList`. Une section
+//     `collapsed` est repliée (`<details>`).
 import { useId, type ReactNode } from 'react';
 import {
   asFocal,
@@ -21,6 +23,7 @@ import {
 import { BoolField, FieldError, ImageField, LogoVariantSwitch, ScalarField } from './SiteConfigFields';
 import { entryPath, type PendingFiles, type useGroupEditor } from './useGroupEditor';
 import PartnersList from './PartnersList';
+import TableList from './TableList';
 
 type Editor = ReturnType<typeof useGroupEditor>;
 
@@ -82,6 +85,9 @@ export default function GroupFields({
   const visible = items.filter((item) => !(item.kind === 'field' && item.advanced));
 
   const renderItem = (item: ItemSpec): ReactNode => {
+    if (item.kind === 'list' && item.table && variant === 'page') {
+      return <TableList list={item} editor={editor} fieldErrors={fieldErrors} />;
+    }
     if (item.kind === 'list') {
       return (
         <RepeatableList
@@ -188,19 +194,35 @@ export default function GroupFields({
   // à la saison — repliés ensemble dans « Avancé », en bas de page (brief D8, maquette 09).
   const sections = bySection(visible);
   const publication = sections.filter((section) => section.heading === PUBLICATION).flatMap((section) => section.items);
+  // Sur grand écran, deux tableaux étroits (trois colonnes au plus) se partagent la ligne.
   return (
-    <div className="flex flex-col gap-7">
-      {sections.filter((section) => section.heading !== PUBLICATION).map((section, index) => (
-        <PageSection key={section.heading ?? `section-${index}`} heading={section.heading}>
-          {section.items.map((item) => (
-            <div key={item.key} className={wide(item) ? 'md:col-span-2' : undefined}>
-              {renderItem(item)}
-            </div>
-          ))}
-        </PageSection>
-      ))}
+    <div className="grid gap-7 xl:grid-cols-2">
+      {sections.filter((section) => section.heading !== PUBLICATION).map((section, index) => {
+        const key = section.heading ?? `section-${index}`;
+        const [first] = section.items;
+        if (section.items.length === 1 && first.kind === 'list' && first.table) {
+          return (
+            <TableSection key={key} heading={section.heading} help={first.help} narrow={first.fields.length <= 3}>
+              {renderItem(first)}
+            </TableSection>
+          );
+        }
+        const fields = section.items.map((item) => (
+          <div key={item.key} className={wide(item) ? 'md:col-span-2' : undefined}>
+            {renderItem(item)}
+          </div>
+        ));
+        return first.collapsed ? (
+          <details key={key} className="rounded-2xl border bg-card/90 p-5 shadow-sm md:px-6 xl:col-span-2">
+            <summary className="cursor-pointer text-sm font-semibold text-foreground">{section.heading}</summary>
+            <div className="mt-5 grid gap-5 md:grid-cols-2">{fields}</div>
+          </details>
+        ) : (
+          <PageSection key={key} heading={section.heading}>{fields}</PageSection>
+        );
+      })}
       {(publication.length > 0 || advanced.length > 0) && (
-        <details className="rounded-2xl border bg-card/90 p-5 shadow-sm md:px-6">
+        <details className="rounded-2xl border bg-card/90 p-5 shadow-sm md:px-6 xl:col-span-2">
           <summary className="cursor-pointer text-sm">
             <span className="font-semibold text-foreground">Avancé</span>
             <span className="text-muted-foreground"> · Référencement, page accessible ou non</span>
@@ -218,10 +240,24 @@ export default function GroupFields({
   );
 }
 
+/** Section d'un tableau éditable : titre et aide sur une ligne, le tableau porte sa carte. */
+function TableSection({ heading, help, narrow, children }: { heading: string | null; help?: string; narrow: boolean; children: ReactNode }) {
+  const id = useId();
+  return (
+    <section aria-labelledby={heading ? id : undefined} className={narrow ? undefined : 'xl:col-span-2'}>
+      <div className="mb-3.5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        {heading && <h2 id={id} className="m-0 text-lg leading-7 font-semibold tracking-tight text-foreground">{heading}</h2>}
+        {help && <p className="m-0 text-xs text-muted-foreground">{help}</p>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
 function PageSection({ heading, children }: { heading: string | null; children: ReactNode }) {
   const id = useId();
   return (
-    <section aria-labelledby={heading ? id : undefined}>
+    <section aria-labelledby={heading ? id : undefined} className="xl:col-span-2">
       {heading && (
         <h2 id={id} className="mb-3.5 text-lg leading-7 font-semibold tracking-tight text-foreground">
           {heading}

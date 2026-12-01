@@ -12,6 +12,7 @@ import { entryPath, type useGroupEditor } from './useGroupEditor';
 import type { FieldSpec, ListEntry, ListSpec } from '../../lib/clubConfigWrite';
 import { CONFIG_LOGO_TYPES, prepareConfigLogo } from '../../lib/signupImage';
 import { useToast } from '../ui/useToast';
+import RowMenu from './RowMenu';
 
 type Editor = ReturnType<typeof useGroupEditor>;
 type FocusRequest = { index: number; target: 'logo' | 'menu' };
@@ -244,7 +245,11 @@ function PartnerRow({
           className={INPUT}
         />
         <div className="col-start-3 row-span-2 row-start-1 self-start sm:col-start-4 sm:row-span-1 sm:self-center">
-          <RowMenu line={line} name={name} onRemove={onRemove} />
+          <RowMenu
+            label={`Actions — ${name ? `« ${name} »` : `ligne ${line}`}`}
+            items={[{ label: 'Retirer', onSelect: onRemove, destructive: true }]}
+            triggerProps={{ 'data-focus': 'menu' }}
+          />
         </div>
         <input
           type="text"
@@ -273,78 +278,5 @@ function PartnerRow({
         </p>
       ))}
     </li>
-  );
-}
-
-/** Menu ⋯ d'une ligne : une seule action, « Retirer ». Clavier : Entrée / Espace ouvre et place
- *  le focus sur l'action, Échap referme et rend le focus au bouton. */
-function RowMenu({ line, name, onRemove }: { line: number; name?: string; onRemove: () => void }) {
-  const [open, setOpen] = useState(false);
-  const id = useId();
-  const wrapper = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const item = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (open) item.current?.focus();
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onPointer = (event: PointerEvent) => {
-      if (!wrapper.current?.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener('pointerdown', onPointer);
-    return () => document.removeEventListener('pointerdown', onPointer);
-  }, [open]);
-
-  return (
-    <div
-      ref={wrapper}
-      className="relative"
-      onKeyDown={(event) => {
-        if (event.key !== 'Escape' || !open) return;
-        event.stopPropagation();
-        setOpen(false);
-        trigger.current?.focus();
-      }}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false);
-      }}
-    >
-      <button
-        ref={trigger}
-        type="button"
-        data-focus="menu"
-        aria-label={`Actions — ${name ? `« ${name} »` : `ligne ${line}`}`}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={open ? id : undefined}
-        onClick={() => setOpen((v) => !v)}
-        className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground"
-      >
-        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden="true">
-          <circle cx="5" cy="12" r="1.8" />
-          <circle cx="12" cy="12" r="1.8" />
-          <circle cx="19" cy="12" r="1.8" />
-        </svg>
-      </button>
-      {open && (
-        <div id={id} role="menu" className="absolute right-0 z-30 mt-1 min-w-44 overflow-hidden rounded-lg border border-border bg-card py-1 shadow-lg">
-          <button
-            ref={item}
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setOpen(false);
-              onRemove();
-            }}
-            className="block min-h-11 w-full px-4 text-left text-sm font-medium text-destructive transition hover:bg-destructive/10 sm:min-h-9"
-          >
-            Retirer
-          </button>
-        </div>
-      )}
-    </div>
   );
 }
