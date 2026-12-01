@@ -83,6 +83,7 @@ test('live interviews: member resolution, requests, push, generation, answers, z
     const interviewsMigration = await migration('2026112010_live_interviews');
     await db.exec(interviewsMigration);
     await db.exec(await migration('2026112101_interview_push_channel'));
+    await db.exec(await migration('2026120101_interview_my_list'));
     assert.deepEqual((await db.query(`SELECT side,member_id FROM live_match_members WHERE live_match_id='${old}'`)).rows,
       [{ side: 'j1', member_id: id(103) }], 'backfill');
     assert.equal((await db.query('SELECT count(*)::int n FROM live_interviews')).rows[0].n, 0, 'no request for past matches');
@@ -200,6 +201,11 @@ test('live interviews: member resolution, requests, push, generation, answers, z
     assert.equal(continuity.previous_interviews.length, 1);
     assert.equal(continuity.previous_interviews[0].answers[0].texte, 'Je suis resté calme.');
     assert.equal(continuity.previous_interviews[0].opponent, 'Dupre Elodie');
+    // Mes interviews : en attente d'abord, puis publiées ; rien des autres joueurs.
+    const mine = (user) => as(user, 'SELECT interview_my_list($1) r', [C1]).then((r) => r[0].r);
+    assert.deepEqual((await mine(103)).map((i) => [i.id, i.status, !!i.published_at]),
+      [[iNext, 'pending', false], [i103, 'published', true]]);
+    await err(as(null, 'SELECT interview_my_list($1)', [C1]), /permission denied/);
 
     // Pas de commentaire, expiration, retrait.
     await as(104, 'SELECT interview_decline($1)', [i104]);
@@ -212,6 +218,7 @@ test('live interviews: member resolution, requests, push, generation, answers, z
     await err(as(104, 'SELECT interview_delete($1)', [i103]), /Seuls le joueur et les administrateurs/);
     await as(101, 'SELECT interview_delete($1)', [i103]);
     assert.deepEqual(await zone(null), []);
+    assert.deepEqual(await mine(103), [], 'expired and removed interviews leave the list');
   } finally {
     await db.close();
   }

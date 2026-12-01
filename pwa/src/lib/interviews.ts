@@ -49,6 +49,10 @@ async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T> {
 export const readMyPendingInterviews = (club: string) =>
   rpc<InterviewSummary[]>('interview_my_pending', { p_club: club });
 
+/** Section « Mes interviews » de Mon compte : en attente, puis les 5 dernières publiées. */
+export const readMyInterviews = (club: string) =>
+  rpc<(InterviewSummary & { published_at: string | null })[]>('interview_my_list', { p_club: club });
+
 export const readInterview = (id: string) => rpc<Interview>('interview_get', { p_id: id });
 
 export const answerInterview = (id: string, answers: InterviewAnswer[]) =>

@@ -105,6 +105,7 @@ Tout le trigger est dans un bloc `EXCEPTION` : une erreur (push compris) est jou
 | RPC | Qui | Rôle |
 |---|---|---|
 | `interview_my_pending(club)` | joueur connecté | Interviews `pending`/`ready` non expirées, avec résumé du match |
+| `interview_my_list(club)` | joueur connecté | Mes interviews : en attente (non expirées) puis les 5 dernières publiées |
 | `interview_get(id)` | le joueur seul | Interview, questions, réponses, statut (`expired` calculé) |
 | `interview_gen_begin(id, limite)` | le joueur seul | Contrôles et plafonds, compte la tentative, renvoie les faits bruts (§3) |
 | `interview_gen_save(id, member, questions)` | `service_role` seul | Enregistre les questions (`q1`, `q2`…), passe en `ready` |
@@ -135,9 +136,14 @@ affichée « expirée ».
   `kind = 'interview'` (contrainte élargie), donc même réclamation `content_push_claim`, même
   `course-push-dispatch` (inchangée), réveil `live_push_kick`.
 - **Dans l'app** : carte « Une interview t'attend » (`InterviewInvite`) en haut de l'accueil des
-  live, dans Mon profil et, pour le joueur concerné, sur la page du live terminé, au-dessus du
-  récap (là où mène la notification), tant que l'interview est `pending` ou `ready`. Les joueurs
-  sans push n'ont que cette carte.
+  live et, pour le joueur concerné, sur la page du live terminé, au-dessus du récap (là où mène la
+  notification), tant que l'interview est `pending` ou `ready`. Les joueurs sans push n'ont que
+  ces signaux.
+- **Mon compte → « Mes interviews »** (`MyInterviews`, 01/12/2026, migration
+  `2026120101_interview_my_list.sql`) : section affichée aux membres qui ont au moins une
+  interview, sous « Profil joueur ». Les demandes en attente d'abord (« À répondre · encore 31 h »,
+  « Répondre » → `/interviews/<id>`), puis les 5 dernières publiées (« Publiée le 18 nov. »,
+  « Voir » → le live et sa zone mixte). Refusées, expirées et retirées n'y figurent pas.
 
 ## 3. Génération des questions — `generate-interview`
 
@@ -237,7 +243,8 @@ identifiant.
 ## Mise en service
 
 1. Migrations `2026112010_live_interviews.sql` (qui rattache aussi les lives déjà terminés) et
-   `2026112101_interview_push_channel.sql` (`supabase db push`).
+   `2026112101_interview_push_channel.sql`, puis `2026120101_interview_my_list.sql`
+   (`supabase db push --include-all` : les deux premières sont antérieures aux dernières de `main`).
 2. Déployer `generate-interview` (`ANTHROPIC_API_KEY` déjà en place pour `generate-post` ;
    `INTERVIEW_GEN_GLOBAL_DAILY_LIMIT` facultatif, 200 par défaut). `course-push-dispatch` est
    inchangée.

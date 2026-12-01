@@ -4,7 +4,7 @@ import { readMyPendingInterviews } from '../../lib/interviews';
 import './interviews.css';
 
 /**
- * Interviews d'après-match qui attendent le joueur connecté : en tête du Live et de Mon profil, et
+ * Interviews d'après-match qui attendent le joueur connecté : en tête de l'onglet Live, et
  * sur la page du live concerné (`matchId`), où mène la notification.
  */
 export default function InterviewInvite({ clubId, userId, matchId }: { clubId: string | null; userId: string | null; matchId?: string }) {
