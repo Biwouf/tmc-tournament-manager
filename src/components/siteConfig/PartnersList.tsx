@@ -258,7 +258,7 @@ function PartnerRow({
             const normalized = normalizeUrl(event.target.value);
             if (normalized !== event.target.value) onChange('url', normalized);
           }}
-          placeholder={`${urlSpec.label} (facultatif) · https://…`}
+          placeholder={`${urlSpec.label} (facultatif)`}
           className={`${INPUT} col-start-2 sm:col-start-3 sm:row-start-1`}
         />
       </div>
