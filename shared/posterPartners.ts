@@ -34,3 +34,18 @@ export function drawPosterPartners<T>(items: T[], seed: number): T[] {
   }
   return indexes.slice(0, count).map(index => items[index]);
 }
+
+/**
+ * Tous les éléments, dans un ordre tiré selon `seed` (site vitrine, bande « Ils soutiennent le
+ * club »). Même graine → même ordre : le serveur tire la graine, la passe au client avec le reste
+ * du site, et l'hydratation retrouve exactement l'ordre du HTML.
+ */
+export function shuffleWithSeed<T>(items: T[], seed: number): T[] {
+  const random = seededRandom(seed);
+  const shuffled = [...items];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return shuffled;
+}

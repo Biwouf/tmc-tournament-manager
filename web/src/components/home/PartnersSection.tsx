@@ -1,12 +1,16 @@
 import ConfigImage from '../ConfigImage';
 import { useSite } from '../../contexts/SiteContext';
 import { configImageUrl } from '../../lib/configImage';
+import { shuffleWithSeed } from '../../../../shared/posterPartners.ts';
 
 /** Bande partenaires — `partners`, masquable par `settings.show_partners`. */
 export default function PartnersSection() {
-  const { config } = useSite();
+  const { config, partnerSeed } = useSite();
+  // Ordre tiré au hasard à chaque visite, par la graine de la requête (`render.tsx`) : le
+  // serveur et l'hydratation calculent le même ordre, rien ne « saute » au chargement.
+  const ordered = partnerSeed === undefined ? config.partners : shuffleWithSeed(config.partners, partnerSeed);
   // Une entrée sans logo n'a rien à montrer : la liste affichée est celle des logos résolus.
-  const partners = config.partners
+  const partners = ordered
     .map((partner) => ({ ...partner, url: partner.url, logo: configImageUrl(partner.logo) }))
     .filter((partner) => partner.logo);
 

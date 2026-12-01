@@ -395,6 +395,14 @@ test('countChanges : champs et entrées qui diffèrent, montants comparés comme
   assert.equal(countChanges({ title: 'B', lessons: [{ name: 'Loisir', price: '155' }, { name: 'Compét', price: '245' }] }, persisted, {}), 4);
   assert.equal(countChanges({ ...persisted, lessons: [...persisted.lessons, { name: '', price: '' }] }, persisted, {}), 1, 'entrée ajoutée');
   assert.equal(countChanges(persisted, persisted, { 'partners.0.logo': {} }), 1);
+  // Liste sans ordre (partenaires) : un déplacement n'est pas une modification.
+  const partners = { partners: [{ logo: 'a.png', name: 'A' }, { logo: 'b.png', name: 'B' }] };
+  const unordered = new Set(['partners']);
+  assert.equal(countChanges({ partners: [...partners.partners].reverse() }, partners, {}, unordered), 0);
+  assert.equal(countChanges({ partners: [{ logo: '', name: '' }, ...partners.partners] }, partners, {}, unordered), 1, 'ajout en tête');
+  assert.equal(countChanges({ partners: [partners.partners[1], { logo: 'a.png', name: 'A2' }] }, partners, {}, unordered), 1);
+  assert.equal(countChanges({ partners: [partners.partners[1]] }, partners, {}, unordered), 1, 'retrait');
+  assert.equal(countChanges({ partners: [...partners.partners].reverse() }, partners, {}), 4, 'liste ordonnée : position comptée');
 });
 
 function EditorProbe({ onReady, group, initial }) {

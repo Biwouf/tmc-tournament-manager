@@ -6,6 +6,7 @@
 //   - `page` : les écrans dédiés (Accueil du site, Tarifs, Partenaires), où chaque `section` de
 //     la spec devient une section titrée (`h2`, la page a son `h1`) dans sa propre carte, les
 //     champs courts vont par deux, et les erreurs s'affichent SOUS leur champ (`fieldErrors`).
+//     Une liste sans ordre (`unordered`, les partenaires) a son rendu compact : `PartnersList`.
 import { useId, type ReactNode } from 'react';
 import {
   asFocal,
@@ -19,6 +20,7 @@ import {
 } from '../../lib/clubConfigWrite';
 import { BoolField, FieldError, ImageField, LogoVariantSwitch, ScalarField } from './SiteConfigFields';
 import { entryPath, type PendingFiles, type useGroupEditor } from './useGroupEditor';
+import PartnersList from './PartnersList';
 
 type Editor = ReturnType<typeof useGroupEditor>;
 
@@ -70,6 +72,10 @@ export default function GroupFields({
   collapseFocal?: boolean;
   brandLogos?: { original?: string; variants?: Record<string, string> };
 }) {
+  // Écran Partenaires (brief PR2) : une liste sans ordre a son propre rendu compact, sans ↑↓.
+  if (variant === 'page' && group.kind === 'list' && group.list.unordered) {
+    return <PartnersList list={group.list} editor={editor} fieldErrors={fieldErrors} />;
+  }
   const { value, files, edit, entriesOf, setEntries, addEntry, removeEntry, moveEntry, pickFile, clearImage } = editor;
   const items = itemsOf(group);
   const advanced = items.filter((item) => item.kind === 'field' && item.advanced);

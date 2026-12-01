@@ -3,7 +3,7 @@
 // Tout ce qui n'est pas du rendu : saisie, fichiers en attente, listes (ajout, retrait, ordre),
 // validation et enregistrement. Le panneau à accordéon de `/admin/site` et les futurs écrans
 // dédiés (Accueil, Tarifs, Partenaires) partagent ainsi la même mécanique d'enregistrement.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { deleteConfigImage, uploadConfigImage } from '../../lib/configImages';
 import {
   focalKey,
@@ -81,19 +81,42 @@ function comparable(v: unknown): string {
   return String(v);
 }
 
+const sameEntry = (a: ListEntry, b: ListEntry) =>
+  [...new Set([...Object.keys(a), ...Object.keys(b)])].every((field) => comparable(a[field]) === comparable(b[field]));
+
+/** Entrées d'une liste sans ordre qui n'ont pas d'identique de l'autre côté : un simple
+ *  déplacement (ajout en tête, retrait puis « Annuler ») n'est pas une modification. */
+function unmatched(a: ListEntry[], b: ListEntry[]): [ListEntry[], ListEntry[]] {
+  const rest = [...b];
+  const left = a.filter((entry) => {
+    const twin = rest.findIndex((other) => sameEntry(entry, other));
+    if (twin === -1) return true;
+    rest.splice(twin, 1);
+    return false;
+  });
+  return [left, rest];
+}
+
 /**
  * Nombre de modifications non publiées : champs qui diffèrent de l'état publié (un par champ
  * d'entrée de liste ; une entrée ajoutée ou retirée compte pour une), plus les fichiers en attente.
+ * Les listes de `unordered` sont comparées sans tenir compte de la position.
  * Exportée pour les tests.
  */
-export function countChanges(value: GroupValue, persisted: GroupValue, files: PendingFiles): number {
+export function countChanges(
+  value: GroupValue,
+  persisted: GroupValue,
+  files: PendingFiles,
+  unordered: ReadonlySet<string> = new Set(),
+): number {
   let count = Object.keys(files).length;
   for (const key of new Set([...Object.keys(value), ...Object.keys(persisted)])) {
     const now = value[key];
     const before = persisted[key];
     if (Array.isArray(now) || Array.isArray(before)) {
-      const a = (Array.isArray(now) ? now : []) as ListEntry[];
-      const b = (Array.isArray(before) ? before : []) as ListEntry[];
+      let a = (Array.isArray(now) ? now : []) as ListEntry[];
+      let b = (Array.isArray(before) ? before : []) as ListEntry[];
+      if (unordered.has(key)) [a, b] = unmatched(a, b);
       for (let i = 0; i < Math.max(a.length, b.length); i++) {
         if (!a[i] || !b[i]) { count++; continue; }
         for (const field of new Set([...Object.keys(a[i]), ...Object.keys(b[i])])) {
@@ -109,6 +132,9 @@ export function countChanges(value: GroupValue, persisted: GroupValue, files: Pe
 
 /** Issue d'une publication : refusée par la validation, échouée (envoi, écriture), réussie. */
 export type SaveOutcome = 'invalid' | 'failed' | 'saved';
+
+/** Entrée retirée d'une liste, avec ses fichiers en attente : `restoreEntry()` la remet. */
+export type RemovedEntry = { index: number; entry: ListEntry; files: Record<string, File> };
 
 /** Saisie mise de côté par `reset()`, que `restore()` remet (« Annuler » · « Rétablir »). */
 export type EditorSnapshot = { value: GroupValue; files: PendingFiles };
@@ -139,6 +165,12 @@ export function useGroupEditor({
   const [checking, setChecking] = useState(false);
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
+  /** Valeur du dernier rendu : « Annuler » d'un toast appelle `restoreEntry` d'un rendu passé
+   *  (celui du retrait), qui doit pourtant réinsérer dans la liste ACTUELLE. */
+  const latest = useRef(value);
+  useEffect(() => {
+    latest.current = value;
+  });
 
   const live = useMemo(
     () => (checking ? validateClubConfigGroup(group, withPendingImages(value, files)) : null),
@@ -179,18 +211,41 @@ export function useGroupEditor({
       return next;
     });
 
-  const addEntry = (list: ListSpec) =>
-    setEntries(list, [
-      ...entriesOf(list),
-      Object.fromEntries(list.fields.map((f) => [f.key, ''])) as ListEntry,
-    ]);
+  /** Ajoute une entrée vide en fin de liste, ou en tête avec `atStart` (partenaires, brief D4). */
+  const addEntry = (list: ListSpec, { atStart = false }: { atStart?: boolean } = {}) => {
+    const empty = Object.fromEntries(list.fields.map((f) => [f.key, ''])) as ListEntry;
+    setEntries(list, atStart ? [empty, ...entriesOf(list)] : [...entriesOf(list), empty]);
+    if (atStart) remapFiles(list.key, (i) => i + 1);
+  };
 
-  const removeEntry = (list: ListSpec, index: number) => {
+  /** Retire une entrée ; renvoie de quoi la remettre à son rang (`restoreEntry`). */
+  const removeEntry = (list: ListSpec, index: number): RemovedEntry => {
+    const removed: RemovedEntry = { index, entry: entriesOf(list)[index], files: {} };
+    for (const [path, file] of Object.entries(files)) {
+      const [head, i, leaf] = path.split('.');
+      if (head === list.key && Number(i) === index && leaf !== undefined) removed.files[leaf] = file;
+    }
     setEntries(
       list,
       entriesOf(list).filter((_, i) => i !== index),
     );
     remapFiles(list.key, (i) => (i === index ? null : i > index ? i - 1 : i));
+    return removed;
+  };
+
+  /** « Annuler » d'un retrait : l'entrée revient au même rang (ou en fin, si la liste a raccourci
+   *  depuis), avec ses fichiers en attente. Renvoie le rang retrouvé. */
+  const restoreEntry = (list: ListSpec, removed: RemovedEntry): number => {
+    const entries = (latest.current[list.key] as ListEntry[] | undefined) ?? [];
+    const index = Math.min(removed.index, entries.length);
+    setEntries(list, [...entries.slice(0, index), removed.entry, ...entries.slice(index)]);
+    remapFiles(list.key, (i) => (i >= index ? i + 1 : i));
+    setFiles((prev) => {
+      const next = { ...prev };
+      for (const [leaf, file] of Object.entries(removed.files)) next[entryPath(list.key, index, leaf)] = file;
+      return next;
+    });
+    return index;
   };
 
   const moveEntry = (list: ListSpec, index: number, delta: number) => {
@@ -318,7 +373,11 @@ export function useGroupEditor({
 
   // Modifié = au moins une valeur qui diffère VRAIMENT de l'état publié : taper 999 dans un prix
   // puis remettre 150 n'est pas une modification (ni barre, ni « Quitter sans publier ? »).
-  const changeCount = countChanges(value, persisted, files);
+  const unordered = useMemo(
+    () => new Set(itemsOf(group).filter((item) => item.kind === 'list' && item.unordered).map((item) => item.key)),
+    [group],
+  );
+  const changeCount = countChanges(value, persisted, files, unordered);
   const dirty = changeCount > 0;
 
   return {
@@ -336,6 +395,7 @@ export function useGroupEditor({
     setEntries,
     addEntry,
     removeEntry,
+    restoreEntry,
     moveEntry,
     pickFile,
     clearImage,

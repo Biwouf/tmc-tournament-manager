@@ -27,6 +27,8 @@ const CLUB = 'c1';
 const club = { id: CLUB, slug: 'cac-tennis', name: 'CAC', plan: 'internal', created_via: 'console', status: 'active' };
 let stored;
 let failWrite = false;
+/** Fichiers supprimés du Storage (`deleteConfigImage`). */
+let removedKeys = [];
 const supabase = {
   auth: {
     getSession: async () => ({ data: { session: { user: { id: 'u1' } } } }),
@@ -44,7 +46,7 @@ const supabase = {
     };
     return q;
   },
-  storage: { from: () => ({ remove: async () => ({ error: null }) }) },
+  storage: { from: () => ({ remove: async (keys) => { removedKeys.push(...keys); return { error: null }; } }) },
 };
 
 const modules = new Map();
@@ -210,13 +212,13 @@ test('garde de sortie : modifier puis quitter demande confirmation ; « Rester �
   const view = await mount(['/admin/site/partenaires'], { partners: [{ logo: 'https://example.com/a.png', name: 'Boulangerie' }] });
   try {
     assert.equal(document.querySelector('h1').textContent, 'Partenaires');
-    await type(labelled('Nom — partenaire n° 1'), 'Boulangerie Martin');
+    await type(labelled('Nom — ligne 1'), 'Boulangerie Martin');
     await act(async () => view.router.navigate('/actus'));
     await flush();
     assert.equal(view.router.state.location.pathname, '/admin/site/partenaires');
     assert.match(document.body.textContent, /Quitter sans publier \?/);
     await click(button('Rester sur la page'));
-    assert.equal(labelled('Nom — partenaire n° 1').value, 'Boulangerie Martin');
+    assert.equal(labelled('Nom — ligne 1').value, 'Boulangerie Martin');
   } finally { await view.unmount(); }
 });
 
@@ -285,4 +287,148 @@ test('mobile : les boutons des listes font au moins 44 px sous `sm`', async () =
       assert.match(document.querySelector(`[aria-label="${label}"]`).className, /min-h-11 min-w-11/, label);
     }
   } finally { await view.unmount(); }
+});
+
+// ── Brief admin du site, PR2 : écran Partenaires ──────────────────────────────────────────────
+
+const STORAGE = 'https://db.example/storage/v1/object/public/content-images/c1/config';
+const PARTNERS = {
+  partners: [
+    { logo: `${STORAGE}/a.png`, name: 'Boulangerie' },
+    { logo: `${STORAGE}/b.png`, name: 'Garage', url: 'https://garage.example' },
+    { logo: `${STORAGE}/c.png` },
+  ],
+};
+const names = () => [...document.querySelectorAll('input[aria-label^="Nom — ligne"]')].map((i) => i.value);
+const rows = () => document.querySelectorAll('section[aria-label="Partenaires"] ul > li');
+const addButton = () => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('Ajouter un partenaire'));
+/** « Annuler » du toast de retrait (la barre a aussi son « Annuler »). */
+const undoRemoval = () => [...document.querySelectorAll('button')].find((b) => b.textContent === 'Annuler' && /retiré/.test(b.parentElement.textContent));
+const menuOf = (label) => document.querySelector(`button[aria-label="Actions — ${label}"]`);
+
+test('Partenaires : liste compacte, une ligne par partenaire, aucun contrôle ni mention d’ordre', async () => {
+  const view = await mount(['/admin/site/partenaires'], PARTNERS);
+  try {
+    assert.equal(rows().length, 3);
+    assert.deepEqual(names(), ['Boulangerie', 'Garage', '']);
+    assert.match(text(), /3 partenaires · affichés dans un ordre aléatoire sur le site/);
+    // Critère §10 : `rg "Monter|Descendre|↑|↓"` vide pour cet écran (texte ET noms accessibles).
+    const labels = [...document.querySelectorAll('[aria-label]')].map((el) => el.getAttribute('aria-label')).join(' ');
+    assert.doesNotMatch(`${text()} ${labels}`, /Monter|Descendre|↑|↓|n° \d/);
+    assert.equal(document.querySelector('[draggable="true"], [aria-roledescription]'), null);
+    // Une seule action dans le menu ⋯ : Retirer.
+    const menu = menuOf('« Boulangerie »');
+    assert.equal(menu.getAttribute('aria-haspopup'), 'menu');
+    assert.ok(menuOf('ligne 3'), 'a row without a name is named by its line');
+    await click(menu);
+    assert.equal(menu.getAttribute('aria-expanded'), 'true');
+    const items = [...document.querySelectorAll('[role="menuitem"]')];
+    assert.deepEqual(items.map((i) => i.textContent), ['Retirer']);
+    assert.ok(document.activeElement === items[0], 'focus goes into the menu');
+    await act(async () => items[0].dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    assert.equal(document.querySelector('[role="menu"]'), null);
+    assert.ok(document.activeElement === menu, 'Escape gives focus back');
+  } finally { await view.unmount(); }
+});
+
+test('Partenaires : « Ajouter » insère en haut, focus sur « Choisir un logo », annonce ; logo manquant signalé sur la ligne', async () => {
+  const view = await mount(['/admin/site/partenaires'], PARTNERS);
+  try {
+    await click(addButton());
+    assert.equal(rows().length, 4);
+    assert.deepEqual(names(), ['', 'Boulangerie', 'Garage', '']);
+    const logo = rows()[0].querySelector('[data-focus="logo"]');
+    assert.equal(logo.getAttribute('aria-label'), 'Choisir un logo — ligne 1');
+    assert.ok(document.activeElement === logo);
+    assert.equal(document.querySelector('section[aria-label="Partenaires"] [aria-live="polite"]').textContent,
+      'Nouveau partenaire ajouté, ligne 1 sur 4');
+    // Les lignes existantes, simplement décalées, ne comptent pas comme modifiées.
+    assert.match(text(), /1 modification non publiée/);
+    await type(labelled('Nom — ligne 1'), 'Pharmacie');
+    await click(button('Publier'));
+    assert.equal(logo.getAttribute('aria-invalid'), 'true');
+    assert.equal(document.getElementById(logo.getAttribute('aria-describedby')).textContent, 'Le logo est obligatoire.');
+    assert.ok(document.activeElement === logo, 'focus on the row in error');
+    assert.equal(stored.partners.length, 3, 'nothing written');
+  } finally { await view.unmount(); }
+});
+
+test('Partenaires : « Retirer » part tout de suite, « Annuler » remet la ligne au même rang ; fichier supprimé après publication', async () => {
+  const view = await mount(['/admin/site/partenaires'], PARTNERS);
+  removedKeys = [];
+  try {
+    await click(menuOf('« Garage »'));
+    await click(document.querySelector('[role="menuitem"]'));
+    assert.deepEqual(names(), ['Boulangerie', '']);
+    assert.match(text(), /Partenaire « Garage » retiré/);
+    assert.ok(document.activeElement === menuOf('ligne 2'), 'focus on the row that took its place');
+    assert.deepEqual(removedKeys, [], 'nothing deleted before publishing');
+    await click(undoRemoval());
+    assert.deepEqual(names(), ['Boulangerie', 'Garage', ''], 'same rank');
+    assert.ok(document.activeElement === menuOf('« Garage »'));
+    assert.equal(button('Publier'), undefined, 'back to the published state');
+    // Retirer puis publier : le fichier part APRÈS l'écriture.
+    await click(menuOf('« Garage »'));
+    await click(document.querySelector('[role="menuitem"]'));
+    await click(button('Publier'));
+    assert.deepEqual(stored.partners.map((p) => p.name ?? ''), ['Boulangerie', '']);
+    assert.deepEqual(removedKeys, ['c1/config/b.png']);
+    // Le dernier partenaire retiré : état vide, une phrase et le bouton d'ajout.
+    for (const label of ['« Boulangerie »', 'ligne 1']) {
+      await click(menuOf(label));
+      await click(document.querySelector('[role="menuitem"]'));
+    }
+    assert.equal(rows().length, 0);
+    assert.match(text(), /Aucun partenaire pour l’instant/);
+    assert.ok(document.activeElement === addButton());
+  } finally { await view.unmount(); }
+});
+
+test('Partenaires : « exemple.fr » devient « https://exemple.fr » en quittant le champ', async () => {
+  const view = await mount(['/admin/site/partenaires'], PARTNERS);
+  try {
+    const url = labelled('Site web — ligne 1');
+    await type(url, 'boulangerie.example');
+    await act(async () => url.dispatchEvent(new dom.window.FocusEvent('focusout', { bubbles: true })));
+    assert.equal(url.value, 'https://boulangerie.example');
+    await click(button('Publier'));
+    assert.equal(stored.partners[0].url, 'https://boulangerie.example');
+  } finally { await view.unmount(); }
+});
+
+test('Partenaires mobile : boutons d’au moins 44 px', async () => {
+  const view = await mount(['/admin/site/partenaires'], PARTNERS);
+  try {
+    assert.match(addButton().className, /min-h-11/);
+    assert.match(menuOf('« Boulangerie »').className, /h-11 w-11/);
+    assert.match(rows()[0].querySelector('[data-focus="logo"]').className, /h-14/);
+  } finally { await view.unmount(); }
+});
+
+test('logo : réduit à 480 px de large, même format ; SVG et image étroite tels quels ; > 2 Mo refusé', async () => {
+  const { prepareConfigLogo } = load(resolve(project, 'src/lib/signupImage.ts'));
+  const drawn = [];
+  globalThis.createImageBitmap = async (file) => ({ width: file.size === 10 ? 300 : 1200, height: 600, close() {} });
+  const canvas = dom.window.HTMLCanvasElement.prototype;
+  canvas.getContext = function () { return { drawImage: (_b, _x, _y, w, h) => drawn.push([w, h]) }; };
+  canvas.toBlob = function (done, type, quality) { done(new Blob([`${this.width}x${this.height} ${quality}`], { type })); };
+  try {
+    const png = await prepareConfigLogo(new dom.window.File(['x'.repeat(2000)], 'logo.png', { type: 'image/png' }));
+    assert.equal(png.type, 'image/png');
+    assert.equal(png.name, 'logo.png');
+    assert.equal(await png.text(), '480x240 undefined');
+    assert.deepEqual(drawn, [[480, 240]]);
+    const jpeg = await prepareConfigLogo(new dom.window.File(['x'.repeat(2000)], 'logo.jpg', { type: 'image/jpeg' }));
+    assert.equal(await jpeg.text(), '480x240 0.85');
+    const narrow = new dom.window.File(['x'.repeat(10)], 'petit.png', { type: 'image/png' });
+    assert.equal(await prepareConfigLogo(narrow), narrow, 'already narrow enough');
+    const svg = new dom.window.File(['<svg/>'], 'logo.svg', { type: 'image/svg+xml' });
+    assert.equal(await prepareConfigLogo(svg), svg);
+    await assert.rejects(prepareConfigLogo(new dom.window.File([new Uint8Array(2 * 1024 * 1024 + 1)], 'lourd.png', { type: 'image/png' })), /2 Mo au plus/);
+    await assert.rejects(prepareConfigLogo(new dom.window.File(['x'], 'logo.gif', { type: 'image/gif' })), /Format non accepté/);
+  } finally {
+    delete globalThis.createImageBitmap;
+    delete canvas.getContext;
+    delete canvas.toBlob;
+  }
 });
