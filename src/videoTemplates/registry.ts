@@ -1,11 +1,14 @@
 // Registre des modèles vidéo : la bibliothèque proposée aux clubs, tous sujets confondus. Ajouter un
 // modèle = un dossier, une ligne ici (procédure : docs/specs/VIDEO_TEMPLATES.md §5). Import
 // statique : le worker d'export et le lecteur retrouvent un modèle par son id sans attente.
+import rencontresAffiche from './rencontres-affiche/index';
+import rencontresBroadcast from './rencontres-broadcast/index';
 import rencontresClassique from './rencontres-classique/index';
+import rencontresCourt from './rencontres-court/index';
 import tournoiClassique from './tournoi-classique/index';
 import type { VideoDomain, VideoTemplate } from './types';
 
-const TEMPLATES: VideoTemplate[] = [tournoiClassique, rencontresClassique];
+const TEMPLATES: VideoTemplate[] = [tournoiClassique, rencontresClassique, rencontresAffiche, rencontresCourt, rencontresBroadcast];
 
 /** Modèle d'un sujet quand le club n'en a pas choisi, ou que son choix n'existe plus. */
 export const DEFAULT_TEMPLATE: Record<VideoDomain, string> = {

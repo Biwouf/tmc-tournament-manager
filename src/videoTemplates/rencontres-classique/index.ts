@@ -8,6 +8,7 @@ const rencontresClassique: VideoTemplate<'rencontres', RencontresTimeline> = {
   id: 'rencontres-classique',
   domain: 'rencontres',
   label: 'Classique',
+  description: 'Cartes de match et récap',
   status: 'live',
   formats: ['story'],
   compo: true,

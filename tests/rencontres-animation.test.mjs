@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import vm from 'node:vm';
 import { shareableStory as shareParts } from '../src/videoTemplates/_kit/storyParts.ts';
-import { buildRencontresTimeline, buildRencontresStoryParts, splitOpponent, dayParts, toAnimRencontre, lineupSeconds } from '../src/videoTemplates/rencontres-classique/timeline.ts';
+import { buildRencontresTimeline, buildRencontresStoryParts, toAnimRencontre, lineupSeconds } from '../src/videoTemplates/rencontres-classique/timeline.ts';
+import { splitOpponent, dayParts } from '../src/videoTemplates/_kit/rencontres.ts';
 import { sortByRanking } from '../shared/tennisRankings.ts';
 
 // Story partagée des premiers pas, telle que l'étape la calcule avec le modèle des rencontres.
