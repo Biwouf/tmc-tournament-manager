@@ -1,8 +1,8 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import type { AnimPalette } from '../programmeAnimation/palette';
-import type { FrameAssets } from '../programmeAnimation/renderFrame';
-import { renderRencontresFrame, type RencontresTexts } from '../rencontresAnimation/renderFrame';
-import type { RencontresTimeline } from '../rencontresAnimation/timeline';
+import type { AnimPalette } from '../../videoTemplates/_kit/palette';
+import type { FrameAssets } from '../../videoTemplates/tournoi-classique/renderFrame';
+import { renderRencontresFrame, type RencontresTexts } from '../../videoTemplates/rencontres-classique/renderFrame';
+import type { RencontresTimeline } from '../../videoTemplates/rencontres-classique/timeline';
 
 // W1 — aperçu animé de la story dans « Vos affiches » : la fonction de rendu de l'export
 // (`renderRencontresFrame`) dessinée en temps réel dans un canvas, comme le lecteur de /medias.

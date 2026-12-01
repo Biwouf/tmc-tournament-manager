@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildTimeline, buildStoryParts, splitScreens, formatHeure, formatDateLabel, STORY_MAX_SECONDS } from '../src/components/programmeAnimation/timeline.ts';
+import { buildTimeline, buildStoryParts, splitScreens, formatHeure, formatDateLabel, STORY_MAX_SECONDS } from '../src/videoTemplates/tournoi-classique/timeline.ts';
 
 const CLUB = 'CASTELSARRASIN TENNIS CLUB';
 const m = (heure, cat, a, b) => ({

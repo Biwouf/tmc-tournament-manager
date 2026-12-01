@@ -5,8 +5,8 @@
 // uniquement (1080 × 1920), comme la skill. Aucune dépendance au DOM ni à React — testé par
 // `npm run test:rencontres-animation`.
 import type { TeamMatch } from '../../types';
-import { GENRE_LABELS, formatCategorie } from '../teamMatches/teamMatchLabels.ts';
-import { STORY_MAX_SECONDS, formatHeure, splitStoryParts } from '../programmeAnimation/timeline.ts';
+import { GENRE_LABELS, formatCategorie } from '../../components/teamMatches/teamMatchLabels.ts';
+import { STORY_MAX_SECONDS, formatHeure, splitStoryParts } from '../tournoi-classique/timeline.ts';
 import { sortByRanking } from '../../../shared/tennisRankings.ts';
 
 export type AnimOpponent = { name: string; sub: string };

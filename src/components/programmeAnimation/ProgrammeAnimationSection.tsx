@@ -4,13 +4,13 @@
 // rend disponible qu'une fois l'affiche téléchargée avec les réglages courants (`ready`).
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useClub } from '../../contexts/ClubContext';
-import { toBitmap } from './bitmaps';
-import { loadAnimationFonts } from './fonts';
-import { ExportCancelled, exportMp4, pickEncoderConfig } from './exportMp4';
-import { animationPalette } from './palette';
-import { renderFrame, type FrameAssets } from './renderFrame';
-import { confirmStories, describeParts, partSuffix, publishLabel, sendStories, useCanPublishStory, type StoryResult } from './storyPublish';
-import { MAX_RECAP_ROWS, buildStoryParts, buildTimeline, formatDateLabel, type AnimationFormat, type ProgrammeMatch } from './timeline';
+import { toBitmap } from '../videoExport/bitmaps';
+import { loadAnimationFonts } from '../../videoTemplates/_kit/fonts';
+import { ExportCancelled, exportMp4, pickEncoderConfig } from '../videoExport/exportMp4';
+import { animationPalette } from '../../videoTemplates/_kit/palette';
+import { renderFrame, type FrameAssets } from '../../videoTemplates/tournoi-classique/renderFrame';
+import { confirmStories, describeParts, partSuffix, publishLabel, sendStories, useCanPublishStory, type StoryResult } from '../videoExport/storyPublish';
+import { MAX_RECAP_ROWS, buildStoryParts, buildTimeline, formatDateLabel, type AnimationFormat, type ProgrammeMatch } from '../../videoTemplates/tournoi-classique/timeline';
 
 type Props = {
   ready: boolean;

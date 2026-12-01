@@ -8,8 +8,8 @@
 // La mise en page reproduit celle de l'ancienne scène React, boîte par boîte : les cotes
 // ci-dessous (paddings, gaps, hauteurs de ligne) sont celles de ses styles. Hauteur de ligne
 // non précisée = 1,5 (héritée de la page, preflight Tailwind).
-import type { AnimPalette } from './palette';
-import { MANROPE, PROMPT } from './fonts';
+import type { AnimPalette } from '../_kit/palette';
+import { MANROPE, PROMPT } from '../_kit/fonts';
 import {
   BEAT, CARD_H, DERBY_LEAD, Easing, M, PARTNERS_BOTTOM, PARTNERS_H, TITLE_HIT, clamp, decay, derbyOn,
   type AnimCard, type AnimPlayer, type Timeline,

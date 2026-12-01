@@ -3,14 +3,14 @@
 // comme l'animation du programme de tournoi (`programmeAnimation/renderFrame.ts`, dont on reprend
 // les primitives : calques d'opacité, texte, ombres, court, grain). Fonction pure de `T`, sans
 // DOM : elle tourne telle quelle dans le worker d'export et dans le lecteur.
-import type { AnimPalette } from '../programmeAnimation/palette';
-import { MANROPE, PROMPT } from '../programmeAnimation/fonts';
-import { Easing, M, clamp, decay } from '../programmeAnimation/timeline';
+import type { AnimPalette } from '../_kit/palette';
+import { MANROPE, PROMPT } from '../_kit/fonts';
+import { Easing, M, clamp, decay } from '../tournoi-classique/timeline';
 import {
   COURTS, INK, RAD, around, baseline, clipRR, clipRect, drawContain, ellipseGradient, ellipsize, fillRR, fillRun,
   font, grain, measure, rr, shadow, shine, textLine, withAlpha,
   type Ctx2D, type FrameAssets,
-} from '../programmeAnimation/renderFrame';
+} from '../tournoi-classique/renderFrame';
 import { BEAT, partnersPanelH, partnersPanelTop, type AnimDay, type AnimPlayer, type LineupScreen, type RencontreCard, type RencontresTimeline } from './timeline';
 
 export type RencontresTexts = {

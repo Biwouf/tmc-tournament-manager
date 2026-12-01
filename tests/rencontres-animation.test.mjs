@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import vm from 'node:vm';
-import { buildRencontresTimeline, buildRencontresStoryParts, shareableStory, splitOpponent, dayParts, toAnimRencontre, lineupSeconds } from '../src/components/rencontresAnimation/timeline.ts';
+import { buildRencontresTimeline, buildRencontresStoryParts, shareableStory, splitOpponent, dayParts, toAnimRencontre, lineupSeconds } from '../src/videoTemplates/rencontres-classique/timeline.ts';
 import { sortByRanking } from '../shared/tennisRankings.ts';
 
 let id = 0;
@@ -230,14 +230,14 @@ test('Partners show from the recap on, rows kept above their panel; final screen
 // `encodeAnimation.ts` sans navigateur : WebCodecs, canvas et muxer simulés, rendu neutralisé.
 function loadEncoder() {
   const ts = createRequire(import.meta.url)('typescript');
-  const file = new URL('../src/components/programmeAnimation/encodeAnimation.ts', import.meta.url);
+  const file = new URL('../src/components/videoExport/encodeAnimation.ts', import.meta.url);
   const code = ts.transpileModule(readFileSync(file, 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
   const mod = { exports: {} };
   const stubs = {
     'mp4-muxer': { ArrayBufferTarget: class { buffer = new ArrayBuffer(8); }, Muxer: class { constructor(o) { this.target = o.target; } addVideoChunk() {} finalize() {} } },
-    './palette': { animationPalette: () => ({}) },
-    './renderFrame': { renderFrame() {} },
-    '../rencontresAnimation/renderFrame': { renderRencontresFrame() {} },
+    '../../videoTemplates/_kit/palette': { animationPalette: () => ({}) },
+    '../../videoTemplates/tournoi-classique/renderFrame': { renderFrame() {} },
+    '../../videoTemplates/rencontres-classique/renderFrame': { renderRencontresFrame() {} },
   };
   vm.runInThisContext(`(function(require,module,exports){${code}\n})`)((name) => stubs[name] ?? {}, mod, mod.exports);
   return mod.exports;

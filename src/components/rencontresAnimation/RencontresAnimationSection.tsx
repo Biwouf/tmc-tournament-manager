@@ -5,9 +5,9 @@
 // disponible qu'une fois l'affiche générée avec la sélection courante (`ready`).
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { useClub } from '../../contexts/ClubContext';
-import { ExportCancelled } from '../programmeAnimation/exportMp4';
-import { confirmStories, describeParts, partSuffix, publishLabel, sendStories, useCanPublishStory, type StoryResult } from '../programmeAnimation/storyPublish';
-import { renderRencontresFrame } from './renderFrame';
+import { ExportCancelled } from '../videoExport/exportMp4';
+import { confirmStories, describeParts, partSuffix, publishLabel, sendStories, useCanPublishStory, type StoryResult } from '../videoExport/storyPublish';
+import { renderRencontresFrame } from '../../videoTemplates/rencontres-classique/renderFrame';
 import { useRencontresVideo, type RencontresVideoInput } from './useRencontresVideo';
 
 type Props = RencontresVideoInput & {

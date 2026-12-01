@@ -6,12 +6,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useClub } from '../../contexts/ClubContext';
 import { fetchLineup } from '../../lib/teamLineup';
 import type { TeamMatch, TeamMatchPlayer } from '../../types';
-import { toBitmap } from '../programmeAnimation/bitmaps';
-import { ExportCancelled, exportMp4, pickEncoderConfig } from '../programmeAnimation/exportMp4';
-import { loadAnimationFonts } from '../programmeAnimation/fonts';
-import { animationPalette } from '../programmeAnimation/palette';
-import type { FrameAssets } from '../programmeAnimation/renderFrame';
-import { buildRencontresStoryParts, buildRencontresTimeline, type RencontresTimeline } from './timeline';
+import { toBitmap } from '../videoExport/bitmaps';
+import { ExportCancelled, exportMp4, pickEncoderConfig } from '../videoExport/exportMp4';
+import { loadAnimationFonts } from '../../videoTemplates/_kit/fonts';
+import { animationPalette } from '../../videoTemplates/_kit/palette';
+import type { FrameAssets } from '../../videoTemplates/tournoi-classique/renderFrame';
+import { buildRencontresStoryParts, buildRencontresTimeline, type RencontresTimeline } from '../../videoTemplates/rencontres-classique/timeline';
 
 export type RencontresVideoInput = {
   /** Rencontres de l'affiche, par date croissante. */

@@ -2,11 +2,11 @@
 // `VideoEncoder` (WebCodecs) encode en H.264 et `mp4-muxer` assemble le fichier. Sans DOM :
 // tourne dans le worker d'export (`exportWorker.ts`) comme sur le thread principal (repli).
 import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
-import { animationPalette } from './palette';
-import { renderFrame, type AnimationTexts, type Ctx2D, type FrameAssets } from './renderFrame';
-import type { Timeline } from './timeline';
-import { renderRencontresFrame, type RencontresTexts } from '../rencontresAnimation/renderFrame';
-import type { RencontresTimeline } from '../rencontresAnimation/timeline';
+import { animationPalette } from '../../videoTemplates/_kit/palette';
+import { renderFrame, type AnimationTexts, type Ctx2D, type FrameAssets } from '../../videoTemplates/tournoi-classique/renderFrame';
+import type { Timeline } from '../../videoTemplates/tournoi-classique/timeline';
+import { renderRencontresFrame, type RencontresTexts } from '../../videoTemplates/rencontres-classique/renderFrame';
+import type { RencontresTimeline } from '../../videoTemplates/rencontres-classique/timeline';
 
 export const FPS = 30;
 /** Débit de /medias (téléchargement, story Facebook). */

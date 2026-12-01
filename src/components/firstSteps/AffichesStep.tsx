@@ -16,9 +16,9 @@ import { exportPosterJpeg, groupByWeek, posterFileName, usePosterSelection } fro
 import { useTeamSaisons } from '../teamMatches/useTeamSaisons';
 import { useTeamSeasonGrid } from '../teamMatches/useTeamSeasonGrid';
 import { weekendFileDate } from '../teamMatches/weekend';
-import { SHARE_BITRATE } from '../programmeAnimation/encodeAnimation';
-import { partSuffix } from '../programmeAnimation/storyPublish';
-import { shareableStory } from '../rencontresAnimation/timeline';
+import { SHARE_BITRATE } from '../videoExport/encodeAnimation';
+import { partSuffix } from '../videoExport/storyPublish';
+import { shareableStory } from '../../videoTemplates/rencontres-classique/timeline';
 import { ExportCancelled, useRencontresVideo } from '../rencontresAnimation/useRencontresVideo';
 import type { StepProps } from './FirstStepsFlow';
 import { setPosterPreview, useMediaQuery, useStorySlot } from './posterSignal';
