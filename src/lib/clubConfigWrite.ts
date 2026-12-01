@@ -146,6 +146,9 @@ export type ListSpec = {
   /** L'ordre n'a aucun effet (le site le tire au hasard) : écran en liste compacte sans
    *  contrôle d'ordre, et un simple déplacement n'est pas une modification (`countChanges`). */
   unordered?: true;
+  /** Écran dédié : un tableau éditable façon tableur, une ligne par entrée (`TableList`, les
+   *  tarifs — brief admin du site D3). Déclaratif : seul `GroupFields` le lit. */
+  table?: true;
   fields: FieldSpec[];
 };
 
@@ -153,8 +156,10 @@ export type ListSpec = {
  *  (hero, puis chiffres clés, puis teaser école…), et les séparer casserait l'ordre de
  *  lecture. `section` ouvre un sous-titre quand elle change. */
 export type ItemSpec =
-  | ({ kind: 'field'; section?: string } & FieldSpec)
-  | ({ kind: 'list'; section?: string } & ListSpec);
+  | ({ kind: 'field'; section?: string; collapsed?: true } & FieldSpec)
+  | ({ kind: 'list'; section?: string; collapsed?: true } & ListSpec);
+// `collapsed`, posé sur le PREMIER item d'une section : l'écran dédié la replie (`<details>`) —
+// une section qu'on ne touche pas à chaque saison (bandeau d'inscription des tarifs).
 
 export type ClubConfigGroupKey =
   | 'brand'
@@ -553,6 +558,10 @@ const INFRA: GroupSpec = {
 const AMOUNT_HELP =
   'En euros, chiffres seuls — « 210 ». Laissé vide, aucun tarif n’est affiché pour cette formule.';
 
+/** Aide des deux tableaux à prix annuel : la vitrine ajoute « / an » en dur (`LessonsSection`,
+ *  `MembershipSection`), il ne se saisit donc pas. */
+const YEARLY_HELP = 'Prix en euros par an : « / an » est ajouté par le site.';
+
 const PRICING: GroupSpec = {
   kind: 'fields',
   key: 'pricing',
@@ -578,6 +587,8 @@ const PRICING: GroupSpec = {
       label: 'Formules avec cours',
       singular: 'formule',
       feminine: true,
+      table: true,
+      help: YEARLY_HELP,
       fields: [
         { key: 'name', label: 'Nom', type: 'text', required: true, placeholder: 'École de tennis' },
         { key: 'subtitle', label: 'Sous-titre', type: 'text' },
@@ -594,6 +605,8 @@ const PRICING: GroupSpec = {
       label: 'Formules d’adhésion',
       singular: 'adhésion',
       feminine: true,
+      table: true,
+      help: YEARLY_HELP,
       fields: [
         { key: 'name', label: 'Nom', type: 'text', required: true, placeholder: 'Adulte' },
         { key: 'subtitle', label: 'Sous-titre', type: 'text' },
@@ -607,6 +620,7 @@ const PRICING: GroupSpec = {
       key: 'other_fees',
       label: 'Autres frais et prestations',
       singular: 'frais',
+      table: true,
       fields: [
         { key: 'label', label: 'Libellé', type: 'text', required: true, placeholder: 'Location de court' },
         {
@@ -621,7 +635,7 @@ const PRICING: GroupSpec = {
       ],
     },
 
-    { kind: 'field', section: 'Bandeau d’inscription', key: 'cta_title', label: 'Titre', type: 'text' },
+    { kind: 'field', section: 'Bandeau d’inscription', collapsed: true, key: 'cta_title', label: 'Titre', type: 'text' },
     { kind: 'field', key: 'cta_text', label: 'Texte', type: 'longtext' },
     { kind: 'field', key: 'cta_button', label: 'Bouton', type: 'text' },
   ],
