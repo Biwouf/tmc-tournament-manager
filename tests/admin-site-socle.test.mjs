@@ -122,17 +122,20 @@ test('SaveBar : publication en cours → boutons désactivés, aria-busy', async
   assert.equal(view.container.querySelector('[aria-busy]').getAttribute('aria-busy'), 'true');
   assert.equal(view.container.querySelector('[aria-busy]').closest('[role]'), null, 'la barre n’est pas une région live');
   assert.equal(statusText(view.container), 'Publication…');
-  assert.equal(button(view.container, 'Publication…').disabled, true);
+  // Désactivé sans perdre le focus : `aria-disabled`, et le clic ne publie pas deux fois.
+  assert.equal(button(view.container, 'Publication…').getAttribute('aria-disabled'), 'true');
   assert.equal(button(view.container, 'Annuler').disabled, true);
   await view.unmount();
 });
 
-test('SaveBar : échec réseau → « Rien n’a été publié » et Réessayer', async () => {
-  let retried = 0;
-  const view = await mount(h(SaveBar, { state: 'failed', onPublish: () => retried++, onCancel() {} }));
-  assert.equal(alertText(view.container), 'Rien n’a été publié. Réessayez.');
+test('SaveBar : échec réseau → « Rien n’a été publié », la saisie est conservée, Annuler et Réessayer', async () => {
+  let retried = 0, cancelled = 0;
+  const view = await mount(h(SaveBar, { state: 'failed', failureReason: 'connexion perdue', onPublish: () => retried++, onCancel: () => cancelled++ }));
+  assert.equal(alertText(view.container), 'Rien n’a été publié : connexion perdue. Vos modifications sont conservées sur cet écran.');
+  assert.match(view.container.textContent, /Vos modifications sont conservées sur cet écran/);
   await click(button(view.container, 'Réessayer'));
-  assert.equal(retried, 1);
+  await click(button(view.container, 'Annuler'));
+  assert.deepEqual([retried, cancelled], [1, 1]);
   await view.unmount();
 });
 
@@ -375,7 +378,7 @@ test('validateClubConfigGroup : fieldErrors au chemin du champ, messages en fran
   });
   assert.equal(pricing.valid, false);
   assert.equal(pricing.fieldErrors['lessons.0.price'], 'Chiffres seulement. Exemple : 250');
-  assert.ok(pricing.errors.some((e) => e.includes('« Tarif »')), 'le résumé global reste');
+  assert.ok(pricing.errors.some((e) => e.includes('« Prix »')), 'le résumé global reste');
 
   const partners = validateClubConfigGroup(group('partners'), { partners: [{ logo: '', name: 'Gorostis', url: 'pas une url' }] });
   assert.equal(partners.valid, false);

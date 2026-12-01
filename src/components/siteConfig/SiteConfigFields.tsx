@@ -5,16 +5,16 @@
 //
 // Rien à voir avec `ConfigurationForm.tsx` / `ConfigDropdown.tsx`, qui sont les réglages d'un
 // TOURNOI TMC (`GlobalConfig`, `TENNIS_RANKINGS`).
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type MouseEvent } from 'react';
 import type { FieldSpec } from '../../lib/clubConfigWrite';
 import FileDrop from '../FileDrop';
 
 const INPUT_CLASS =
-  'w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground shadow-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring';
+  'w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground shadow-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring aria-[invalid=true]:border-destructive';
 
-function FieldLabel({ spec }: { spec: FieldSpec }) {
+function FieldLabel({ spec, htmlFor }: { spec: FieldSpec; htmlFor?: string }) {
   return (
-    <label className="mb-1.5 block text-sm font-medium text-foreground">
+    <label htmlFor={htmlFor} className="mb-1.5 block text-sm font-medium text-foreground">
       {spec.label}
       {/* Le ⬤ du brief §5 est un repère, pas un verrou : un groupe incomplet s'enregistre
           (cf. `fieldSchema`). Le title le dit, pour ne pas promettre un blocage inexistant. */}
@@ -39,29 +39,62 @@ function FieldHelp({ help }: { help?: string }) {
   return <p className="mt-1.5 text-xs text-muted-foreground">{help}</p>;
 }
 
+/**
+ * Erreur AU CHAMP (brief admin du site, §2) : message textuel sous le champ, relié par
+ * `aria-describedby`, en plus de `aria-invalid` et du bord rouge — jamais la couleur seule
+ * (WCAG 3.3.1, 1.4.1). Pas de région live : la barre d'enregistrement annonce le résumé.
+ */
+export function FieldError({ id, error }: { id: string; error?: string }) {
+  if (!error) return null;
+  return <p id={id} className="mt-1.5 text-xs font-medium text-destructive">{error}</p>;
+}
+
+/** Attributs d'un contrôle en erreur, ou rien. */
+function invalidProps(errorId: string, error?: string) {
+  return error ? { 'aria-invalid': true, 'aria-describedby': errorId } : {};
+}
+
 export function ScalarField({
   spec,
   value,
   onChange,
+  error,
+  ariaLabel,
+  rows = 4,
 }: {
   spec: FieldSpec;
   value: string;
   onChange: (value: string) => void;
+  /** Hauteur d'un texte long. */
+  rows?: number;
+  /** Message d'erreur de ce champ (`fieldErrors`), affiché dessous. */
+  error?: string;
+  /** Nom accessible plus précis que le libellé visible (« Libellé — chiffre clé n° 2 »). */
+  ariaLabel?: string;
 }) {
+  const id = useId();
+  const errorId = `${id}-error`;
+  const invalid = invalidProps(errorId, error);
   return (
     <div>
-      <FieldLabel spec={spec} />
+      <FieldLabel spec={spec} htmlFor={id} />
       {spec.type === 'longtext' ? (
         <textarea
+          id={id}
+          aria-label={ariaLabel}
+          {...invalid}
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          rows={4}
+          rows={rows}
           placeholder={spec.placeholder}
           className={`${INPUT_CLASS} resize-y`}
         />
       ) : spec.type === 'color' ? (
         <div className="flex items-center gap-2">
           <input
+            id={id}
+            aria-label={ariaLabel}
+            {...invalid}
             type="text"
             value={value}
             onChange={(e) => onChange(e.target.value)}
@@ -86,6 +119,9 @@ export function ScalarField({
           // disparaîtrait, et une saisie invalide passerait pour un champ laissé vide, donc
           // pour une clé omise, au lieu du refus nommé d'`amountSchema`. `inputMode` suffit à
           // ouvrir le pavé numérique sur mobile.
+          id={id}
+          aria-label={ariaLabel}
+          {...invalid}
           type={spec.type === 'email' ? 'email' : spec.type === 'tel' ? 'tel' : 'text'}
           inputMode={spec.type === 'number' ? 'decimal' : undefined}
           value={value}
@@ -94,6 +130,7 @@ export function ScalarField({
           className={INPUT_CLASS}
         />
       )}
+      <FieldError id={errorId} error={error} />
       <FieldHelp help={spec.help} />
     </div>
   );
@@ -111,15 +148,19 @@ export function BoolField({
   spec,
   value,
   onChange,
+  error,
 }: {
   spec: FieldSpec;
   value: boolean;
   onChange: (value: boolean) => void;
+  error?: string;
 }) {
+  const errorId = `${useId()}-error`;
   return (
     <div>
       <label className="flex cursor-pointer items-center gap-2.5">
         <input
+          {...invalidProps(errorId, error)}
           type="checkbox"
           checked={value}
           onChange={(e) => onChange(e.target.checked)}
@@ -129,6 +170,7 @@ export function BoolField({
       </label>
       {/* Aligné sur le libellé plutôt que sur la case : la case n'est pas une puce de liste. */}
       <div className="pl-[1.625rem]">
+        <FieldError id={errorId} error={error} />
         <FieldHelp help={spec.help} />
       </div>
     </div>
@@ -323,8 +365,20 @@ export function ImageField({
   onPick,
   onClear,
   onFocalChange,
+  error,
+  ariaLabel,
+  collapseFocal = false,
+  compact = false,
 }: {
   spec: FieldSpec;
+  /** Vignette réduite, pour une colonne étroite (entrée de liste d'un écran dédié). */
+  compact?: boolean;
+  /** Message d'erreur de ce champ (`fieldErrors`), affiché dessous. */
+  error?: string;
+  /** Nom accessible du sélecteur de fichier, à défaut le libellé du champ. */
+  ariaLabel?: string;
+  /** Brief admin du site, D8 : le point d'intérêt replié derrière « Recadrer cette image ». */
+  collapseFocal?: boolean;
   /** URL enregistrée, ou '' si aucune. */
   value: string;
   /** Fichier choisi et pas encore envoyé. */
@@ -340,6 +394,9 @@ export function ImageField({
   const [formatError, setFormatError] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const dragDepth = useRef(0);
+  const [focalOpen, setFocalOpen] = useState(false);
+  const id = useId();
+  const errorId = `${id}-error`;
 
   const handlePick = async (picked: File) => {
     if (!picked.type.startsWith('image/')) {
@@ -399,17 +456,18 @@ export function ImageField({
           <img
             src={shown}
             alt=""
-            className="h-20 w-20 rounded-lg border border-border bg-muted/40 object-contain"
+            className={`${compact ? 'h-14 w-14' : 'h-20 w-20'} rounded-lg border border-border bg-muted/40 object-contain`}
           />
         )}
-        <div className="flex min-w-0 basis-56 flex-1 flex-col gap-2">
+        <div className={`flex min-w-0 ${compact ? 'basis-40' : 'basis-56'} flex-1 flex-col gap-2`}>
           <p className={isDragging ? 'text-sm text-muted-foreground' : 'sr-only'} aria-live="polite">
             {isDragging ? 'Déposez l’image ici' : ''}
           </p>
           {/* Le dépôt reste géré par la carte entière (ci-dessus), d'où `ownDropZone={false}`. */}
           <FileDrop
             accept="image/*"
-            ariaLabel={spec.label}
+            ariaLabel={ariaLabel ?? spec.label}
+            describedBy={error ? errorId : undefined}
             ownDropZone={false}
             // « Retirer » d'un fichier en attente revient à l'image enregistrée ; sans fichier en
             // attente, il efface l'image enregistrée (même `onClear` qu'avant).
@@ -423,9 +481,27 @@ export function ImageField({
           {file && <p className="text-xs text-muted-foreground">Envoyée à l’enregistrement du panneau.</p>}
         </div>
       </div>
+      <FieldError id={errorId} error={error} />
       {/* Aucune image : rien à cadrer, et un sélecteur sur du vide n'aurait rien à montrer. */}
-      {spec.focal && onFocalChange && shown && (
-        <FocalPointPicker key={shown} src={shown} value={focal} onChange={onFocalChange} />
+      {spec.focal && onFocalChange && shown && collapseFocal && (
+        <p className="mt-2 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+          <span>Cadrage : {focal.trim() ? 'point d’intérêt choisi' : 'centré'}</span>
+          <span aria-hidden>·</span>
+          <button
+            type="button"
+            aria-expanded={focalOpen}
+            aria-controls={`${id}-focal`}
+            onClick={() => setFocalOpen((open) => !open)}
+            className="min-h-11 font-medium text-foreground underline underline-offset-2 sm:min-h-6"
+          >
+            {focalOpen ? 'Fermer le recadrage' : 'Recadrer cette image'}
+          </button>
+        </p>
+      )}
+      {spec.focal && onFocalChange && shown && (!collapseFocal || focalOpen) && (
+        <div id={`${id}-focal`}>
+          <FocalPointPicker key={shown} src={shown} value={focal} onChange={onFocalChange} />
+        </div>
       )}
       <FieldHelp help={spec.help} />
     </div>

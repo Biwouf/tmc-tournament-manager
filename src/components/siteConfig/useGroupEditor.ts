@@ -107,6 +107,12 @@ export function countChanges(value: GroupValue, persisted: GroupValue, files: Pe
   return count;
 }
 
+/** Issue d'une publication : refusée par la validation, échouée (envoi, écriture), réussie. */
+export type SaveOutcome = 'invalid' | 'failed' | 'saved';
+
+/** Saisie mise de côté par `reset()`, que `restore()` remet (« Annuler » · « Rétablir »). */
+export type EditorSnapshot = { value: GroupValue; files: PendingFiles };
+
 export function useGroupEditor({
   group,
   initial,
@@ -234,11 +240,27 @@ export function useGroupEditor({
     setValue((prev) => setAtPath(prev, path, ''));
   };
 
-  const handleSave = async () => {
+  /** Revient à l'état publié et rend la saisie écartée, pour la remettre avec `restore()`. */
+  const reset = (): EditorSnapshot => {
+    const snapshot = { value, files };
+    clearFeedback();
+    setChecking(false);
+    setValue(persisted);
+    setFiles({});
+    return snapshot;
+  };
+
+  const restore = (snapshot: EditorSnapshot) => {
+    clearFeedback();
+    setValue(snapshot.value);
+    setFiles(snapshot.files);
+  };
+
+  const handleSave = async (): Promise<SaveOutcome> => {
     clearFeedback();
     if (!clubId) {
       setOtherErrors(['Club introuvable — enregistrement impossible.']);
-      return;
+      return 'failed';
     }
 
     // Valider AVANT d'uploader : inutile d'envoyer une image au Storage pour un panneau que
@@ -248,7 +270,7 @@ export function useGroupEditor({
     const validated = validateClubConfigGroup(group, withPendingImages(value, files));
     if (!validated.valid) {
       setChecking(true);
-      return;
+      return 'invalid';
     }
 
     setSaving(true);
@@ -262,14 +284,14 @@ export function useGroupEditor({
       setOtherErrors([
         `Envoi de l’image impossible : ${error instanceof Error ? error.message : 'erreur inconnue'}`,
       ]);
-      return;
+      return 'failed';
     }
 
     const result = await saveClubConfigGroup(clubId, group, next);
     if (!result.success) {
       setSaving(false);
       setOtherErrors(result.errors);
-      return;
+      return 'failed';
     }
 
     // Nettoyage APRÈS écriture réussie, et par URL plutôt que par champ : une entrée de liste
@@ -291,11 +313,13 @@ export function useGroupEditor({
     setSaving(false);
     setSaved(true);
     onSaved();
+    return 'saved';
   };
 
-  // Toute édition remplace l'objet d'état : la comparaison de références suffit à repérer une
-  // saisie non enregistrée.
-  const dirty = value !== persisted || Object.keys(files).length > 0;
+  // Modifié = au moins une valeur qui diffère VRAIMENT de l'état publié : taper 999 dans un prix
+  // puis remettre 150 n'est pas une modification (ni barre, ni « Quitter sans publier ? »).
+  const changeCount = countChanges(value, persisted, files);
+  const dirty = changeCount > 0;
 
   return {
     value,
@@ -306,7 +330,7 @@ export function useGroupEditor({
     saved,
     saving,
     dirty,
-    changeCount: countChanges(value, persisted, files),
+    changeCount,
     edit,
     entriesOf,
     setEntries,
@@ -316,5 +340,7 @@ export function useGroupEditor({
     pickFile,
     clearImage,
     handleSave,
+    reset,
+    restore,
   };
 }

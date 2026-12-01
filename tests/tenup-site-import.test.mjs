@@ -28,7 +28,7 @@ const base = resolve(new URL('..', import.meta.url).pathname);
 const req = createRequire(resolve(base, 'package.json'));
 const { act, createElement: h } = req('react');
 const { createRoot } = req('react-dom/client');
-const { MemoryRouter } = req('react-router-dom');
+const { createMemoryRouter, RouterProvider } = req('react-router-dom');
 
 const CLUB = 'c1';
 const self = { id: CLUB, slug: 'tc-alpha', name: 'TC Alpha', sport: 'tennis', status: 'active', plan: 'trial', created_via: 'self_serve', site_published: false, trial_ends_at: null };
@@ -261,7 +261,9 @@ async function click(name) { const b = buttonNamed(name); assert.ok(b, name); aw
 async function mount() {
   const Page = load('src/pages/SiteConfigPage.tsx').default;
   const root = createRoot(document.getElementById('root'));
-  await act(async () => root.render(h(MemoryRouter, { initialEntries: ['/admin/site'] }, h(Page))));
+  // Routeur de données : la page porte la garde de sortie (`useBlocker`).
+  const router = createMemoryRouter([{ path: '*', element: h(Page) }], { initialEntries: ['/admin/site'] });
+  await act(async () => root.render(h(RouterProvider, { router })));
   await flush();
   return async () => { await act(async () => root.unmount()); document.body.innerHTML = '<div id="root"></div>'; };
 }
@@ -294,6 +296,9 @@ test('/admin/site: background proposal → banner → review → save; panels sh
     assert.equal(config.contact.phone, '06 29 33 46 04');
     assert.ok(log.some(([k, n]) => k === 'rpc' && n === 'club_tenup_site_consume'));
     assert.match(text(), /\d+ champs remplis depuis Ten’Up/);
+    // Accueil, tarifs et partenaires ont leur écran : le message de fin y renvoie.
+    const screens = ['/admin/site/accueil', '/admin/site/tarifs', '/admin/site/partenaires'];
+    assert.deepEqual(screens.filter((href) => document.querySelector(`a[href="${href}"]`)), screens);
     // Les panneaux remontés montrent la valeur enregistrée.
     assert.ok([...document.querySelectorAll('input')].some((i) => i.value === '06 29 33 46 04'), 'the contact panel shows the new phone');
     assert.equal(log.filter(([k]) => k === 'update').every(([, t]) => t === 'club_settings'), true);
@@ -396,7 +401,7 @@ test('S8b-bis — CAC: courts grouped with the photo, home cards, one line per t
 test('S8b-bis — what Ten’Up does not give: president’s word, partners, key figures', () => {
   const extras = load('src/lib/siteExtras.ts');
   assert.deepEqual(extras.missingSiteExtras(parseClubConfig({})).map((e) => [e.id, extras.extraPanelPath(e)]),
-    [['president_quote', '/admin/site#panneau-club'], ['partners', '/admin/site#panneau-partners'], ['stats', '/admin/site#panneau-home']]);
+    [['president_quote', '/admin/site#panneau-club'], ['partners', '/admin/site/partenaires'], ['stats', '/admin/site/accueil']]);
   assert.deepEqual(extras.missingSiteExtras(parseClubConfig({
     club: { president: { quote: 'Bienvenue' } }, partners: [{ logo: 'x' }], home: { stats: [{ value: '6', label: 'courts' }] },
   })), []);

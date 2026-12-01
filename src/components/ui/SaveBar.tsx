@@ -34,7 +34,7 @@ const DEFAULT_LABELS: Required<SaveBarLabels> = {
 };
 
 const primary =
-  'inline-flex min-h-11 items-center rounded-lg bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-0';
+  'inline-flex min-h-11 items-center rounded-lg bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 sm:min-h-0';
 const secondary =
   'inline-flex min-h-11 items-center rounded-lg border border-border bg-card px-4 py-2.5 text-sm font-medium text-foreground transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-0';
 
@@ -52,6 +52,7 @@ export default function SaveBar({
   onFirstError,
   savedAt,
   siteUrl,
+  failureReason,
   labels,
 }: {
   state: SaveBarState;
@@ -66,6 +67,8 @@ export default function SaveBar({
   onFirstError?: () => void;
   savedAt?: Date | null;
   siteUrl?: string | null;
+  /** État « échec » : la cause, en clair (« connexion perdue »). Absente : « Réessayez. » */
+  failureReason?: string;
   labels?: SaveBarLabels;
 }) {
   const text = { ...DEFAULT_LABELS, ...labels };
@@ -109,11 +112,13 @@ export default function SaveBar({
   if (state === 'dirty' || state === 'saving') message = text.dirty(count);
   else if (state === 'error')
     message = errorsCount > 1 ? `${errorsCount} erreurs à corriger avant de publier` : '1 erreur à corriger avant de publier';
-  else if (state === 'failed') message = 'Rien n’a été publié. Réessayez.';
+  else if (state === 'failed') message = failureReason ? `Rien n’a été publié : ${failureReason}` : 'Rien n’a été publié. Réessayez.';
   else if (state === 'saved') message = savedAt ? `Publié à ${timeOf(savedAt)}` : 'Publié';
+  // Maquette admin-12 : l'échec dit aussi que rien n'est perdu.
+  const detail = state === 'failed' ? 'Vos modifications sont conservées sur cet écran.' : '';
 
   const urgent = state === 'error' || state === 'failed';
-  const announced = !visible ? '' : state === 'dirty' ? text.dirty(0) : state === 'saving' ? text.publishing : message;
+  const announced = !visible ? '' : state === 'dirty' ? text.dirty(0) : state === 'saving' ? text.publishing : detail ? `${message}. ${detail}` : message;
 
   return (
     <>
@@ -128,7 +133,7 @@ export default function SaveBar({
             className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] shadow-lg backdrop-blur lg:left-[var(--sidebar-w,0px)]"
           >
             <div className="container mx-auto flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-              <p className="text-sm text-foreground">
+              <p className={`text-sm ${state === 'failed' ? 'font-medium text-destructive' : 'text-foreground'}`}>
                 {message}
                 {state === 'error' && onFirstError && (
                   <>
@@ -146,10 +151,11 @@ export default function SaveBar({
                     </a>
                   </>
                 )}
+                {detail && <span className="block font-normal text-muted-foreground">{detail}</span>}
               </p>
               {state !== 'saved' && (
                 <div className="flex flex-wrap items-center gap-2">
-                  {onCancel && state !== 'failed' && (
+                  {onCancel && (
                     <button type="button" onClick={onCancel} disabled={busy} className={secondary}>
                       Annuler
                     </button>
@@ -159,21 +165,18 @@ export default function SaveBar({
                       Aperçu
                     </button>
                   )}
-                  {state === 'failed' ? (
-                    <button type="button" onClick={onPublish} className={primary}>
-                      Réessayer
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={onPublish}
-                      // Désactivé avec sa raison affichée juste à côté (le message d'erreurs), jamais grisé muet.
-                      disabled={busy || state === 'error'}
-                      className={primary}
-                    >
-                      {busy ? text.publishing : text.publish}
-                    </button>
-                  )}
+                  {/* UN seul bouton principal, dont seul le libellé change : le focus y reste pendant la
+                      publication puis sur « Réessayer » (un bouton remplacé, ou `disabled`, le perd).
+                      En erreurs : désactivé avec sa raison affichée à côté, jamais grisé muet. */}
+                  <button
+                    type="button"
+                    onClick={() => { if (!busy) onPublish(); }}
+                    aria-disabled={busy || undefined}
+                    disabled={state === 'error'}
+                    className={primary}
+                  >
+                    {state === 'failed' ? 'Réessayer' : busy ? text.publishing : text.publish}
+                  </button>
                 </div>
               )}
             </div>

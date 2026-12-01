@@ -19,8 +19,12 @@
 // premier, et chacun affiche son état (« Configuré » / « À compléter ») — ce qui donne en prime
 // une vue d'avancement au club qui remplit sa config. Le repli n'est qu'un masquage : chaque
 // panneau reste monté et garde sa saisie en cours, qu'il signale plutôt que de la cacher.
-import { useEffect, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+//
+// Brief admin du site, PR1 : Accueil, Tarifs et Partenaires ont désormais leur écran
+// (`SiteGroupPage`) ; un ancien lien `#panneau-home|pricing|partners` y est redirigé. Il reste
+// huit panneaux, et UNE garde de sortie pour toute la page (au moins un panneau modifié).
+import { useCallback, useEffect, useState } from 'react';
+import { Navigate, useLocation } from 'react-router-dom';
 import { useClub } from '../contexts/ClubContext';
 import { useClubConfig } from '../hooks/useClubConfig';
 import { useClubTheme } from '../hooks/useClubTheme';
@@ -29,8 +33,20 @@ import SiteConfigPanel from '../components/siteConfig/SiteConfigPanel';
 import SitePublication from '../components/siteConfig/SitePublication';
 import TenupSiteImport from '../components/siteConfig/TenupSiteImport';
 import PageHeader from '../components/layout/PageHeader';
+import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
+import { isSiteScreenKey, SITE_SCREENS } from '../lib/siteScreens';
+
+/** Les panneaux restés sur `/admin/site`. */
+const PANEL_GROUPS = CLUB_CONFIG_GROUPS.filter((group) => !isSiteScreenKey(group.key));
 
 export default function SiteConfigPage() {
+  const { hash } = useLocation();
+  const moved = hash.startsWith('#panneau-') ? hash.slice('#panneau-'.length) : '';
+  if (isSiteScreenKey(moved)) return <Navigate to={SITE_SCREENS[moved].path} replace />;
+  return <SiteConfigPanels />;
+}
+
+function SiteConfigPanels() {
   const { clubId, club } = useClub();
   const { config, loading, reload } = useClubConfig();
 
@@ -52,8 +68,21 @@ export default function SiteConfigPage() {
     setGeneration((g) => g + 1);
   };
   if (!loading && !initialValues) {
-    setInitialValues(CLUB_CONFIG_GROUPS.map((group) => groupValueFromConfig(group, config)));
+    setInitialValues(PANEL_GROUPS.map((group) => groupValueFromConfig(group, config)));
   }
+
+  // Une seule garde pour la page : modifiée tant qu'un panneau au moins l'est.
+  const [dirtyPanels, setDirtyPanels] = useState<ReadonlySet<string>>(new Set());
+  const onDirtyChange = useCallback((key: string, dirty: boolean) => {
+    setDirtyPanels((prev) => {
+      if (prev.has(key) === dirty) return prev;
+      const next = new Set(prev);
+      if (dirty) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  }, []);
+  const { dialog } = useUnsavedGuard(dirtyPanels.size > 0);
 
   // SaaS S8 : `#panneau-<groupe>` (« Ajouter votre propre fond d'affiche ») déplie ce panneau.
   const { hash } = useLocation();
@@ -101,7 +130,7 @@ export default function SiteConfigPage() {
             {/* SaaS S8 — publication du site d'un club self-serve (le CAC n'est pas concerné). */}
             {club?.created_via === 'self_serve' && <SitePublication club={club} config={config} />}
 
-            {CLUB_CONFIG_GROUPS.map((group, index) => (
+            {PANEL_GROUPS.map((group, index) => (
               <SiteConfigPanel
                 key={`${generation}-${group.key}`}
                 group={group}
@@ -110,12 +139,14 @@ export default function SiteConfigPage() {
                 defaultOpen={index === 0 || hash === `#panneau-${group.key}`}
                 focused={hash === `#panneau-${group.key}`}
                 onSaved={reload}
+                onDirtyChange={onDirtyChange}
                 brandLogos={group.key === 'brand' ? { original: config.brand.logo_original, variants: config.brand.logo_variants } : undefined}
               />
             ))}
           </>
         )}
       </main>
+      {dialog}
     </div>
   );
 }

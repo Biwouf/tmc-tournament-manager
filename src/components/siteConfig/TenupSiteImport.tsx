@@ -10,6 +10,7 @@ import type { ClubConfig } from '../../lib/clubConfig';
 import { saveClubConfigGroup } from '../../lib/clubConfigWrite';
 import { deleteConfigImage } from '../../lib/configImages';
 import { extraPanelPath, missingSiteExtras } from '../../lib/siteExtras';
+import { SITE_SCREENS } from '../../lib/siteScreens';
 import { supabase } from '../../lib/supabase';
 import { consumeTenupSite, loadTenupSite, readTenupSite, type TenupSiteState } from '../../lib/tenupSiteClient';
 import {
@@ -179,8 +180,20 @@ export default function TenupSiteImport({ clubId, config, onSaved }: {
               <h2 id="tenup-site-title" className="m-0 text-base font-semibold">{filled} champ{filled > 1 ? 's' : ''} rempli{filled > 1 ? 's' : ''} depuis Ten’Up</h2>
               <p className="m-0 mt-0.5 text-sm text-muted-foreground">
                 {siteGaps(config).length
-                  ? `Il manque encore : ${siteGaps(config).join(', ')}. Complétez les panneaux ci-dessous.`
+                  ? `Il manque encore : ${siteGaps(config).join(', ')}. Complétez-les ci-dessous ou dans les écrans du site vitrine.`
                   : 'Votre site est complet : vous pouvez le publier avec « Publier le site ».'}
+              </p>
+              {/* Brief admin du site, PR1 : l'accueil, les tarifs et les partenaires ont quitté
+                  cette page ; l'import remplit les deux premiers. */}
+              <p className="m-0 mt-1 text-sm text-muted-foreground">
+                Relisez aussi leurs écrans :{' '}
+                {Object.values(SITE_SCREENS).map((screen, index) => (
+                  <span key={screen.key}>
+                    {index > 0 && ' · '}
+                    <Link to={screen.path} className="font-medium text-primary underline-offset-2 hover:underline">{screen.title}</Link>
+                  </span>
+                ))}
+                .
               </p>
               {/* S8b-bis : ce que Ten'Up ne donne pas, à ajouter à la main (facultatif). */}
               {missingSiteExtras(config).length > 0 && (

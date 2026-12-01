@@ -14,6 +14,8 @@ interface Props {
   /** Avec `fileName`, affiche « Retirer ». */
   onClear?: () => void;
   ariaLabel?: string;
+  /** Id du message d'erreur du champ : le contrôle est alors marqué invalide et y renvoie. */
+  describedBy?: string;
   compact?: boolean;
   /** `false` quand un parent est déjà la zone de dépôt (`SiteConfigFields`) : il garde la main. */
   ownDropZone?: boolean;
@@ -44,6 +46,7 @@ export default function FileDrop({
   fileName,
   onClear,
   ariaLabel,
+  describedBy,
   compact = false,
   ownDropZone = true,
 }: Props) {
@@ -92,6 +95,8 @@ export default function FileDrop({
             multiple={multiple}
             disabled={disabled}
             aria-label={ariaLabel}
+            aria-invalid={describedBy ? true : undefined}
+            aria-describedby={describedBy}
             className="sr-only"
             onChange={(event) => {
               take(event.target.files);
