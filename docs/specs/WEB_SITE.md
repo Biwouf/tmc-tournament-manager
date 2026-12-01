@@ -82,7 +82,9 @@ libellé corrigé le leur signale, mais **aucune donnée n'est modifiée**.
 L'accueil n'est pas concerné : son bandeau a sa propre structure.
 
 **Drapeaux `settings.*`** (défaut positif) : `show_stats` masque la bande chiffres clés,
-`show_partners` la bande partenaires. `show_news` / `show_events` pilotent les flux de
+`show_partners` la bande partenaires. Les partenaires sont affichés dans un **ordre tiré au hasard à chaque
+visite** (`shuffleWithSeed`, graine `site.partnerSeed` tirée par le serveur et relue à l'hydratation :
+le HTML et le client donnent le même ordre) ; l'ordre de la config n'a aucun effet. `show_news` / `show_events` pilotent les flux de
 l’accueil : désactiver un bloc supprime aussi sa requête serveur.
 
 ---

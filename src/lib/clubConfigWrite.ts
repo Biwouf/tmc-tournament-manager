@@ -143,6 +143,9 @@ export type ListSpec = {
    *  déballé à l'écriture : le JSONB porte bien `["Respect", "Convivialité"]`, la forme que
    *  décrit la spec et que PR9 lira. */
   scalar?: true;
+  /** L'ordre n'a aucun effet (le site le tire au hasard) : écran en liste compacte sans
+   *  contrôle d'ordre, et un simple déplacement n'est pas une modification (`countChanges`). */
+  unordered?: true;
   fields: FieldSpec[];
 };
 
@@ -667,6 +670,7 @@ const PARTNERS: GroupSpec = {
     label: 'Partenaires',
     singular: 'partenaire',
     help: 'Le logo est obligatoire ; le nom et le lien sont facultatifs. Une liste vide masque simplement la bande.',
+    unordered: true,
     fields: [
       { key: 'logo', label: 'Logo', type: 'image', required: true },
       { key: 'name', label: 'Nom', type: 'text', placeholder: 'Crédit Agricole' },

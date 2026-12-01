@@ -8,7 +8,12 @@ export type Club = {
   /** SaaS S2 : `false` pour un club self-serve tant qu'il n'a pas publié son site (noindex). */
   site_published?: boolean;
 };
-export type Site = { club: Club; config: ClubConfig; clubName: string; origin: string; optimizeImages?: boolean; feeds?: HomeFeeds };
+export type Site = {
+  club: Club; config: ClubConfig; clubName: string; origin: string; optimizeImages?: boolean; feeds?: HomeFeeds;
+  /** Graine du tirage de l'ordre des partenaires, une par requête : le client la relit avec le
+   *  reste du site, l'hydratation retrouve donc l'ordre du HTML. Absente → ordre de la config. */
+  partnerSeed?: number;
+};
 export const PAGES = [
   { path: '/', key: 'home', label: 'Accueil' },
   { path: '/club', key: 'club', label: 'Le Club' },
