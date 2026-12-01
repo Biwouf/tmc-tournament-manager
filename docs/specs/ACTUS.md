@@ -526,6 +526,12 @@ sans âge ni détail, rencontres d'une même équipe regroupées, sections « Le
 « Les messieurs », remerciement final aux joueurs et supporters, texte brut sans Markdown.
 La consigne du club ne peut pas lever ces règles.
 
+**Ouverture variée** : à chaque appel, la fonction tire au hasard un angle d'ouverture
+(`bilan`, `phare`, `competition`, `accroche`, `direct` = sans intro) et l'envoie dans le champ
+`ouverture` du message utilisateur ; le prompt système interdit les formules passe-partout
+(« week-end chargé », « petit récap »). La clé tirée figure dans le log `ok`. Une consigne du
+club sur l'intro reste prioritaire.
+
 **Exemples few-shot** : quatre vraies publications du club dans `prompt.ts`, nettoyées pour
 respecter ces règles (un modèle imite ses exemples plus que ses règles) : ni image, ni Markdown,
 ni santé, ni âge, ni classement, ni blague interne, 🟢 / 🟡 / 🔴 seulement. Faits non fournis :

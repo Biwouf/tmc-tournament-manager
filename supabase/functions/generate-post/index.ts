@@ -18,7 +18,16 @@ const json = (status: number, body: Record<string, unknown>) =>
   new Response(JSON.stringify({ success: status === 200, ...body }), { status, headers });
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MODEL = 'claude-haiku-5-5';
-const FAILED = 'Le texte n’a pas pu être généré. Réessayez dans un instant ou rédigez l’actu à la main.';
+// Angle d'ouverture tiré à chaque appel : sans lui, le modèle reprend la même intro d'une
+// semaine à l'autre. Envoyé dans le message utilisateur (le prompt système reste figé).
+const OUVERTURES: Record<string, string> = {
+  bilan: 'Ouvre sur le bilan d\'ensemble (victoires, nuls, défaites), en une phrase.',
+  phare: 'Ouvre sur la rencontre ou le match le plus marquant, en une phrase.',
+  competition: 'Ouvre en situant la compétition ou la journée (nom, phase, journée) quand les faits le disent, en une phrase.',
+  accroche: 'Ouvre par une exclamation courte qui résume le résultat d\'ensemble.',
+  direct: 'Pas d\'introduction : le premier paragraphe est déjà la première rencontre.',
+};
+const FAILED ='Le texte n’a pas pu être généré. Réessayez dans un instant ou rédigez l’actu à la main.';
 
 const SCHEMA = {
   type: 'object',
@@ -145,8 +154,11 @@ Deno.serve(async req => {
     }
     const { facts, warnings, ids } = buildPostFacts({ rencontres: sources, extras: body.extras });
 
+    const keys = Object.keys(OUVERTURES);
+    const ouverture = keys[Math.floor(Math.random() * keys.length)];
     const request = {
       options: { longueur: body.length, ton: body.tone },
+      ouverture: OUVERTURES[ouverture],
       consigne: body.consigne || null,
       texte_precedent: body.previous || null,
       rencontres: facts,
@@ -187,7 +199,7 @@ Deno.serve(async req => {
     const { error: recordError } = await client.rpc('post_gen_record', { p_club: body.club_id, p_input_tokens: usage.input_tokens, p_output_tokens: usage.output_tokens });
     if (recordError) log({ club_id: clubId, status: 'record_failed', code: recordError.code });
     const modelWarnings = Array.isArray(output.warnings) ? output.warnings.map(w => str(w, 300)).filter(Boolean).slice(0, 10) : [];
-    log({ club_id: clubId, status: 'ok', rencontres: facts.length, anchors: Object.keys(anchors).length, ...usage, latency_ms: Date.now() - started });
+    log({ club_id: clubId, status: 'ok', ouverture, rencontres: facts.length, anchors: Object.keys(anchors).length, ...usage, latency_ms: Date.now() - started });
     return json(200, {
       titre: str(output.titre, 120),
       text: texte,

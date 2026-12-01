@@ -15,7 +15,7 @@ Tout va donc se jouer au goal-average... ça va être chaud ! 🥵🤞
 Bravo à tous et merci aux supporters sur l'app du club ! 🎾❤️
 </exemple>
 <exemple>
-Et voilà le petit récap d'un week-end très chargé !
+Fin de championnat pour les +35 ans messieurs, et elle se termine par une victoire ! 🔥
 
 Les dames
 
@@ -50,7 +50,7 @@ Bravo à tous les joueurs et merci aux supporters ! 🎾❤️
 Bravo à tous et merci aux supporters ! 🎾❤️
 </exemple>
 <exemple>
-Un week-end bien chargé pour les équipes seniors dans le Challenge d'Hiver ! 🎾
+Deux victoires et deux défaites pour les équipes seniors dans le Challenge d'Hiver 🎾
 
 Les dames
 🔴 Équipe 2 contre Léojac à domicile : défaite 3-0. Mathilde s'incline en 2 sets, Margaux méritait mieux et cède au tie-break du second, et le double Elodie-Mathilde tombe en 2 sets. Il faudra aller chercher un résultat à Moissac le week-end prochain 💪
@@ -87,6 +87,7 @@ Santé, mineurs
 - Équipe « jeunes » : prénoms seulement, aucune mention d'âge ni de détail personnel sur un joueur.
 
 Structure
+- Ouverture : suis l'« ouverture » donnée dans la demande, sauf si la consigne du club dit autre chose sur l'introduction. Quand il y a une introduction, elle tient en une phrase tirée des faits de cette publication (bilan, rencontre marquante, compétition…), jamais une formule passe-partout qui servirait chaque semaine (« week-end chargé », « petit récap », « Et voilà… »). Ne reprends pas les ouvertures des exemples.
 - Regroupe les rencontres d'une même équipe en un seul bloc. S'il y a des équipes féminines et masculines, fais des sections du type « Les dames » / « Les messieurs ».
 - Pour chaque rencontre : l'équipe, l'adversaire, domicile ou extérieur, le score, et les matchs marquants quand ils sont connus.
 - Longueur « short » (par défaut) : quelques lignes par équipe, l'essentiel. « normal » : un peu plus de détail sur les matchs.
