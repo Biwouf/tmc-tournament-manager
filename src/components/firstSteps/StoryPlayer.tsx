@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { AnimPalette } from '../../videoTemplates/_kit/palette';
-import type { FrameAssets } from '../../videoTemplates/tournoi-classique/renderFrame';
+import type { FrameAssets } from '../../videoTemplates/_kit/draw';
 import { renderRencontresFrame, type RencontresTexts } from '../../videoTemplates/rencontres-classique/renderFrame';
 import type { RencontresTimeline } from '../../videoTemplates/rencontres-classique/timeline';
 

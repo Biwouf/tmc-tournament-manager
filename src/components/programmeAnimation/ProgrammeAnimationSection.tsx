@@ -8,9 +8,11 @@ import { toBitmap } from '../videoExport/bitmaps';
 import { loadAnimationFonts } from '../../videoTemplates/_kit/fonts';
 import { ExportCancelled, exportMp4, pickEncoderConfig } from '../videoExport/exportMp4';
 import { animationPalette } from '../../videoTemplates/_kit/palette';
-import { renderFrame, type FrameAssets } from '../../videoTemplates/tournoi-classique/renderFrame';
+import type { FrameAssets } from '../../videoTemplates/_kit/draw';
+import { formatDateLabel } from '../../videoTemplates/_kit/format';
+import { renderFrame } from '../../videoTemplates/tournoi-classique/renderFrame';
 import { confirmStories, describeParts, partSuffix, publishLabel, sendStories, useCanPublishStory, type StoryResult } from '../videoExport/storyPublish';
-import { MAX_RECAP_ROWS, buildStoryParts, buildTimeline, formatDateLabel, type AnimationFormat, type ProgrammeMatch } from '../../videoTemplates/tournoi-classique/timeline';
+import { MAX_RECAP_ROWS, buildStoryParts, buildTimeline, type AnimationFormat, type ProgrammeMatch } from '../../videoTemplates/tournoi-classique/timeline';
 
 type Props = {
   ready: boolean;

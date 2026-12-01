@@ -3,7 +3,8 @@
 // tourne dans le worker d'export (`exportWorker.ts`) comme sur le thread principal (repli).
 import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
 import { animationPalette } from '../../videoTemplates/_kit/palette';
-import { renderFrame, type AnimationTexts, type Ctx2D, type FrameAssets } from '../../videoTemplates/tournoi-classique/renderFrame';
+import type { Ctx2D, FrameAssets } from '../../videoTemplates/_kit/draw';
+import { renderFrame, type AnimationTexts } from '../../videoTemplates/tournoi-classique/renderFrame';
 import type { Timeline } from '../../videoTemplates/tournoi-classique/timeline';
 import { renderRencontresFrame, type RencontresTexts } from '../../videoTemplates/rencontres-classique/renderFrame';
 import type { RencontresTimeline } from '../../videoTemplates/rencontres-classique/timeline';

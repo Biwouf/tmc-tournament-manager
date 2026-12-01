@@ -10,7 +10,7 @@ import { toBitmap } from '../videoExport/bitmaps';
 import { ExportCancelled, exportMp4, pickEncoderConfig } from '../videoExport/exportMp4';
 import { loadAnimationFonts } from '../../videoTemplates/_kit/fonts';
 import { animationPalette } from '../../videoTemplates/_kit/palette';
-import type { FrameAssets } from '../../videoTemplates/tournoi-classique/renderFrame';
+import type { FrameAssets } from '../../videoTemplates/_kit/draw';
 import { buildRencontresStoryParts, buildRencontresTimeline, type RencontresTimeline } from '../../videoTemplates/rencontres-classique/timeline';
 
 export type RencontresVideoInput = {

@@ -6,7 +6,8 @@
 // `npm run test:rencontres-animation`.
 import type { TeamMatch } from '../../types';
 import { GENRE_LABELS, formatCategorie } from '../../components/teamMatches/teamMatchLabels.ts';
-import { STORY_MAX_SECONDS, formatHeure, splitStoryParts } from '../tournoi-classique/timeline.ts';
+import { formatHeure } from '../_kit/format.ts';
+import { STORY_MAX_SECONDS, splitStoryParts } from '../_kit/storyParts.ts';
 import { sortByRanking } from '../../../shared/tennisRankings.ts';
 
 export type AnimOpponent = { name: string; sub: string };
