@@ -240,6 +240,7 @@ export interface LiveMatch {
   set2_tb_j2: number | null;
 
   set3_format: LiveSet3Format | null;
+  set_games: SetGames; // figé à la création (6 hors rencontres)
   set3_j1: number | null;
   set3_j2: number | null;
   set3_tb_j1: number | null;
@@ -307,6 +308,8 @@ export interface TeamCompetition {
   categorie: TeamCategorie;
   format: TeamFormat;
   singles_set3_format: LiveSet3Format | null; // null = règle à renseigner
+  singles_set_games: SetGames; // non modifiable dès qu'un match existe
+  doubles_set_games: SetGames;
   terminee: boolean;        // championnat clos — sort de la grille active
   created_at: string;
 }
@@ -341,6 +344,9 @@ export interface TeamJoueur {
   classement: string; // ex. "30", "15/2"
 }
 
+// Jeux par set : 6, ou sets courts des championnats jeunes (jeu décisif à N-1/N-1).
+export type SetGames = 3 | 4 | 6;
+
 export interface TeamMatchLine {
   revision: number;
   slot: number;
@@ -350,6 +356,7 @@ export interface TeamMatchLine {
   ordre: number;
   match_type: TeamMatchLineType;
   set3_format: LiveSet3Format | null; // règle conservée à la création
+  set_games: SetGames; // longueur des sets conservée à la création
   joueurs_club: TeamJoueur[];
   joueurs_adverse: TeamJoueur[];
   live_match_id: string | null;

@@ -70,6 +70,7 @@ export interface LiveMatch {
   set2_tb_j1: number | null;
   set2_tb_j2: number | null;
   set3_format: LiveSet3Format | null;
+  set_games: SetGames; // figé à la création (6 hors rencontres)
   set3_j1: number | null;
   set3_j2: number | null;
   set3_tb_j1: number | null;
@@ -120,12 +121,17 @@ export type TeamStadeFinale = '1/16' | '1/8' | '1/4' | '1/2' | 'finale';
 export interface TeamSaison {
   id: string; label: string; actif: boolean; created_at: string;
 }
+// Jeux par set : 6, ou sets courts des championnats jeunes (jeu décisif à N-1/N-1).
+export type SetGames = 3 | 4 | 6;
+
 export interface TeamCompetition {
   id: string; saison_id: string;
   tenup_url?: string | null;
   nom: TeamCompetitionNom; type: TeamType;
   genre: TeamGenre; categorie: TeamCategorie;
   singles_set3_format: LiveSet3Format | null;
+  singles_set_games: SetGames; // non modifiable dès qu'un match existe
+  doubles_set_games: SetGames;
   // Composition de la rencontre
   format: '2S1D' | '2S1D2' | '3S1D' | '3S1D2' | '4S1D2' | '4S2D';
   created_at: string;
