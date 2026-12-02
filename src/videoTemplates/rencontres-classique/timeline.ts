@@ -23,7 +23,8 @@ export type AnimRencontre = {
   /** Compo triée par classement, seulement avec l'option `compo` (vide : « Compo à venir »). */
   players?: AnimPlayer[];
 };
-export type AnimPlayer = { first: string; last: string; rank: string; captain: boolean };
+/** `photo` : URL de la photo (clé de `assets.images`), absente sans photo visible. */
+export type AnimPlayer = { first: string; last: string; rank: string; captain: boolean; photo?: string };
 /** Écran d'une rencontre et de sa compo (option `compo`), à la place des écrans de cartes. */
 export type LineupScreen = { m: AnimRencontre; start: number; end: number; dayLabel: string };
 /** `partners` : nombre de logos partenaires, affichés dès le récap (sinon à l'écran final). */
@@ -112,6 +113,7 @@ export function toAnimRencontre(m: TeamMatch): AnimRencontre {
 export function toAnimPlayers(m: TeamMatch): AnimPlayer[] {
   return sortByRanking(m.compo ?? [], (p) => p.ranking).map((p) => ({
     first: p.firstName.trim(), last: p.lastName.trim(), rank: p.ranking?.trim() ?? '', captain: p.isCaptain,
+    ...(p.photoUrl ? { photo: p.photoUrl } : {}),
   }));
 }
 

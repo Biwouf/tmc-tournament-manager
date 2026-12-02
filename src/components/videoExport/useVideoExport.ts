@@ -23,13 +23,16 @@ export type VideoExportInput<D extends VideoDomain> = {
   color: string;
   logo: string;
   logoInverse: string;
-  /** Images propres au sujet (logos adverses), décodées une fois par URL dans `assets.images`.
-   *  Un échec de chargement laisse l'URL absente : le modèle passe en repli. */
+  /** Images propres au sujet (logos adverses, photos des joueurs), décodées une fois par URL dans
+   *  `assets.images`. Un échec de chargement laisse l'URL absente : le modèle passe en repli. */
   images?: string[];
 };
 
 export function useVideoExport<D extends VideoDomain>({ template, input, options, texts, partnerLogos, color, logo, logoInverse, images = [] }: VideoExportInput<D>) {
   const [assets, setAssets] = useState<FrameAssets | null>(null);
+  // Images pour lesquelles `assets` a été décodé : on n'exporte pas avec celles d'avant (photos de
+  // la compo arrivées après les logos).
+  const [assetsKey, setAssetsKey] = useState<string | null>(null);
   const [fontsReady, setFontsReady] = useState(false);
   const [encoderOk, setEncoderOk] = useState<boolean | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -69,7 +72,9 @@ export function useVideoExport<D extends VideoDomain>({ template, input, options
       ]);
       const byUrl: Record<string, ImageBitmap> = {};
       urls.forEach((u, i) => { if (decoded[i]) byUrl[u] = decoded[i]!; });
-      if (alive) setAssets({ logo: l, logoOnDark: li, partners: bitmaps.filter((p): p is ImageBitmap => !!p), images: byUrl });
+      if (!alive) return;
+      setAssets({ logo: l, logoOnDark: li, partners: bitmaps.filter((p): p is ImageBitmap => !!p), images: byUrl });
+      setAssetsKey(imagesKey);
     })();
     return () => {
       alive = false;
@@ -135,7 +140,7 @@ export function useVideoExport<D extends VideoDomain>({ template, input, options
   return {
     template, tl, storyParts, palette, texts, assets, fontsReady, encoderOk, thumbs: { timelineOf, draw: drawPoster },
     exporting, progress, exportError, setExportError,
-    canExport: !!assets && fontsReady && encoderOk === true && !exporting,
+    canExport: !!assets && assetsKey === imagesKey && fontsReady && encoderOk === true && !exporting,
     encode, run, download,
     cancel: () => { cancelRef.current = true; },
   };

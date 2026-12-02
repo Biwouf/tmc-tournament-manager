@@ -6,6 +6,8 @@ export type LineupSex = 'female' | 'male' | null;
 export type LineupPlayer = {
   id: string; user_id: string | null; is_guest: boolean; prenom: string; nom: string; initials: string;
   classement: string | null; is_captain: boolean; is_me: boolean; sex: LineupSex;
+  /** Photo (`{user}/{version}`, bucket privé `avatars`), seulement si `avatar_readable` (2026112810) ; null sinon. */
+  avatar_path?: string | null;
 };
 export type TeamLineup = {
   players: LineupPlayer[]; captains: { prenom: string; nom: string }[]; version: number;

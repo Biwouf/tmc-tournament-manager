@@ -583,10 +583,23 @@ ajoutées au jeu embarqué de `fonts.ts`.
 Validés sur prototype (vidéo du 29/11, 4 rencontres, 33 s). `buildRencontresTimeline(matches, { compo: true })` :
 
 - **Données** : `TeamMatch.compo` (`TeamMatchPlayer` : prénom, nom, classement, `isCaptain`,
-  `photoUrl?` non encore alimenté), chargée par `useRencontresVideo` avec `fetchLineup(clubId,
+  `photoUrl?`), chargée par `useRencontresVideo` avec `fetchLineup(clubId,
   rencontreId)` pour chaque rencontre (`TeamMatch.id` = id de la rencontre ; 8 appels au plus, en
   parallèle). Une compo qui ne se charge pas reste absente → « Compo à venir » ; l'export attend
   la fin du chargement (« Chargement des compos… »).
+- **Photos des joueurs (02/12/2026)** : `team_compo_get` donne `avatar_path` seulement si
+  `avatar_readable` l'autorise (co-membre d'un club actif, majeur ; `null` sinon, migration
+  `2026112810`). Les chemins, sans doublon, sont signés en un appel (`signMemberAvatars(paths, 512)`,
+  bucket privé `avatars`, fichier de 512 px, 1 h, session de l'admin : la règle de lecture de
+  Storage s'applique aussi) ; `toStoryPlayers` (`rencontresAnimation/storyCompo.ts`) ne pose
+  `photoUrl` que si l'URL a été signée. Les URLs (`playerPhotoUrls`) sont décodées avec les logos
+  adverses (`images` de `useVideoExport`), puis transmises au worker dans `assets.images` ;
+  `canExport` attend que les images décodées soient celles de la compo chargée. Une signature
+  refusée, un chargement ou un décodage en échec laissent la silhouette, sans bloquer l'export.
+  Rendu : la photo couvre la zone photo de la carte (recadrage centré, voile blanc en haut pour
+  garder le numéro lisible) et le cercle du récap. Sans photo, les appels de dessin sont
+  exactement ceux d'avant (comparés par journal, `tests/story-compo-photos.test.mjs`), avec ou
+  sans compo.
 - **Tri des joueurs** : `sortByRanking` (`shared/tennisRankings.ts`), du meilleur au moins bon
   (numéroté, -15 … 0, 1/6 … 15, 15/1 … 40, 40/1, 40/2, NC, puis sans classement), stable (à
   égalité, l'ordre par nom de `team_compo_get`).
@@ -595,15 +608,15 @@ Validés sur prototype (vidéo du 29/11, 4 rencontres, 33 s). `buildRencontresTi
   compétition, pastille « ÉQUIPE n », « VS ADVERSAIRE » (chute + impact, nom réduit s'il est
   long), sous-titre (`splitOpponent`), pastilles « JOUR DATE · HEURE » et « AU CLUB » /
   « DÉPLACEMENT », intertitre « LA COMPO », puis les cartes joueurs (2 colonnes jusqu'à 4, 3
-  au-delà ; silhouette, numéro, classement, badge CAPITAINE, prénom + NOM, ou le prénom seul en
+  au-delà ; photo ou silhouette, numéro, classement, badge CAPITAINE, prénom + NOM, ou le prénom seul en
   grand pour un invité sans nom), entrées une à une en alternance par les côtés. Sans compo : cadre
   en pointillé « COMPO À VENIR ». Le premier balayage part 0,4 s plus tôt et couvre la réduction de
   la grosse date. Pendant ces écrans, l'en-tête général remonte en s'effaçant ; la date compacte
   n'apparaît pas.
 - **Durées** (`lineupSeconds`) : 0,7 + 0,28 × joueurs + 3,6 s avec compo (3 joueurs 5,14 s),
   2,9 s sans.
-- **Récap** dès 2 rencontres (un écran chacune), avec les visages de la compo (4 au plus, puis
-  « +N ») à gauche du badge AU CLUB / EXT. ; rien pour une rencontre sans compo.
+- **Récap** dès 2 rencontres (un écran chacune), avec les visages de la compo (photo ou
+  silhouette ; 4 au plus, puis « +N ») à gauche du badge AU CLUB / EXT. ; rien pour une rencontre sans compo.
 - Écran final et partenaires inchangés.
 
 Durées (`npm run test:rencontres-animation`) : 1 jour / 1 rencontre 11,4 s ; 1 jour / 3 rencontres
