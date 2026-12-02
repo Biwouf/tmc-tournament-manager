@@ -5,8 +5,9 @@
 // uniquement (1080 × 1920), comme la skill. Aucune dépendance au DOM ni à React — testé par
 // `npm run test:rencontres-animation`.
 import type { TeamMatch } from '../../types';
-import { GENRE_LABELS, formatCategorie } from '../teamMatches/teamMatchLabels.ts';
-import { STORY_MAX_SECONDS, formatHeure, splitStoryParts } from '../programmeAnimation/timeline.ts';
+import { GENRE_LABELS, formatCategorie } from '../../components/teamMatches/teamMatchLabels.ts';
+import { formatHeure } from '../_kit/format.ts';
+import { STORY_MAX_SECONDS, splitStoryParts } from '../_kit/storyParts.ts';
 import { sortByRanking } from '../../../shared/tennisRankings.ts';
 
 export type AnimOpponent = { name: string; sub: string };
@@ -281,14 +282,4 @@ export function buildRencontresStoryParts(matches: TeamMatch[], maxSeconds = STO
   const part = (i: number, j: number) => buildRencontresTimeline(screens.slice(i, j).flat(), opts);
   const parts = splitStoryParts(screens.length, (i, j) => part(i, j).total, maxSeconds);
   return parts.length ? parts.map(([i, j]) => part(i, j)) : [buildRencontresTimeline(matches, opts)];
-}
-
-/**
- * Story partagée depuis les premiers pas (W1) : la vidéo entière sous 30 s, sinon seulement la
- * première partie de `buildRencontresStoryParts` (les suivantes restent dans /medias). L'aperçu
- * montre cette même timeline : ce qu'on voit est ce qu'on publie.
- */
-export function shareableStory(matches: TeamMatch[], maxSeconds = STORY_MAX_SECONDS, opts: RencontresOptions = {}): { tl: RencontresTimeline; parts: number; fullSeconds: number } {
-  const parts = buildRencontresStoryParts(matches, maxSeconds, opts);
-  return { tl: parts[0], parts: parts.length, fullSeconds: parts.length > 1 ? buildRencontresTimeline(matches, opts).total : parts[0].total };
 }

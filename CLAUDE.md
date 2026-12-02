@@ -72,6 +72,7 @@ Les specs sont dans `docs/specs/` :
 - `EVENTS.md` — module Événements
 - `SHARED_COMPONENTS.md` — composants partagés
 - `INTERVIEWS.md` — interview d’après-match (live terminé → questions Claude → zone mixte)
+- `VIDEO_TEMPLATES.md` — bibliothèque de modèles vidéo (tournoi, rencontres)
 - *(nouveaux modules → créer un fichier dédié dans ce dossier)*
 
 ### Briefs de feature et de correctif

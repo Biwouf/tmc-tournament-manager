@@ -637,7 +637,7 @@ ses policies (`20260822_config_storage_tenant.sql`) servent déjà aux fonds.
 Recette du 19/11/2026 : la vidéo d'abord, l'affiche ensuite. Maquettes `wow/05a` à `05d` (sans la
 carte QR de `05d` : W1b abandonné).
 
-- **Aperçu animé** (`StoryPlayer`) : `renderRencontresFrame` en temps réel dans un canvas, la
+- **Aperçu animé** (`StoryPlayer`) : `template.render` (modèle des rencontres) en temps réel dans un canvas, la
   fonction de l'export (ce qu'on voit est ce qu'on publie), **sans aucun encodage**. Démarre seul,
   muet, en boucle, avec la sélection de `posterSelection.ts` déjà faite (semaine courante). Bouton
   Pause/Lire (vrai bouton, clavier, WCAG 2.2.2), pastille « Aperçu », barre de lecture. Aucun

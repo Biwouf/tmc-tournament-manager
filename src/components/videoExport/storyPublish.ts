@@ -4,7 +4,7 @@
 // Function `post-story-to-facebook`, une par appel. Spec : GEN_PROG.md « Publication en story Facebook ».
 import { useClubRole } from '../../contexts/ClubRoleContext';
 import { invokeEdgeFunction } from '../../lib/functions';
-import { STORY_MAX_SECONDS } from './timeline';
+import { STORY_MAX_SECONDS } from '../../videoTemplates/_kit/storyParts';
 
 export type StoryResult = { ok: boolean; message: string };
 
