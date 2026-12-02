@@ -1,14 +1,31 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { finalResult, orderedResultLines, resultPosterTitles } from '../shared/resultPoster.ts';
+import { finalResult, finalStageLabel, orderedResultLines, resultPosterTitles } from '../shared/resultPoster.ts';
 import { competitionLabel, etapeLabel, FORMAT_SPECS } from '../src/components/teamMatches/teamMatchLabels.ts';
 
-test('Poster stage keeps the BO round labels', () => {
-  const etapes = [
-    { phase: 'poule', numero_journee: 3, stade_finale: null },
-    ...['1/16', '1/8', '1/4', '1/2', 'finale', null].map(stade_finale => ({ phase: 'finale', numero_journee: null, stade_finale })),
-  ];
-  for (const etape of etapes) assert.equal(resultPosterTitles({ nom: 'X', genre: 'hommes', categorie: 'seniors' }, 2, etape).stage, `Équipe 2 · ${etapeLabel(etape)}`);
+test('Poster stage keeps the BO round labels; in the final phase the round moves to the pill', () => {
+  const titles = etape => resultPosterTitles({ nom: 'X', genre: 'hommes', categorie: 'seniors' }, 2, etape);
+  const poule = { phase: 'poule', numero_journee: 3, stade_finale: null };
+  assert.deepEqual([titles(poule).stage, titles(poule).phase, titles(poule).winVerdict], ['Équipe 2 · J3', null, null]);
+  for (const stade_finale of ['1/16', '1/8', '1/4', '1/2', 'finale', null]) {
+    const etape = { phase: 'finale', numero_journee: null, stade_finale };
+    assert.equal(titles(etape).stage, 'Équipe 2');
+    assert.equal(titles(etape).phase, etapeLabel(etape));
+    assert.equal(finalStageLabel(etape), etapeLabel(etape));
+  }
+  assert.equal(finalStageLabel(poule), null);
+});
+
+test('Final-phase win verdict: next round or title, feminine agreement', () => {
+  const verdict = (genre, stade_finale) => resultPosterTitles({ nom: 'Coupe Pierre Thénégal', genre, categorie: 'seniors' }, 1, { phase: 'finale', numero_journee: null, stade_finale }).winVerdict;
+  assert.equal(verdict('hommes', '1/4'), 'QUALIFIÉS POUR LA DEMI-FINALE');
+  assert.equal(verdict('hommes', '1/16'), 'QUALIFIÉS POUR LES 1/8 DE FINALE');
+  assert.equal(verdict('femmes', '1/2'), 'QUALIFIÉES POUR LA FINALE');
+  assert.equal(verdict('filles', '1/8'), 'QUALIFIÉES POUR LES 1/4 DE FINALE');
+  assert.equal(verdict('hommes', 'finale'), 'CHAMPIONS');
+  assert.equal(verdict('femmes', 'finale'), 'CHAMPIONNES');
+  // Phase finale sans stade connu : pastille générique, verdict ordinaire.
+  assert.equal(verdict('hommes', null), null);
 });
 
 test('Poster heading never repeats the gender or category already in the competition name', () => {

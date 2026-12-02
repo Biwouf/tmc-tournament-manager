@@ -6,8 +6,8 @@ import { MANROPE, PLEX_MONO, PROMPT } from '../_kit/fonts';
 import { clamp, decay } from '../_kit/motion';
 import { font, measure, type Ctx2D, type FrameAssets } from '../_kit/draw';
 import type { RencontresTexts } from '../types';
-import { HOUSE, PLANE, crest, logoPlate, drawFit, ease, filmGrain, fitText, hash, icon, lerp, partnerStrip, prog, spring, tennisBall, text } from '../_kit/fx';
-import { SAFE_TOP, opponentLogo, dateHeadline } from '../_kit/rencontres';
+import { HOUSE, PLANE, crest, logoPlate, drawFit, ease, filmGrain, fitText, hash, icon, lerp, partnerStrip, prog, spring, stagePill, tennisBall, text } from '../_kit/fx';
+import { GOLD, SAFE_TOP, opponentLogo, dateHeadline } from '../_kit/rencontres';
 import { COURT, type CamKey, type CourtLeg, type CourtTimeline, type V3 } from './timeline';
 
 const INK = '#141012';
@@ -312,7 +312,9 @@ function card(g: Ctx2D, c: Ctx, leg: CourtLeg) {
   crest(g, assets, texts.kicker, pal, 32, HEAD + 26, 100, false, PROMPT);
   const fh = fitText(g, texts.homeName, { maxW: CW - 190, maxH: 74, max: 70, weight: 800, family: PROMPT, maxLines: 1 });
   drawFit(g, fh, { x: 156, w: CW - 190, top: HEAD + 24, weight: 800, family: PROMPT, color: INK });
-  text(g, m.team, 158, HEAD + 24 + fh.size + 2, 30, 700, PROMPT, pal.red, 'left', 3);
+  const teamW = text(g, m.team, 158, HEAD + 24 + fh.size + 2, 30, 700, PROMPT, pal.red, 'left', 3);
+  // Phase finale : pastille dorée du stade, à droite du numéro d'équipe.
+  if (m.stage) stagePill(g, m.stage, 158 + teamW + 16, HEAD + 24 + fh.size - 4, 44, 26, 800, PROMPT, INK, 2);
   // Séparateur + VS
   const vy = HEAD + 168;
   g.fillStyle = '#ece6e7';
@@ -348,6 +350,14 @@ function card(g: Ctx2D, c: Ctx, leg: CourtLeg) {
   icon(g, m.home ? HOUSE : PLANE, CW / 2 - lw / 2, CH - FOOT / 2 - 18, 36, '#fff');
   text(g, label, CW / 2 - lw / 2 + 52, CH - FOOT / 2 - 18, 32, 700, PROMPT, '#fff', 'left', 3);
   g.restore();
+  // Phase finale : liseré doré autour de la carte.
+  if (m.stage) {
+    g.beginPath();
+    g.roundRect(-5, -5, CW + 10, CH + 10, 38);
+    g.lineWidth = 10;
+    g.strokeStyle = GOLD;
+    g.stroke();
+  }
   g.restore();
 }
 
@@ -438,6 +448,8 @@ function scoreboard(g: Ctx2D, c: Ctx) {
     const m = leg.m, y = y0 + 150 + i * rowH, settle = r.s + 1.3 + i * 0.25;
     g.fillStyle = i % 2 ? '#15181a' : '#1b1f21';
     g.fillRect(x0 + 20, y, PW - 40, rowH - 10);
+    // Phase finale : ligne cerclée d'or.
+    if (m.stage) { g.lineWidth = 6; g.strokeStyle = GOLD; g.strokeRect(x0 + 23, y + 3, PW - 46, rowH - 16); }
     const sz = Math.min(44, rowH * 0.34);
     text(g, flap(m.time.toUpperCase().padEnd(5), T, settle, i), x0 + 44, y + (rowH - 10 - sz) / 2, sz, 700, PLEX_MONO, '#ffd54a', 'left');
     text(g, flap(`ÉQ.${m.teamNo}`, T, settle + 0.05, i + 9), x0 + 210, y + (rowH - 10 - sz) / 2, sz, 700, PLEX_MONO, '#fff', 'left');

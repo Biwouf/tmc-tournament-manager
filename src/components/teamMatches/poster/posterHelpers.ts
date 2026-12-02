@@ -1,9 +1,11 @@
 import type {
   TeamCompetition,
   TeamEquipe,
+  TeamEtape,
   TeamMatch,
   TeamRencontre,
 } from '../../../types';
+import { finalStageLabel } from '../../../../shared/resultPoster.ts';
 
 /** Rencontre avec son contexte (étape → équipe → compétition). */
 export interface RencontreWithContext extends TeamRencontre {
@@ -34,6 +36,7 @@ export function rencontreToTeamMatch(
   equipe: TeamEquipe,
   competition: TeamCompetition,
   publicUrl: (path: string) => string = () => '',
+  etape?: Pick<TeamEtape, 'phase' | 'stade_finale'>,
 ): TeamMatch {
   const logoPath = rencontre.opponent_club?.logo_path;
   const dt = new Date(rencontre.date_heure);
@@ -57,5 +60,6 @@ export function rencontreToTeamMatch(
     location: rencontre.domicile ? 'home' : 'away',
     date,
     time,
+    stage: etape ? finalStageLabel(etape) : null,
   };
 }

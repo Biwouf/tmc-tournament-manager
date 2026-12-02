@@ -39,6 +39,12 @@ test('Card data: time, category tag, team and home/away', () => {
   assert.deepEqual(m, { time: '9h', comp: 'Thénégal', tag: 'FEMMES · +35 ANS', team: 'ÉQUIPE 3', opp: { name: 'MOISSAC', sub: 'TENNIS CLUB 1' }, home: false });
 });
 
+test('Final-phase cards carry an upper-case stage; pool cards carry none', () => {
+  assert.equal(toAnimRencontre(r('2026-12-06', '09:00', 'ONET TC 1', 'away', { stage: '1/4 de finale' })).stage, '1/4 DE FINALE');
+  assert.equal(toAnimRencontre(r('2026-12-06', '09:00', 'A TC 1', 'home', { stage: 'Finale' })).stage, 'FINALE');
+  assert.equal('stage' in toAnimRencontre(r('2026-12-06', '09:00', 'A TC 1', 'home', { stage: null })), false);
+});
+
 test('Durations: 1 day / 1 match ≈ 11 s, 1 day / 3 matches ≈ 14 s, no recap on one screen', () => {
   const one = buildRencontresTimeline([r('2026-11-08', '09:00', 'A TC 1')]);
   assert.equal(one.total.toFixed(1), '11.4');
