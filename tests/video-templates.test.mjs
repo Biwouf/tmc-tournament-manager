@@ -41,12 +41,13 @@ const RENCONTRES = [
 ];
 const PROGRAMME = [{ heure: '18:00', type_tournoi: '30/1 SM Senior', j1_prenom: 'Jean', j1_nom: 'A', j1_classement: '30/1', j1_club: 'TC', j2_prenom: 'Luc', j2_nom: 'B', j2_classement: '30/1', j2_club: 'AS' }];
 
-test('Registry: unique ids, defaults are live, preview templates only for the super-admin', () => {
+test('Registry: unique ids, defaults are live, the four rencontres templates offered to everyone', () => {
   const all = [...registry.listTemplates('tournoi', { superAdmin: true }), ...registry.listTemplates('rencontres', { superAdmin: true })];
   assert.equal(new Set(all.map((t) => t.id)).size, all.length);
   assert.deepEqual(registry.listTemplates('rencontres', { superAdmin: true }).map((t) => t.id),
     ['rencontres-classique', 'rencontres-affiche', 'rencontres-court', 'rencontres-broadcast']);
-  assert.deepEqual(registry.listTemplates('rencontres').map((t) => t.id), ['rencontres-classique']);
+  assert.deepEqual(registry.listTemplates('rencontres').map((t) => t.id),
+    ['rencontres-classique', 'rencontres-affiche', 'rencontres-court', 'rencontres-broadcast']);
   for (const d of ['tournoi', 'rencontres']) assert.equal(registry.templateById(registry.DEFAULT_TEMPLATE[d]).status, 'live');
 });
 
@@ -54,8 +55,7 @@ test('Club default: saved id kept when offered, otherwise the subject default', 
   assert.equal(registry.defaultTemplateFor('rencontres', undefined), 'rencontres-classique');
   assert.equal(registry.defaultTemplateFor('rencontres', 'inconnu'), 'rencontres-classique');
   assert.equal(registry.defaultTemplateFor('rencontres', 'tournoi-classique'), 'rencontres-classique', 'another subject');
-  assert.equal(registry.defaultTemplateFor('rencontres', 'rencontres-affiche'), 'rencontres-classique', 'preview hidden from admins');
-  assert.equal(registry.defaultTemplateFor('rencontres', 'rencontres-affiche', { superAdmin: true }), 'rencontres-affiche');
+  assert.equal(registry.defaultTemplateFor('rencontres', 'rencontres-affiche'), 'rencontres-affiche');
   assert.equal(registry.getTemplate('rencontres', 'rencontres-court').id, 'rencontres-court');
   assert.equal(registry.getTemplate('tournoi', 'rencontres-court').id, 'tournoi-classique');
 });

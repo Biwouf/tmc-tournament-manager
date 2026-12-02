@@ -19,7 +19,9 @@ import { weekendFileDate } from '../teamMatches/weekend';
 import { SHARE_BITRATE } from '../videoExport/encodeAnimation';
 import { partSuffix } from '../videoExport/storyPublish';
 import { STORY_MAX_SECONDS, shareableStory } from '../../videoTemplates/_kit/storyParts';
-import { defaultTemplateFor } from '../../videoTemplates/registry';
+import { DEFAULT_TEMPLATE } from '../../videoTemplates/registry';
+import VideoTemplatePicker from '../videoExport/VideoTemplatePicker';
+import { useTemplateChoice } from '../videoExport/useTemplateChoice';
 import { ExportCancelled, useRencontresVideo } from '../rencontresAnimation/useRencontresVideo';
 import type { StepProps } from './FirstStepsFlow';
 import { setPosterPreview, useMediaQuery, useStorySlot } from './posterSignal';
@@ -33,7 +35,8 @@ import { downloadBlob, megabytes, remainingSeconds, shareModeFor, shareVideo, st
 // partage ou au téléchargement, à 4 Mb/s : partage natif sur mobile, téléchargement ailleurs ;
 // au-delà de 30 s, seulement la première partie. L'affiche reste en action secondaire, instantanée ;
 // son fond « Aux couleurs du club » est créé à l'entrée (`ensureClubPosterBackground`) si le club
-// n'en a aucun. Pas de publication en actu ni sur Facebook depuis les premiers pas.
+// n'en a aucun. Pas de publication en actu ni sur Facebook depuis les premiers pas. Sélecteur de
+// modèle (02/12/2026) : celui de /medias, présélection sur le défaut du club, retenu à l'export.
 
 const STEP_ID = 'affiches';
 
@@ -155,6 +158,8 @@ function Composer({ club, config, state, complete, next, entries, bg, retry, eye
   const done = state.completed_steps.includes(STEP_ID);
   const [editing, setEditing] = useState(false);
   const posterRef = useRef<HTMLDivElement>(null);
+  const choice = useTemplateChoice('rencontres', config.videos.defaults.rencontres);
+  const previewLogged = useRef(false);
   const [posterBusy, setPosterBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -167,8 +172,7 @@ function Composer({ club, config, state, complete, next, entries, bg, retry, eye
     logoInverse: config.brand.logo_inverse ?? '',
     clubName: config.brand.name || club.name,
     homeName: config.brand.city || config.brand.short_name || config.brand.name || club.name,
-    // Modèle par défaut du club, s'il est proposé à tous (pas de modèle `preview` ici).
-    templateId: defaultTemplateFor('rencontres', config.videos.defaults.rencontres),
+    templateId: choice.template.id,
   });
   const { template } = video;
   const story = useMemo(() => {
@@ -177,13 +181,15 @@ function Composer({ club, config, state, complete, next, entries, bg, retry, eye
   }, [template, selectedMatches, partnerLogos.length]);
   const suffix = partSuffix(0, story.parts);
   const texts = useMemo(() => ({ ...video.texts, kicker: video.texts.kicker + suffix }), [video.texts, suffix]);
-  const fileName = `story-rencontres-${weekendFileDate(weekend)}`;
+  // Suffixé par le modèle s'il n'est pas celui du sujet, comme dans /medias (`-affiche`).
+  const templateSuffix = template.id === DEFAULT_TEMPLATE.rencontres ? '' : `-${template.id.replace(/^rencontres-/, '')}`;
+  const fileName = `story-rencontres-${weekendFileDate(weekend)}${templateSuffix}`;
   const coarse = useMediaQuery('(pointer: coarse)');
   const mode = useMemo(() => shareModeFor(navigator, coarse), [coarse]);
   const wide = useMediaQuery('(min-width: 861px)');
   const slot = useStorySlot();
-  // La vidéo encodée vaut pour une sélection : une autre coche l'invalide.
-  const videoKey = selectedIds.join(',');
+  // La vidéo encodée vaut pour une sélection et un modèle : une autre coche ou un autre modèle l'invalide.
+  const videoKey = `${template.id}|${selectedIds.join(',')}`;
   const [made, setMade] = useState<{ key: string; blob: Blob } | null>(null);
   const blob = made?.key === videoKey ? made.blob : null;
   /** Temps écoulé depuis le début de l'encodage (ms), pour « Encore N secondes ». */
@@ -201,6 +207,9 @@ function Composer({ club, config, state, complete, next, entries, bg, retry, eye
   };
 
   const onSeen = () => {
+    // Le lecteur repart à chaque modèle choisi : l'aperçu n'est compté qu'une fois.
+    if (previewLogged.current) return;
+    previewLogged.current = true;
     void logOnboardingEvent(supabase, club.id, 'video_previewed');
     void finishStep('Votre story est prête');
   };
@@ -223,6 +232,7 @@ function Composer({ club, config, state, complete, next, entries, bg, retry, eye
   const makeVideo = async () => {
     if (!video.canExport) return;
     setError(null);
+    choice.remember();
     const t0 = performance.now();
     setElapsed(0);
     const clock = setInterval(() => setElapsed(performance.now() - t0), 500);
@@ -276,7 +286,7 @@ function Composer({ club, config, state, complete, next, entries, bg, retry, eye
 
   const player = n > 0 && (
     <div className="fs-story-block">
-      <StoryPlayer template={template} tl={story.tl} palette={video.palette} texts={texts} assets={video.assets} fontsReady={video.fontsReady} encoding={encoding} onSeen={onSeen} />
+      <StoryPlayer key={template.id} template={template} tl={story.tl} palette={video.palette} texts={texts} assets={video.assets} fontsReady={video.fontsReady} encoding={encoding} onSeen={onSeen} />
       <div className="fs-story-chips">
         <span>Story 9:16</span>
         <span>{seconds} s</span>
@@ -304,6 +314,14 @@ function Composer({ club, config, state, complete, next, entries, bg, retry, eye
     <Head done={done} eyebrow={eyebrow} title={ready ? 'Votre vidéo est prête.' : TITLE} lede={lede} />
 
     {wide && slot ? player && createPortal(player, slot) : player}
+
+    {n > 0 && choice.templates.length > 1 && (
+      <div className="fs-group">
+        <span className="fs-label">Style de la vidéo</span>
+        <VideoTemplatePicker templates={choice.templates} value={template.id} disabled={video.exporting}
+          onChange={choice.setTemplateId} draw={video.thumbs.draw} timelineOf={video.thumbs.timelineOf} />
+      </div>
+    )}
 
     <div className="fs-summary">
       <span>{n ? <><strong>{n} rencontre{n > 1 ? 's' : ''}</strong> · {storyDates(selectedMatches)}</> : <strong>Aucune rencontre cochée</strong>}</span>
