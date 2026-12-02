@@ -1294,11 +1294,33 @@ export async function saveClubConfigGroup(
   const validated = validateClubConfigGroup(group, value);
   if (!validated.valid) return { success: false, errors: validated.errors };
 
-  return updateClubConfigKey(clubId, group.key, (existing) =>
+  return updateClubConfigKey(clubId, group.key, groupUpdater(group, validated.value));
+}
+
+/** Nouvelle valeur de la clé racine du groupe, calculée depuis sa valeur BRUTE en base. */
+function groupUpdater(group: GroupSpec, value: GroupValue) {
+  return (existing: unknown) =>
     group.kind === 'list'
-      ? listForConfig(group.list, validated.value[group.list.key])
-      : mergeGroup(existing, configFromGroupValue(group, validated.value)),
-  );
+      ? listForConfig(group.list, value[group.list.key])
+      : mergeGroup(existing, configFromGroupValue(group, value));
+}
+
+/**
+ * Brouillon d'aperçu (brief admin du site, PR4) : exactement ce que `saveClubConfigGroup`
+ * écrirait sous la clé du groupe, `{ [group.key]: … }`, mais sans rien écrire. Le site superpose
+ * cette clé racine entière à la config publiée.
+ */
+export async function draftClubConfigGroup(
+  clubId: string,
+  group: GroupSpec,
+  value: GroupValue,
+): Promise<{ success: true; config: Record<string, unknown> } | { success: false; errors: string[] }> {
+  const validated = validateClubConfigGroup(group, value);
+  if (!validated.valid) return { success: false, errors: validated.errors };
+  const { data, error } = await supabase.from('club_settings').select('config').eq('club_id', clubId).maybeSingle();
+  if (error) return { success: false, errors: [`Lecture de la configuration impossible : ${error.message}`] };
+  const raw = isPlainObject(data?.config) ? data.config : {};
+  return { success: true, config: { [group.key]: groupUpdater(group, validated.value)(raw[group.key]) } };
 }
 
 /**

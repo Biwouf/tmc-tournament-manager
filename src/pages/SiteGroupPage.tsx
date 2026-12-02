@@ -64,6 +64,7 @@ export default function SiteGroupPage({ screen: key }: { screen: SiteScreenKey }
             initial={initial}
             clubId={clubId}
             siteUrl={siteUrl}
+            sitePath={screen.sitePath}
             collapseFocal={key === 'home'}
           />
         )}

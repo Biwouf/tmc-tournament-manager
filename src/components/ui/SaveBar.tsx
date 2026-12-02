@@ -49,6 +49,8 @@ export default function SaveBar({
   onPublish,
   onCancel,
   onPreview,
+  previewOpen = false,
+  previewBusy = false,
   onFirstError,
   savedAt,
   siteUrl,
@@ -63,6 +65,10 @@ export default function SaveBar({
   onCancel?: () => void;
   /** Absent : pas de bouton « Aperçu ». */
   onPreview?: () => void;
+  /** Un aperçu de la saisie actuelle est ouvert (PR4) : « Rouvrir l'aperçu », sans nouvel envoi. */
+  previewOpen?: boolean;
+  /** Préparation de l'aperçu (envoi des images, dépôt du brouillon). */
+  previewBusy?: boolean;
   /** Lien « Aller à la première » de l'état Erreurs. */
   onFirstError?: () => void;
   savedAt?: Date | null;
@@ -110,6 +116,8 @@ export default function SaveBar({
 
   let message = '';
   if (state === 'dirty' || state === 'saving') message = text.dirty(count);
+  // État « Aperçu ouvert » (brief D2) : les modifications ne sont visibles que dans l'aperçu.
+  if (state === 'dirty' && previewOpen) message = `${message} · visibles seulement dans l’aperçu`;
   else if (state === 'error')
     message = errorsCount > 1 ? `${errorsCount} erreurs à corriger avant de publier` : '1 erreur à corriger avant de publier';
   else if (state === 'failed') message = failureReason ? `Rien n’a été publié : ${failureReason}` : 'Rien n’a été publié. Réessayez.';
@@ -161,8 +169,14 @@ export default function SaveBar({
                     </button>
                   )}
                   {onPreview && (state === 'dirty' || state === 'saving') && (
-                    <button type="button" onClick={onPreview} disabled={busy} className={secondary}>
-                      Aperçu
+                    <button type="button" onClick={onPreview} disabled={busy || previewBusy} aria-busy={previewBusy || undefined} className={secondary}>
+                      {previewBusy ? 'Préparation de l’aperçu…' : previewOpen ? 'Rouvrir l’aperçu' : 'Aperçu'}
+                      {!previewBusy && (
+                        <>
+                          <span aria-hidden>&nbsp;↗</span>
+                          <span className="sr-only"> (nouvel onglet)</span>
+                        </>
+                      )}
                     </button>
                   )}
                   {/* UN seul bouton principal, dont seul le libellé change : le focus y reste pendant la

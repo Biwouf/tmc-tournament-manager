@@ -39,7 +39,7 @@ async function serve(req, res) {
     const template = await vite.transformIndexHtml(req.url, await readFile(resolve(root, 'index.html'), 'utf8'));
     const { renderRequest } = await vite.ssrLoadModule('/src/server/render.tsx');
     const { runtime } = await vite.ssrLoadModule('/src/server/runtime.ts');
-    const result = await renderRequest({ url: req.url, host: req.headers.host || '', method: req.method }, template, runtime());
+    const result = await renderRequest({ url: req.url, host: req.headers.host || '', method: req.method, cookie: req.headers.cookie }, template, runtime());
     res.writeHead(result.status, result.headers); res.end(req.method === 'HEAD' ? undefined : result.body);
   } catch (error) {
     if (vite) vite.ssrFixStacktrace(error);

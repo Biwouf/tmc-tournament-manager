@@ -14,11 +14,19 @@ const BUCKET = STORAGE_BUCKETS.contentImages;
 // `can_write_club_object(name)`, donc un chemin construit à la main serait refusé par la RLS.
 // Le chemin porte l'horodatage ET le champ visé : trois images d'une même liste enregistrées
 // ensemble ne peuvent pas se télescoper à la milliseconde près.
-/** `path` : le champ visé dans le groupe (`logo`, `team_match_backgrounds.0.image`). */
-export async function uploadConfigImage(clubId: string, path: string, file: File): Promise<string> {
+/** `path` : le champ visé dans le groupe (`logo`, `team_match_backgrounds.0.image`).
+ *  `preview` : image envoyée pour un aperçu (brief admin du site, PR4), rangée sous
+ *  `config/preview/` ; la publication réutilise la même URL. */
+export async function uploadConfigImage(
+  clubId: string,
+  path: string,
+  file: File,
+  { preview = false }: { preview?: boolean } = {},
+): Promise<string> {
   const key = clubPath(
     clubId,
     'config',
+    ...(preview ? ['preview'] : []),
     `${Date.now()}-${sanitizeFilename(path)}-${sanitizeFilename(file.name)}`,
   );
   const { error } = await supabase.storage.from(BUCKET).upload(key, file, {

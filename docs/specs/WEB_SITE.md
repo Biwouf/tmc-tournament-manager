@@ -162,6 +162,27 @@ ou suspension est visible à la requête suivante ; aucune purge ou webhook néc
 par requête ; mesurer la latence avant d’ajouter un cache. Un éventuel cache futur devra être
 indexé par origine + club + route + version et purgé aussi lors des suspensions.
 
+**Aperçu éphémère signé (brief admin du site, PR4)** — `server/preview.ts`, branché dans
+`render.tsx`. Le BO dépose un brouillon des groupes `home`, `pricing` ou `partners` par la RPC
+`create_site_preview` (admins du club, 256 Ko au plus, jeton de 192 bits en base64url dont seul
+le haché SHA-256 est stocké dans `site_previews`, 30 min), puis ouvre `?preview=JETON`.
+- Ordre : résolution du club par le domaine → redirections 308 (domaine personnalisé, slash
+  final, anciennes URL ; la requête, jeton compris, est conservée) → traitement du paramètre.
+  Le jeton ne choisit **jamais** le club : `read_site_preview(p_token, p_club_id)` (anon) ne
+  renvoie `{ config, expires_at }` que pour le club déjà résolu, sinon `null`.
+- `?preview=JETON` : 302 vers la même URL sans le paramètre (le jeton quitte l'adresse,
+  l'historique et le Referer) avec le cookie `fk_preview` (`HttpOnly; SameSite=Lax; Path=/`,
+  `Secure` dès que `VERCEL_ENV` est défini, `Max-Age` = temps restant, 30 min au plus). Jeton
+  invalide, d'un autre club, expiré ou mal formé (aucune requête dans ce cas) : même 302, cookie
+  effacé (`Max-Age=0`). C'est le lien « Fermer l'aperçu » du bandeau (`?preview=0`).
+- Cookie valide : les clés racines du brouillon remplacent celles de la config, puis le tout
+  repasse par `publicConfig()` ; `Site.preview = true` affiche `components/layout/PreviewBanner`
+  (« APERÇU — non publié »). En-têtes : `X-Robots-Tag: noindex, nofollow`, `Cache-Control:
+  private, no-store` (déjà la règle), meta robots `noindex` ; la canonical reste l'URL propre.
+  Cookie invalide : site normal et cookie effacé. Échec de lecture : site normal, jamais de 503.
+- `robots.txt` et `sitemap.xml` ignorent paramètre et cookie.
+- Pas d'iframe dans le BO : le cookie ne passerait pas en contexte tiers.
+
 `SiteContext` ne charge plus de données : il reçoit le snapshot assaini, sérialisé avec
 échappement dans `#site-data`. Les fonds d’affiches BO, les clés inconnues et les groupes de
 pages explicitement retirées n’y sont pas inclus. Cette projection n’est **pas** un contrôle
@@ -219,9 +240,10 @@ Trois propriétés à connaître avant de toucher à cette migration :
 | `lib/focalPoint.ts` | `focalPointStyle(fp)` → `{ objectPosition: 'x% y%' }`, repli `50% 50%`. **3ᵉ copie** de `pwa/src/utils/focalPoint.ts`, synchronisée manuellement comme `lib/clubConfig.ts` — corps identique, seul le type importé diffère (`ClubConfigFocalPoint` ici, `ActuFocalPoint` là-bas). |
 | `lib/tokens.ts` | Dérive `--brand` / `--brand-fill` / `--brand-foreground` / `--brand-text` / `--brand-dark` / `--brand-soft` de `brand.color` (contraste WCAG, cf. §7). Fallback `#e51828` (brief §4) — seule couleur en dur tolérée. |
 | `lib/price.ts` | Montant du contrat (nombre) → texte. La **période** n'est pas de son ressort : « / an » est ajouté en dur par les composants de tarifs (§7). |
+| `server/preview.ts` | Aperçu éphémère du BO (PR4, §4) : lecture du cookie `fk_preview`, `read_site_preview`, superposition du brouillon, attributs du cookie. |
 | `contexts/SiteContext.tsx` | Provider du snapshot serveur ; `useSite()` rend `{ club, config, clubName, origin, optimizeImages }`. |
 | `contexts/ContactDrawerContext.tsx` | Ouverture/fermeture du drawer, appelée depuis le header, le menu mobile, le hero, les bannières CTA et le bouton flottant. |
-| `components/layout/` | `Header` (sticky + menu mobile), `Footer`, `ContactDrawer` (bouton flottant + panneau), `PageHeader` (H1 de repli) ; navigation dérivée de `lib/site.ts` |
+| `components/layout/` | `PreviewBanner` (bandeau d'aperçu, PR4), `Header` (sticky + menu mobile), `Footer`, `ContactDrawer` (bouton flottant + panneau), `PageHeader` (H1 de repli) ; navigation dérivée de `lib/site.ts` |
 | `components/home/` | `HeroSection`, `StatsSection`, `SchoolTeaserSection`, `InfraTeaserSection`, `PartnersSection`, `CtaSection` |
 | `components/club/` | `PresidentSection`, `ValuesSection`, `CoachSection`, `ProgramsSection`, `BoardSection` |
 | `components/infra/` | `CourtsSection`, `ClubhouseSection`, `LockerRoomsSection` |

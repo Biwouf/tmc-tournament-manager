@@ -29,12 +29,22 @@ let stored;
 let failWrite = false;
 /** Fichiers supprimés du Storage (`deleteConfigImage`). */
 let removedKeys = [];
+/** PR4 : migration `site_previews` appliquée ? Absente par défaut (PGRST202), comme avant le déploiement. */
+let previewRpc = false;
+let rpcCalls = [];
+let uploadedKeys = [];
+const PREVIEW_TOKEN = 'T'.repeat(32);
 const supabase = {
   auth: {
     getSession: async () => ({ data: { session: { user: { id: 'u1' } } } }),
     onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
   },
-  rpc: async () => ({ data: null, error: null }),
+  rpc: async (name, args) => {
+    rpcCalls.push({ name, args: structuredClone(args) });
+    if (/site_preview/.test(name) && !previewRpc) return { data: null, error: { code: 'PGRST202', message: 'Could not find the function' } };
+    if (name === 'create_site_preview') return { data: PREVIEW_TOKEN, error: null };
+    return { data: null, error: null };
+  },
   from(table) {
     assert.equal(table, 'club_settings');
     let patch;
@@ -46,7 +56,11 @@ const supabase = {
     };
     return q;
   },
-  storage: { from: () => ({ remove: async (keys) => { removedKeys.push(...keys); return { error: null }; } }) },
+  storage: { from: () => ({
+    remove: async (keys) => { removedKeys.push(...keys); return { error: null }; },
+    upload: async (key) => { uploadedKeys.push(key); return { error: null }; },
+    getPublicUrl: (key) => ({ data: { publicUrl: `https://storage.example/storage/v1/object/public/content-images/${key}` } }),
+  }) },
 };
 
 const modules = new Map();
@@ -143,8 +157,9 @@ test('écran Accueil : en-tête, lien vers le site pour tous les clubs, sections
     await act(async () => overlay.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true, clientX: 30, clientY: 70 })));
     assert.match(text(), /Cadrage : point d’intérêt choisi/);
     assert.match(text(), /1 modification non publiée/);
-    // Aucune barre affichée au chargement, pas de bouton « Aperçu » avant la PR4.
-    assert.equal(button('Aperçu'), undefined);
+    // Sans la migration `site_previews` (PGRST202), pas de bouton « Aperçu » : rien ne casse.
+    assert.equal(button('Aperçu') === undefined, true);
+    assert.ok(button('Publier'));
   } finally { await view.unmount(); }
 });
 
@@ -627,6 +642,104 @@ test('Tarifs mobile : une carte par formule, quatre champs par deux, « … N au
   } finally {
     dom.window.matchMedia = matchMedia;
     await view.unmount();
+  }
+});
+
+// ── Brief admin du site, PR4 : aperçu éphémère signé ──────────────────────────────────────────
+
+/** Faux onglet de `window.open` : on lit où il est envoyé, s'il est fermé et son `opener`. */
+function stubWindowOpen() {
+  const calls = [];
+  const original = dom.window.open;
+  dom.window.open = (url, target, features) => {
+    const tab = { document: { title: '', body: { textContent: '' } }, location: { href: url || '' }, closed: false, opener: dom.window,
+      close() { this.closed = true; } };
+    calls.push({ url, target, features, tab });
+    return tab;
+  };
+  return { calls, restore: () => { dom.window.open = original; } };
+}
+
+test('Aperçu : onglet ouvert au clic, brouillon déposé (pas publié), « Rouvrir » sans nouvel envoi', async () => {
+  previewRpc = true; rpcCalls = [];
+  const open = stubWindowOpen();
+  const view = await mount(['/admin/site/tarifs'], PRICING);
+  try {
+    assert.equal(button('Aperçu') === undefined, true, 'clean: no bar');
+    await type(labelled('Prix — Loisir'), '230');
+    const previewButton = button('Aperçu');
+    assert.ok(previewButton);
+    assert.match(previewButton.textContent, /\(nouvel onglet\)/);
+    await click(previewButton);
+    assert.equal(open.calls.length, 1);
+    assert.deepEqual([open.calls[0].url, open.calls[0].target], ['', '_blank'], 'blank tab opened on click');
+    const create = rpcCalls.filter((c) => c.name === 'create_site_preview');
+    assert.equal(create.length, 1);
+    assert.equal(create[0].args.p_club_id, CLUB);
+    assert.deepEqual(Object.keys(create[0].args.p_config), ['pricing']);
+    assert.equal(create[0].args.p_config.pricing.lessons[0].price, 230);
+    assert.equal(create[0].args.p_config.pricing.page_title, 'Nos tarifs', 'rest of the raw group kept');
+    const tab = open.calls[0].tab;
+    assert.equal(tab.location.href, `https://cac-tennis.feelike.pro/tarifs?preview=${PREVIEW_TOKEN}`);
+    assert.equal(tab.opener, null);
+    assert.equal(tab.closed, false);
+    assert.equal(stored.pricing.lessons[0].price, 210, 'nothing published');
+    // État « Aperçu ouvert » de la barre.
+    assert.match(text(), /1 modification non publiée · visibles seulement dans l’aperçu/);
+    await click(button('Rouvrir l’aperçu'));
+    assert.equal(open.calls.length, 2);
+    assert.deepEqual([open.calls[1].url, open.calls[1].features], [tab.location.href, 'noopener']);
+    assert.equal(rpcCalls.filter((c) => c.name === 'create_site_preview').length, 1, 'no new draft');
+    // Une nouvelle saisie : l'aperçu ouvert n'est plus le bon.
+    await type(labelled('Prix — Loisir'), '240');
+    assert.doesNotMatch(text(), /visibles seulement dans l’aperçu/);
+    assert.ok(button('Aperçu'));
+    // Publier reste le seul geste qui écrit.
+    await click(button('Publier'));
+    assert.equal(stored.pricing.lessons[0].price, 240);
+  } finally { await view.unmount(); open.restore(); previewRpc = false; }
+});
+
+test('Aperçu : saisie invalide → onglet refermé, aucun dépôt, focus sur le champ en erreur', async () => {
+  previewRpc = true; rpcCalls = [];
+  const open = stubWindowOpen();
+  const view = await mount(['/admin/site/tarifs'], PRICING);
+  try {
+    const price = labelled('Prix — Loisir');
+    await type(price, 'deux cents');
+    await click(button('Aperçu'));
+    assert.equal(open.calls[0].tab.closed, true);
+    assert.equal(rpcCalls.filter((c) => c.name === 'create_site_preview').length, 0);
+    assert.equal(price.getAttribute('aria-invalid'), 'true');
+    assert.equal(document.activeElement, price);
+  } finally { await view.unmount(); open.restore(); previewRpc = false; }
+});
+
+test('Aperçu : image en attente envoyée sous config/preview/, réutilisée telle quelle à la publication', async () => {
+  previewRpc = true; rpcCalls = []; uploadedKeys = []; removedKeys = [];
+  const open = stubWindowOpen();
+  const { createObjectURL, revokeObjectURL } = URL;
+  URL.createObjectURL = () => 'blob:aperçu';
+  URL.revokeObjectURL = () => {};
+  const view = await mount(['/admin/site/accueil'], HOME);
+  try {
+    const input = document.querySelector('input[type="file"]');
+    const file = new dom.window.File(['<svg/>'], 'fond.svg', { type: 'image/svg+xml' });
+    Object.defineProperty(input, 'files', { value: [file], configurable: true });
+    await act(async () => input.dispatchEvent(new dom.window.Event('change', { bubbles: true })));
+    await flush();
+    await click(button('Aperçu'));
+    assert.equal(uploadedKeys.length, 1);
+    assert.match(uploadedKeys[0], /^c1\/config\/preview\/\d+-hero-image-fond\.svg$/);
+    const draft = rpcCalls.find((c) => c.name === 'create_site_preview').args.p_config;
+    assert.ok(draft.home.hero_image.endsWith(uploadedKeys[0]));
+    assert.equal(open.calls[0].tab.location.href, `https://cac-tennis.feelike.pro/?preview=${PREVIEW_TOKEN}`);
+    await click(button('Publier'));
+    assert.equal(uploadedKeys.length, 1, 'not uploaded twice');
+    assert.equal(stored.home.hero_image, draft.home.hero_image);
+  } finally {
+    await view.unmount(); open.restore(); previewRpc = false;
+    Object.assign(URL, { createObjectURL, revokeObjectURL });
   }
 });
 

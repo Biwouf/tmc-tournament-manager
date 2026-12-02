@@ -4,24 +4,34 @@
 
 export type SiteScreenKey = 'home' | 'pricing' | 'partners';
 
-export type SiteScreen = { key: SiteScreenKey; path: string; title: string; description: string };
+export type SiteScreen = {
+  key: SiteScreenKey;
+  path: string;
+  title: string;
+  description: string;
+  /** Page du site vitrine où l'écran se voit, ouverte par « Aperçu » (PR4). */
+  sitePath: string;
+};
 
 export const SITE_SCREENS: Record<SiteScreenKey, SiteScreen> = {
   home: {
     key: 'home',
     path: '/admin/site/accueil',
+    sitePath: '/',
     title: 'Accueil du site',
     description: 'Le bandeau, les chiffres clés et les teasers de la page d’accueil du site.',
   },
   pricing: {
     key: 'pricing',
     path: '/admin/site/tarifs',
+    sitePath: '/tarifs',
     title: 'Tarifs',
     description: 'L’adhésion, les cours et les autres frais affichés sur la page Tarifs du site.',
   },
   partners: {
     key: 'partners',
     path: '/admin/site/partenaires',
+    sitePath: '/',
     title: 'Partenaires',
     description: 'Les logos de la bande « Ils soutiennent le club » du site, repris par les affiches et l’app.',
   },
