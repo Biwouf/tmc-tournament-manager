@@ -5,7 +5,9 @@
 // dédiés (Accueil, Tarifs, Partenaires) partagent ainsi la même mécanique d'enregistrement.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { deleteConfigImage, uploadConfigImage } from '../../lib/configImages';
+import { createSitePreview } from '../../lib/sitePreview';
 import {
+  draftClubConfigGroup,
   focalKey,
   itemsOf,
   saveClubConfigGroup,
@@ -133,6 +135,12 @@ export function countChanges(
 /** Issue d'une publication : refusée par la validation, échouée (envoi, écriture), réussie. */
 export type SaveOutcome = 'invalid' | 'failed' | 'saved';
 
+/** Issue d'un aperçu : refusé par la validation, échoué (envoi, dépôt), prêt avec son jeton. */
+export type PreviewOutcome =
+  | { status: 'invalid' }
+  | { status: 'failed'; message: string }
+  | { status: 'ready'; token: string };
+
 /** Entrée retirée d'une liste, avec ses fichiers en attente : `restoreEntry()` la remet. */
 export type RemovedEntry = { index: number; entry: ListEntry; files: Record<string, File> };
 
@@ -165,6 +173,10 @@ export function useGroupEditor({
   const [checking, setChecking] = useState(false);
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [previewing, setPreviewing] = useState(false);
+  /** Images déjà envoyées pour un aperçu (PR4), sous `config/preview/` : la publication
+   *  réutilise leur URL plutôt que de renvoyer le même fichier. */
+  const uploaded = useRef(new WeakMap<File, string>());
   /** Valeur du dernier rendu : « Annuler » d'un toast appelle `restoreEntry` d'un rendu passé
    *  (celui du retrait), qui doit pourtant réinsérer dans la liste ACTUELLE. */
   const latest = useRef(value);
@@ -332,7 +344,7 @@ export function useGroupEditor({
     let next = validated.value;
     try {
       for (const [path, file] of Object.entries(files)) {
-        next = setAtPath(next, path, await uploadConfigImage(clubId, path, file));
+        next = setAtPath(next, path, uploaded.current.get(file) ?? (await uploadConfigImage(clubId, path, file)));
       }
     } catch (error) {
       setSaving(false);
@@ -371,6 +383,39 @@ export function useGroupEditor({
     return 'saved';
   };
 
+  /**
+   * Aperçu (brief admin du site, PR4) : même validation que la publication, images en attente
+   * envoyées sous `config/preview/`, puis brouillon déposé. Rien n'est écrit dans `club_settings`,
+   * et ni `value` ni `files` ne changent : un échec laisse la saisie et la barre telles quelles.
+   */
+  const handlePreview = async (): Promise<PreviewOutcome> => {
+    if (!clubId) return { status: 'failed', message: 'club introuvable' };
+    const validated = validateClubConfigGroup(group, withPendingImages(value, files));
+    if (!validated.valid) {
+      setChecking(true);
+      return { status: 'invalid' };
+    }
+    setPreviewing(true);
+    try {
+      let next = validated.value;
+      for (const [path, file] of Object.entries(files)) {
+        let url = uploaded.current.get(file);
+        if (!url) {
+          url = await uploadConfigImage(clubId, path, file, { preview: true });
+          uploaded.current.set(file, url);
+        }
+        next = setAtPath(next, path, url);
+      }
+      const draft = await draftClubConfigGroup(clubId, group, next);
+      if (!draft.success) return { status: 'failed', message: draft.errors.join(' ') };
+      return { status: 'ready', token: await createSitePreview(clubId, draft.config) };
+    } catch (error) {
+      return { status: 'failed', message: error instanceof Error ? error.message : 'erreur inconnue' };
+    } finally {
+      setPreviewing(false);
+    }
+  };
+
   // Modifié = au moins une valeur qui diffère VRAIMENT de l'état publié : taper 999 dans un prix
   // puis remettre 150 n'est pas une modification (ni barre, ni « Quitter sans publier ? »).
   const unordered = useMemo(
@@ -388,6 +433,7 @@ export function useGroupEditor({
     fieldErrors,
     saved,
     saving,
+    previewing,
     dirty,
     changeCount,
     edit,
@@ -400,6 +446,7 @@ export function useGroupEditor({
     pickFile,
     clearImage,
     handleSave,
+    handlePreview,
     reset,
     restore,
   };

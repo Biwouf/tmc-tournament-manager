@@ -5,11 +5,29 @@
 // la spec, la valeur publiée, le club et l'adresse du site.
 import { useEffect, useRef, useState } from 'react';
 import type { GroupSpec, GroupValue } from '../../lib/clubConfigWrite';
+import { PREVIEW_TTL_MS, previewUrlFor, sitePreviewAvailable } from '../../lib/sitePreview';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import SaveBar, { type SaveBarState } from '../ui/SaveBar';
 import { useToast } from '../ui/useToast';
 import GroupFields from './GroupFields';
-import { useGroupEditor } from './useGroupEditor';
+import { useGroupEditor, type PendingFiles } from './useGroupEditor';
+
+/** Aperçu ouvert : la saisie qu'il montre (par référence) et son adresse, à rouvrir telle quelle. */
+type OpenPreview = { value: GroupValue; files: PendingFiles; url: string };
+
+/** Onglet vide ouvert AU CLIC (sinon bloqué comme pop-up), redirigé une fois le jeton reçu. */
+function openPendingTab(): Window | null {
+  const tab = window.open('', '_blank');
+  try {
+    if (tab) {
+      tab.document.title = 'Aperçu…';
+      tab.document.body.textContent = 'Préparation de l’aperçu…';
+    }
+  } catch {
+    // Onglet non accessible : il sera redirigé quand même.
+  }
+  return tab;
+}
 
 /** Erreur réseau du navigateur (Chrome, Firefox, Safari) : dite « connexion perdue ». */
 const NETWORK_ERROR = /failed to fetch|networkerror|load failed|network request failed/i;
@@ -47,12 +65,15 @@ export default function SiteGroupEditor({
   initial,
   clubId,
   siteUrl,
+  sitePath = '/',
   collapseFocal = false,
 }: {
   group: GroupSpec;
   initial: GroupValue;
   clubId: string | null;
   siteUrl: string | null;
+  /** Page du site ouverte par « Aperçu ». */
+  sitePath?: string;
   collapseFocal?: boolean;
 }) {
   const editor = useGroupEditor({ group, initial, clubId, onSaved: () => {} });
@@ -66,6 +87,53 @@ export default function SiteGroupEditor({
   useEffect(() => {
     if (focusRequest) focusFirstError(container.current);
   }, [focusRequest]);
+
+  // « Aperçu » n'existe que si la migration `site_previews` est appliquée et qu'un site est joignable.
+  const [previewAvailable, setPreviewAvailable] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    void sitePreviewAvailable().then((ok) => {
+      if (alive) setPreviewAvailable(ok);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const [openPreview, setOpenPreview] = useState<OpenPreview | null>(null);
+  // Le jeton expire au bout de 30 min : au-delà, « Aperçu » en redemande un.
+  useEffect(() => {
+    if (!openPreview) return;
+    const timer = setTimeout(() => setOpenPreview(null), PREVIEW_TTL_MS - 60_000);
+    return () => clearTimeout(timer);
+  }, [openPreview]);
+  // Toute saisie crée une nouvelle `value` ou de nouveaux `files` : l'aperçu ouvert n'est plus le bon.
+  const previewOpen = Boolean(openPreview && openPreview.value === editor.value && openPreview.files === editor.files);
+
+  const preview = async () => {
+    if (openPreview && previewOpen) {
+      window.open(openPreview.url, '_blank', 'noopener');
+      return;
+    }
+    if (!siteUrl) return;
+    const shown = { value: editor.value, files: editor.files };
+    const tab = openPendingTab();
+    const outcome = await editor.handlePreview();
+    if (outcome.status !== 'ready') {
+      tab?.close();
+      if (outcome.status === 'invalid') setFocusRequest((n) => n + 1);
+      else toast.show({ message: `Aperçu impossible : ${outcome.message}` });
+      return;
+    }
+    const url = previewUrlFor(siteUrl, sitePath, outcome.token);
+    if (tab && !tab.closed) {
+      tab.opener = null;
+      tab.location.href = url;
+    } else {
+      // Pop-up bloquée ou onglet refermé : le lien reste à un clic.
+      toast.show({ message: 'Aperçu prêt', actionLabel: 'Ouvrir', onAction: () => void window.open(url, '_blank', 'noopener') });
+    }
+    setOpenPreview({ ...shown, url });
+  };
 
   const errorCount = Object.keys(fieldErrors).length;
   const state: SaveBarState = saving
@@ -114,6 +182,9 @@ export default function SiteGroupEditor({
         errorsCount={errorCount}
         onPublish={() => void publish()}
         onCancel={cancel}
+        onPreview={previewAvailable && siteUrl ? () => void preview() : undefined}
+        previewOpen={previewOpen}
+        previewBusy={editor.previewing}
         onFirstError={() => focusFirstError(container.current)}
         savedAt={savedAt}
         siteUrl={siteUrl}

@@ -13,6 +13,8 @@ export type Site = {
   /** Graine du tirage de l'ordre des partenaires, une par requête : le client la relit avec le
    *  reste du site, l'hydratation retrouve donc l'ordre du HTML. Absente → ordre de la config. */
   partnerSeed?: number;
+  /** Aperçu éphémère du BO (brief admin du site, PR4) : config non publiée, bandeau affiché. */
+  preview?: boolean;
 };
 export const PAGES = [
   { path: '/', key: 'home', label: 'Accueil' },

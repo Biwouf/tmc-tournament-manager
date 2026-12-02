@@ -4,6 +4,7 @@ import { isPublished, pageAt, type Site } from './lib/site';
 import { SiteProvider } from './contexts/SiteContext';
 import { ContactDrawerProvider } from './contexts/ContactDrawerContext';
 import Header from './components/layout/Header';
+import PreviewBanner from './components/layout/PreviewBanner';
 import Footer from './components/layout/Footer';
 import PwaInstallBridge from './components/install/PwaInstallBridge';
 import ContactDrawer from './components/layout/ContactDrawer';
@@ -31,6 +32,7 @@ export default function App({ site }: { site: Site }) {
     <SiteProvider site={site}>
       <ContactDrawerProvider>
         <ScrollToTop />
+        <PreviewBanner />
         <Header />
         {available && <PwaInstallBridge key={site.club.id} />}
         <main className="page-end min-h-[40vh]">

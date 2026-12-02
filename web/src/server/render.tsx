@@ -7,6 +7,7 @@ import { isPublished, isReadyForIndexing, pageAt, PAGES } from '../lib/site';
 import { escapeHtml, headMarkup, jsonForHtml } from '../lib/seo';
 import { brandTokens } from '../lib/tokens';
 import { hostname, isProduction, isProductionAlias, loadSite, SiteError, type Runtime } from './tenant';
+import { applyPreview, PREVIEW_PARAM, previewCookie, previewCookieOf, readPreview } from './preview';
 
 export type HttpResult = { status: number; headers: Record<string, string>; body: string };
 const noCache = {
@@ -21,7 +22,7 @@ export const unavailable = (status: number, title: string): HttpResult => ({
 });
 
 export async function renderRequest(
-  request: { url: string; host: string; method?: string }, template: string, runtime: Runtime,
+  request: { url: string; host: string; method?: string; cookie?: string }, template: string, runtime: Runtime,
   fetcher: typeof fetch = fetch,
 ): Promise<HttpResult> {
   try {
@@ -61,6 +62,17 @@ export async function renderRequest(
     const ready = isReadyForIndexing(site.config) && site.club.site_published !== false;
     const headers: Record<string, string> = { ...noCache, 'Content-Type': 'text/html; charset=utf-8' };
     if (!production || !ready) headers['X-Robots-Tag'] = 'noindex, follow';
+    // Aperçu (brief admin du site, PR4) : jamais pour robots.txt ni sitemap.xml. Le club est
+    // déjà résolu par le domaine ; le jeton du cookie n'est lu que pour CE club.
+    const feed = ['/robots.txt', '/sitemap.xml'].includes(path);
+    const cookieToken = feed || url.searchParams.has(PREVIEW_PARAM) ? null : previewCookieOf(request.cookie);
+    if (cookieToken) {
+      const preview = await readPreview(cookieToken, site.club.id, runtime, fetcher);
+      if (preview) {
+        applyPreview(site, preview);
+        headers['X-Robots-Tag'] = 'noindex, nofollow';
+      } else headers['Set-Cookie'] = previewCookie(cookieToken, null, runtime);
+    }
     // Toute URL de page retirée ou vide garde un vrai 404, y compris sur un alias.
     // L'accueil vide reste un écran d'identité utile, explicitement noindex.
     const notFound = (!page && !['/robots.txt', '/sitemap.xml'].includes(path)) ||
@@ -71,6 +83,15 @@ export async function renderRequest(
     if (notFound) headers['X-Robots-Tag'] = 'noindex, follow';
     if (!notFound && ((production && hostname(request.host) !== new URL(site.origin).hostname) || rawPath !== path)) {
       return { status: 308, headers: { ...headers, Location: `${production ? site.origin : ''}${path}${url.search}` }, body: '' };
+    }
+    // Après les redirections canoniques (qui gardent la requête) : le cookie se pose sur le
+    // domaine définitif, puis une 302 retire le jeton de l'adresse. Jeton invalide → cookie effacé.
+    if (!feed && url.searchParams.has(PREVIEW_PARAM)) {
+      const token = url.searchParams.get(PREVIEW_PARAM) || '';
+      const preview = await readPreview(token, site.club.id, runtime, fetcher);
+      url.searchParams.delete(PREVIEW_PARAM);
+      return { status: 302, body: '', headers: { ...noCache, 'X-Robots-Tag': 'noindex, nofollow',
+        'Set-Cookie': previewCookie(token, preview, runtime), Location: `${path}${url.search}` } };
     }
     if (path === '/robots.txt') {
       return { status: 200, headers: { ...headers, 'Content-Type': 'text/plain; charset=utf-8' },
@@ -90,7 +111,7 @@ export async function renderRequest(
     const body = template
       .replace('<!--site-head-->', () => notFound
         ? `<title>Page introuvable — ${escapeHtml(site.clubName)}</title><meta name="robots" content="noindex, follow">`
-        : headMarkup(site, page!, production && ready && isPublished(site.config, page!)))
+        : headMarkup(site, page!, production && ready && !site.preview && isPublished(site.config, page!)))
       // Plus spécifique que les valeurs :root de repli, quel que soit l’ordre des CSS du build.
       .replace('<!--site-style-->', () => `<style>html:root{${css}}</style>`)
       .replace('<!--site-app-->', () => markup)
