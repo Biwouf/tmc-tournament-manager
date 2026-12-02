@@ -5,7 +5,7 @@
 import { clamp } from './motion.ts';
 import { baseline, drawContain, fillRun, font, measure, type Ctx2D, type FrameAssets } from './draw';
 import type { AnimPalette } from './palette';
-import { W, H } from './rencontres.ts';
+import { GOLD, W, H } from './rencontres.ts';
 
 
 /* ---------- Courbes ---------- */
@@ -112,6 +112,18 @@ export function text(g: Ctx2D, s: string, x: number, top: number, size: number, 
   const x0 = align === 'left' ? x : align === 'center' ? x - w / 2 : x - w;
   g.fillStyle = color;
   fillRun(g, s, x0, baseline(g, f, top, size), ls);
+  return w;
+}
+
+/** Pastille dorée du stade de phase finale (texte encre `ink`), à gauche en `x` ; rend sa largeur. */
+export function stagePill(g: Ctx2D, label: string, x: number, top: number, h: number, size: number, weight: number, family: string, ink: string, ls = 1) {
+  g.font = font(weight, size, family);
+  const w = measure(g, label, ls) + h;
+  g.beginPath();
+  g.roundRect(x, top, w, h, h / 2);
+  g.fillStyle = GOLD;
+  g.fill();
+  text(g, label, x + h / 2, top + (h - size) / 2, size, weight, family, ink, 'left', ls);
   return w;
 }
 

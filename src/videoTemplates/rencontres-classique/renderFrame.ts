@@ -12,12 +12,27 @@ import {
   type Ctx2D, type FrameAssets,
 } from '../_kit/draw';
 import type { RencontresTexts } from '../types';
+import { FINALE_GOLD } from '../../../shared/resultPoster.ts';
 import { BEAT, partnersPanelH, partnersPanelTop, type AnimDay, type AnimPlayer, type LineupScreen, type RencontreCard, type RencontresTimeline } from './timeline';
 
 const MUTED = '#6b6164';
 const HOUSE = 'M3 10.6 12 3l9 7.6V21a1 1 0 0 1-1 1h-5.5v-6.5h-5V22H4a1 1 0 0 1-1-1z';
 const PLANE = 'M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z';
 const paths = new Map<string, Path2D>();
+/** Pastille dorée du stade de phase finale (texte encre) ; rend sa largeur. */
+function stagePill(g: Ctx2D, label: string, x: number, y: number, h: number, size: number, ls = 1.5) {
+  const f = font(800, size, PROMPT);
+  g.font = f;
+  const w = measure(g, label, ls) + h;
+  fillRR(g, x, y, w, h, h / 2, FINALE_GOLD);
+  textLine(g, { text: label, f, lh: h, color: INK, x: x + h / 2, w: w - h + 2, top: y, ls });
+  return w;
+}
+const stagePillWidth = (g: Ctx2D, label: string, h: number, size: number, ls = 1.5) => {
+  g.font = font(800, size, PROMPT);
+  return measure(g, label, ls) + h;
+};
+
 /** Icône vectorielle 24 × 24 (maison ou avion), jamais d'emoji. */
 function icon(g: Ctx2D, d: string, x: number, y: number, size: number, color: string) {
   let p = paths.get(d);
@@ -357,7 +372,8 @@ function card(g: Ctx2D, c: RencontreCard, ctx: Ctx) {
     g.scale(0.94 + 0.06 * k, 0.94 + 0.06 * k);
   });
   withAlpha(g, k * (1 - out), (g) => {
-    fillRR(g, L - 10, top - 10, CW + 20, CH + 20, 38, 'rgba(255,255,255,0.12)');
+    // Phase finale : liseré doré autour de la carte, comme sur l'affiche.
+    fillRR(g, L - 10, top - 10, CW + 20, CH + 20, 38, m.stage ? FINALE_GOLD : 'rgba(255,255,255,0.12)');
     g.save();
     shadow(g, pal.shadeA(0.4, 10), 54, 0, 24);
     fillRR(g, L, top, CW, CH, 28, '#fff');
@@ -378,6 +394,12 @@ function card(g: Ctx2D, c: RencontreCard, ctx: Ctx) {
       textLine(g, { text: m.time, f: tf, lh: 31.5, color: '#fff', x: x + 16, w: tw - 32, top: rowTop + 1 });
       g.restore();
       x += tw + 12;
+    }
+    if (m.stage) {
+      g.save();
+      around(g, x, rowTop + ph / 2, () => g.scale(tag, tag));
+      x += stagePill(g, m.stage, x, rowTop, ph, 21) + 12;
+      g.restore();
     }
     const gf = font(700, 17, PROMPT);
     g.font = gf;
@@ -557,7 +579,8 @@ function recap(g: Ctx2D, { tl, T, pal, assets }: Ctx) {
         const opp = `${m.opp.name} ${m.opp.sub.replace('TENNIS CLUB', 'TC')}`.trim();
         if (mx + mw - cx > 20) g.fillText(ellipsize(g, opp, mx + mw - cx), cx, bl);
         const tagCap = m.tag.charAt(0) + m.tag.slice(1).toLocaleLowerCase('fr-FR');
-        textLine(g, { text: `${m.comp} · ${tagCap}`, f: font(600, 17, MANROPE), lh: 25.5, color: MUTED, x: mx, w: mw, top: top + 47, ell: true });
+        const sw = m.stage ? stagePill(g, m.stage, mx, top + 47, 25.5, 14, 1) + 10 : 0;
+        textLine(g, { text: `${m.comp} · ${tagCap}`, f: font(600, 17, MANROPE), lh: 25.5, color: MUTED, x: mx + sw, w: mw - sw, top: top + 47, ell: true });
       });
     }
   });
@@ -586,11 +609,13 @@ function lineupHead(g: Ctx2D, L: LineupScreen, { tl, T, pal }: Ctx) {
   if (ek > 0) {
     const tf = font(800, 26, PROMPT);
     g.font = tf;
-    const tw = measure(g, m.team, 3.1) + 44, tx = (W - tw) / 2, ty = 362;
+    const tw = measure(g, m.team, 3.1) + 44, sw = m.stage ? stagePillWidth(g, m.stage, 54, 26, 3.1) + 14 : 0;
+    const tx = (W - tw - sw) / 2, ty = 362;
     g.save();
     around(g, W / 2, ty + 27, () => g.scale(ek, ek));
     fillRR(g, tx, ty, tw, 54, 27, '#fff');
     textLine(g, { text: m.team, f: tf, lh: 54, color: pal.red, x: tx + 22, w: tw - 44 + 4, top: ty, ls: 3.1 });
+    if (m.stage) stagePill(g, m.stage, tx + tw + 14, ty, 54, 26, 3.1);
     g.restore();
   }
 

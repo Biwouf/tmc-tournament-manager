@@ -118,3 +118,9 @@ test('Opponent logo does not change any timeline (same durations with and withou
     assert.equal(build(withLogos).total, build(CASTEL).total);
   }
 });
+
+test('Final-phase stage reaches the three templates in upper case; pool matches carry none', () => {
+  assert.equal(toTplRencontre({ ...CASTEL[0], stage: '1/4 de finale' }).stage, '1/4 DE FINALE');
+  assert.equal(toTplRencontre({ ...CASTEL[0], stage: null }).stage, null);
+  assert.equal(toTplRencontre(CASTEL[0]).stage, null);
+});
