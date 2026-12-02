@@ -101,8 +101,8 @@ function Eligible({ club, config, reloadConfig }: { club: Club; config: ClubConf
   const action = (item: ChecklistItem) => {
     if (item.done) return null;
     const style = item.id === current ? primary : secondary;
-    // Relire puis ouvrir à Google : tout se fait sur l'écran de vérification, jamais d'ici.
-    if (item.id === 'site') return <Link to="/admin/site/verification" className={style}>Relire</Link>;
+    // Compléter puis ouvrir à Google : tout se fait sur « Compléter votre site », jamais d'ici.
+    if (item.id === 'site') return <Link to="/admin/site/verification" className={style}>Compléter</Link>;
     if (item.id === 'team') return <Link to="/admin/members" className={style}>Inviter</Link>;
     if (item.id === 'share') return <button type="button" className={style} onClick={share}>Partager</button>;
     if (item.id === 'password') return <button type="button" className={secondary} onClick={() => setDialog('password')}>Choisir</button>;

@@ -120,15 +120,3 @@ export async function markAppShared(clubId: string | null): Promise<OnboardingWr
   if (!result.error && first) void logOnboardingEvent(supabase, clubId, 'app_shared');
   return result;
 }
-
-/** Cartes de « Votre site en 3 vérifications » (/admin/site/verification), dans l'ordre d'affichage. */
-export const SITE_REVIEW_CARDS = ['contact', 'home', 'pricing'] as const;
-export type SiteReviewCard = (typeof SITE_REVIEW_CARDS)[number];
-
-/** « C'est bon » sur une carte de vérification : ajoutée une fois, jamais retirée. */
-export function markSiteReviewed(clubId: string | null, card: SiteReviewCard): Promise<OnboardingWrite> {
-  return writeOnboarding(clubId, (current) => ({
-    ...current,
-    site_reviewed: current.site_reviewed.includes(card) ? current.site_reviewed : [...current.site_reviewed, card],
-  }));
-}

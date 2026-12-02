@@ -164,9 +164,14 @@ test('checklist states, order and counter; password optional and out of the coun
   // Onboarding P0 (§3.7) : partager l'app d'abord.
   // Brief fin d'onboarding, commit 3 (D2) : 3 lignes comptées + le mot de passe facultatif.
   assert.deepEqual(ids(items), ['share', 'site', 'team', 'password']);
-  assert.equal(items[1].title, 'Relire votre site, puis l’ouvrir à Google');
-  assert.equal(items[1].detail, '3 vérifications · 2 minutes');
-  assert.equal(lib.checklistItems(facts({}, { tenupPrefilled: true }))[1].detail, '3 vérifications · 2 minutes · déjà prérempli depuis Ten’Up');
+  // Brief SITE_AUTO_TENUP (PR B) : « Compléter », avec ce qui reste à ajouter.
+  assert.equal(items[1].title, 'Compléter votre site, puis l’ouvrir à Google');
+  assert.match(items[1].detail, /^\d+ éléments à ajouter$/);
+  assert.match(lib.checklistItems(facts({}, { tenupPrefilled: true }))[1].detail, /^Prérempli depuis Ten’Up · \d+ éléments à ajouter$/);
+  assert.match(lib.checklistItems(facts({ onboarding: { tenup_applied_at: '2026-12-05' } }))[1].detail, /^Prérempli depuis Ten’Up · /);
+  // Site indexable et attractif : prêt à ouvrir.
+  const full = { ...COMPLETE, home: { ...COMPLETE.home, hero_image: 'x.webp', stats: [{ value: '6', label: 'courts' }] }, club: { president: { quote: 'Bienvenue' } }, partners: [{ logo: 'x' }], social: { facebook_url: 'https://www.facebook.com/x' } };
+  assert.equal(lib.checklistItems(facts(full))[1].detail, 'Prêt à ouvrir à Google');
   assert.deepEqual(lib.checklistProgress(items), { done: 0, total: 3 });
   // Site complet mais pas ouvert à Google : la ligne n'est pas faite.
   assert.equal(lib.checklistItems(facts(COMPLETE))[1].done, false);
@@ -231,12 +236,12 @@ test('trial club, first steps finished: banner, real states, actions lead to the
   assert.match(text(), /Pour finir d’installer le club/);
   assert.equal(document.querySelector('[aria-live="polite"]').textContent, '0 / 3 éléments faits');
   assert.equal(document.querySelectorAll('#checklist-items li').length, 4, 'three counted lines and the optional password');
-  // Commit 3 : une seule ligne pour le site, « Relire » vers l'écran de vérification ; plus
-  // d'« Ouvrir à Google » ici, plus d'extras ni de lien « fond d'affiche ».
-  assert.match(text(), /Relire votre site, puis l’ouvrir à Google/);
-  assert.match(text(), /3 vérifications · 2 minutes/);
+  // Une seule ligne pour le site, « Compléter » vers l'écran dédié (PR B) ; plus d'« Ouvrir à
+  // Google » ici, plus d'extras ni de lien « fond d'affiche ».
+  assert.match(text(), /Compléter votre site, puis l’ouvrir à Google/);
+  assert.match(text(), /\d+ éléments à ajouter/);
   assert.doesNotMatch(text(), /prérempli depuis Ten’Up/, 'no Ten’Up id: not prefilled');
-  assert.equal([...document.querySelectorAll('a')].find(a => a.textContent === 'Relire').getAttribute('href'), '/admin/site/verification');
+  assert.equal([...document.querySelectorAll('a')].find(a => a.textContent === 'Compléter').getAttribute('href'), '/admin/site/verification');
   assert.equal(buttonNamed('Ouvrir à Google'), undefined);
   assert.doesNotMatch(text(), /Le mot du président·e|Vos partenaires|Vos chiffres clés|propre fond/);
   assert.equal([...document.querySelectorAll('a')].find(a => a.textContent === 'Inviter').getAttribute('href'), '/admin/members');
@@ -266,7 +271,7 @@ test('commit 3 — the site line is done once the site is open to Google; then t
   members.push({ user_id: 'u2', role: 'admin', status: 'active' });
   let unmount = await mountHome();
   assert.equal(document.querySelector('[aria-live="polite"]').textContent, '2 / 3 éléments faits', 'a complete site is not done until it is open');
-  assert.match(text(), /3 vérifications · 2 minutes · déjà prérempli depuis Ten’Up/);
+  assert.match(text(), /Prérempli depuis Ten’Up · \d+ éléments? à ajouter/);
   assert.equal(log.some(l => l[1] === 'club_set_site_published'), false, 'never opened from the dashboard');
   await unmount();
   db.clubs[0].site_published = true;

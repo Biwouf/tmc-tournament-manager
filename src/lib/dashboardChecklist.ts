@@ -5,6 +5,7 @@ import type { ClubConfig, OnboardingState } from './clubConfig';
 import type { Club } from '../contexts/ClubContext';
 import type { ClubRole } from '../contexts/ClubRoleContext';
 import { trialDaysLeft, trialLabel } from './firstSteps';
+import { siteCompletion } from './siteCompletion';
 
 /** Clubs self-serve (essai ou abonnés), ouverts par un admin, hors support. Rien pour `internal`. */
 export function eligibleForChecklist(club: Club | null, role: ClubRole | null, isSupport: boolean): boolean {
@@ -58,6 +59,14 @@ export type ChecklistFacts = {
   tenupPrefilled?: boolean;
 };
 
+/** « Prérempli depuis Ten’Up · 3 éléments à ajouter », ou « Prêt à ouvrir à Google ». */
+function siteDetail(config: ClubConfig, tenupPrefilled: boolean): string {
+  const { left } = siteCompletion(config);
+  const prefilled = tenupPrefilled || Boolean(config.onboarding.tenup_applied_at);
+  const rest = left ? `${left} élément${left > 1 ? 's' : ''} à ajouter` : 'Prêt à ouvrir à Google';
+  return prefilled ? `Prérempli depuis Ten’Up · ${rest.charAt(0).toLowerCase()}${rest.slice(1)}` : rest;
+}
+
 export function checklistItems({ config, sitePublished, team, passwordSet, tenupPrefilled = false }: ChecklistFacts): ChecklistItem[] {
   const reminders = reminderSteps(config.onboarding).map((step): ChecklistItem => ({
     id: `step:${step.id}`, title: step.title, detail: step.detail, done: config.onboarding.completed_steps.includes(step.id),
@@ -71,12 +80,10 @@ export function checklistItems({ config, sitePublished, team, passwordSet, tenup
     },
     ...reminders.filter((item) => item.id !== 'step:actu'),
     {
-      // Brief fin d'onboarding, commit 3 (D2) : relire et ouvrir à Google en une ligne, faite
-      // quand le site est ouvert. Les manques se règlent sur `/admin/site/verification`.
-      id: 'site', title: 'Relire votre site, puis l’ouvrir à Google', done: sitePublished,
-      detail: sitePublished
-        ? 'Votre site est ouvert à Google.'
-        : `3 vérifications · 2 minutes${tenupPrefilled ? ' · déjà prérempli depuis Ten’Up' : ''}`,
+      // Brief SITE_AUTO_TENUP (PR B) : compléter puis ouvrir à Google en une ligne, faite quand le
+      // site est ouvert. Ce qui manque se règle sur `/admin/site/verification` (`siteCompletion`).
+      id: 'site', title: 'Compléter votre site, puis l’ouvrir à Google', done: sitePublished,
+      detail: sitePublished ? 'Votre site est ouvert à Google.' : siteDetail(config, tenupPrefilled),
     },
     {
       id: 'team', title: 'Inviter votre bureau', done: team === true,

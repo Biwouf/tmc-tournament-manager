@@ -32,6 +32,7 @@ import { CLUB_CONFIG_GROUPS, groupValueFromConfig, type GroupValue } from '../li
 import SiteConfigPanel from '../components/siteConfig/SiteConfigPanel';
 import SitePublication from '../components/siteConfig/SitePublication';
 import TenupSiteImport from '../components/siteConfig/TenupSiteImport';
+import SiteReturnLink from '../components/siteConfig/SiteReturnLink';
 import PageHeader from '../components/layout/PageHeader';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
 import { isSiteScreenKey, SITE_SCREENS } from '../lib/siteScreens';
@@ -103,6 +104,7 @@ function SiteConfigPanels() {
       />
 
       <main className="container mx-auto flex flex-col gap-9 px-4 py-12">
+        <SiteReturnLink />
         {/* SaaS S8b — préremplissage depuis Ten'Up, en tête (rien pour un club `internal`). Hors du
             gel des panneaux : il reste monté pendant leur remontage et garde son message final. */}
         {clubId && club?.plan !== 'internal' && (initialValues || generation > 0) && (

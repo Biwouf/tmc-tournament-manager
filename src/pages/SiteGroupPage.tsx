@@ -12,6 +12,7 @@ import { clubSiteUrl } from '../lib/siteUrl';
 import { SITE_SCREENS, type SiteScreenKey } from '../lib/siteScreens';
 import PageHeader from '../components/layout/PageHeader';
 import SiteGroupEditor from '../components/siteConfig/SiteGroupEditor';
+import SiteReturnLink from '../components/siteConfig/SiteReturnLink';
 
 export default function SiteGroupPage({ screen: key }: { screen: SiteScreenKey }) {
   const screen = SITE_SCREENS[key];
@@ -55,7 +56,8 @@ export default function SiteGroupPage({ screen: key }: { screen: SiteScreenKey }
           )
         }
       />
-      <main className="container mx-auto px-4 py-8">
+      <main className="container mx-auto flex flex-col gap-6 px-4 py-8">
+        <SiteReturnLink />
         {!initial ? (
           <p className="text-sm text-muted-foreground">Chargement…</p>
         ) : (
