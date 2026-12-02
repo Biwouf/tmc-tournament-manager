@@ -397,7 +397,7 @@ const onboardingSchema = z.object({
   resumed_steps: z.array(z.string()).catch([]),
   /** « Partager l'app » de la checklist (S8) : lien copié ou QR affiché. */
   app_shared_at: optionalText,
-  /** Cartes confirmées sur « Votre site en 3 vérifications » (contact, home, pricing). */
+  /** Cartes confirmées sur l’ancien écran « Votre site en 3 vérifications » ; plus écrit depuis la PR B de SITE_AUTO_TENUP, gardé pour les données existantes. */
   site_reviewed: z.array(z.string()).catch([]),
   /** Proposition Ten'Up appliquée d'office (brief SITE_AUTO_TENUP) : une seule fois par club. */
   tenup_applied_at: optionalText,

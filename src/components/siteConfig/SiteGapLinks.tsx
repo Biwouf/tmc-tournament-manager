@@ -1,16 +1,17 @@
 import { Fragment } from 'react';
 import { Link } from 'react-router-dom';
 import { siteGapLink } from '../../lib/siteScreens';
+import { withReturn as returnPath } from '../../lib/siteCompletion';
 
 const link = 'font-medium text-primary underline-offset-2 hover:underline';
 
 /**
  * « {lead} la page d'accueil, les tarifs et l'adresse. », chaque manque menant à l'écran qui le
- * comble. Dès `sm`, une phrase ; en dessous, une liste de liens de 44 px (revue PR #301, I6).
+ * comble (avec `?retour=site` si `withReturn`). Dès `sm`, une phrase ; en dessous, une liste de liens de 44 px (revue PR #301, I6).
  * Rend un bloc : à placer hors d'un `<p>`.
  */
-export default function SiteGapLinks({ gaps, lead, className = '' }: { gaps: string[]; lead: string; className?: string }) {
-  const links = gaps.map(siteGapLink);
+export default function SiteGapLinks({ gaps, lead, className = '', withReturn = false }: { gaps: string[]; lead: string; className?: string; /** Liens ouverts depuis « Compléter votre site » (`?retour=site`). */ withReturn?: boolean }) {
+  const links = gaps.map(siteGapLink).map((item) => (withReturn ? { ...item, path: returnPath(item.path) } : item));
   return (
     <div className={className}>
       <p className="m-0 hidden sm:block">

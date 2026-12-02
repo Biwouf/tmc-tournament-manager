@@ -659,7 +659,7 @@ test('onboarding P2: tenup_club_id known → « Votre app est prête », read wi
   assert.ok(buttonNamed('Importer mes équipes'), 'back to the one-line confirmation');
   // « Quand vous voulez » : affiche, site, bureau.
   const rows = [...document.querySelectorAll('.fs-anytime-row')].map(r => r.textContent);
-  assert.deepEqual(rows, ['Affiche du week-end1 min', 'Relire votre siteprérempli', 'Inviter le bureau30 s']);
+  assert.deepEqual(rows, ['Affiche du week-end1 min', 'Compléter votre siteprérempli', 'Inviter le bureau30 s']);
   assert.deepEqual([...document.querySelectorAll('a.fs-anytime-row')].map(a => a.getAttribute('href')), ['/admin/site/verification', '/admin/members']);
   assert.ok(buttonNamed('Partager l’app aux adhérents'));
   assert.ok(buttonNamed('Aller au tableau de bord'));

@@ -56,14 +56,6 @@ export type ReviewItem = {
   follows?: string;
 };
 
-/** Fin d'onboarding, commit 2 : ce que « Votre site en 3 vérifications » relit, le reste ailleurs. */
-export type ReviewPart = 'contact' | 'home' | 'pricing' | 'rest';
-export function reviewPart(item: Pick<ReviewItem, 'group' | 'field'>): ReviewPart {
-  if (item.group === 'contact' || item.group === 'pricing') return item.group;
-  if (item.group === 'home' && (item.field === 'hero_image' || item.field === 'hero_title')) return 'home';
-  return 'rest';
-}
-
 /** Image déjà copiée depuis Ten'Up : par `tenup-site` (`-tenup-`) ou à l'inscription (`-logo`, `-hero-image`,
  * variantes `config/logo/`). Une nouvelle copie Ten'Up ne la « remplace » pas : la ligne disparaît. */
 export function isTenupImage(url: string): boolean {

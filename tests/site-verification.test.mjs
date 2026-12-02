@@ -1,6 +1,7 @@
-// Brief fin d'onboarding, commit 2 — « Votre site en 3 vérifications » (`/admin/site/verification`) :
-// une écriture par carte, `onboarding.site_reviewed`, ouverture à Google au seul clic et seulement
-// à 3/3 sans manque, branche manuelle « À remplir », redirection des clubs non self-serve.
+// Brief SITE_AUTO_TENUP (PR B) — « Compléter votre site » (`/admin/site/verification`) : rien à
+// confirmer ni à écrire, l'indispensable d'abord, la liste « attractif » dans l'ordre, chaque lien
+// avec `?retour=site`, ouverture à Google au seul clic dès que l'indispensable est là, redirection des
+// clubs non self-serve, lien de retour sur les écrans d'édition.
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -117,102 +118,80 @@ async function mount({ config = {}, tenup = null, viaConsole = false, isPublishe
   return { router, unmount: async () => { await act(async () => root.unmount()); container.remove(); } };
 }
 
-const PROPOSAL = {
-  url: 'https://tenup.fft.fr/club/1', pages: { club: 'ok', equipe: 'ok', offres: 'ok', installation: 'ok' }, image_errors: [],
-  club: {
-    name: 'TC ALPHA', street: 'Avenue du Sarlac', postal_code: '82200', city: 'MOISSAC', phone: '0629334604', email: 'contact@tc-alpha.fr',
-    logo: `${STORE}9-tenup-logo.webp`, banner: `${STORE}9-tenup-bandeau.webp`, sports: ['Tennis'], facebook_url: 'https://www.facebook.com/TCAlpha', instagram_url: '',
-  },
-  board: [{ name: 'Zoé MICHEL', roles: ['Président'] }, { name: 'Alice MOREL', roles: ['Secrétaire'] }],
-  courts: [{ sport: 'Tennis', count: 4, covered: 1, surface: 'Résine' }],
-  offers: [
-    { type: 'Adhésion', title: 'Adulte', year: 2027, description: '', price: 150, from: false },
-    { type: 'Adhésion', title: 'Jeune', year: 2027, description: '', price: 90, from: false },
-    { type: 'Adhésion', title: 'Réduction', year: 2027, description: '', price: 1, from: false },
-  ],
+
+/** Un site indexable : adresse, téléphone, accueil, tarifs avec saison ; rien d'« attractif ». */
+const COMPLETE = {
+  contact: { address_street: '1 rue du Stade', address_postal_code: '82200', address_city: 'Moissac', phone: '05 63 00 00 00' },
+  home: { hero_title: 'Bienvenue au TC Alpha' },
+  pricing: { season: '2026/2027', membership: [{ name: 'Adulte', price: 150 }] },
 };
+const links = (root = document) => [...root.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href')]);
+const attractive = () => card('Pour un site attractif');
 
-test('Ten’Up: three cards prefilled, one write per card, then open at 3/3 only', async () => {
-  const { unmount } = await mount({ config: { brand: { name: 'TC Alpha' } }, tenup: PROPOSAL });
-  assert.equal(document.querySelector('h1').textContent, 'Votre site est en ligne');
-  assert.match(text(), /tc-alpha\.feelike\.pro · pas encore sur Google/);
-  assert.match(text(), /0 sur 3 vérifié/);
-  const contact = card('Coordonnées');
-  assert.match(contact.textContent, /Repris de Ten’Up/);
-  assert.match(contact.textContent, /Avenue du Sarlac, 82200 Moissac/);
-  assert.match(contact.textContent, /06 29 33 46 04/);
-  assert.match(card('Accueil').textContent, /Bienvenue au TC Alpha/);
-  assert.equal(card('Accueil').querySelector('img').getAttribute('src'), PROPOSAL.club.banner);
-  const pricing = card('Tarifs');
-  assert.match(pricing.textContent, /Saison 2026\/2027/);
-  assert.match(pricing.textContent, /2 formules · de 90 € à 150 €/);
-  assert.match(pricing.textContent, /Ten’Up affiche 1 € pour « Réduction »\. Est-ce le bon prix \?/);
-
-  // Bouton grisé mais focalisable : aria-disabled, aucun appel tant que 3/3 n'est pas atteint.
-  assert.equal(openButton().getAttribute('aria-disabled'), 'true');
-  assert.equal(openButton().disabled, false);
-  assert.match(text(), /Plus que 3 vérifications\./);
-  await click(openButton());
-  assert.equal(calls.some((c) => c[1] === 'club_set_site_published'), false, 'never opened without 3/3');
-
-  await click(buttonIn(card('Coordonnées'), 'C’est bon'));
-  assert.deepEqual(calls.filter((c) => c[0] === 'write'), [['write', ['contact']], ['write', ['onboarding']]], 'one config write for the card, one for site_reviewed');
-  assert.equal(stored.contact.phone, '06 29 33 46 04');
-  assert.equal(stored.social, undefined, 'the rest is not written here');
-  assert.deepEqual(stored.onboarding.site_reviewed, ['contact']);
-  assert.match(text(), /1 sur 3 vérifié/);
-  assert.match(card('Coordonnées').textContent, /✓ Vérifié/);
-
-  // Prix corrigé sur place, puis « C'est bon » sur Tarifs.
-  const price = card('Tarifs').querySelector('input[aria-label="Prix — Réduction"]');
-  Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value').set.call(price, '40');
-  await act(async () => price.dispatchEvent(new dom.window.Event('input', { bubbles: true })));
-  await click(buttonIn(card('Tarifs'), 'C’est bon'));
-  assert.deepEqual(stored.pricing.membership.map((m) => [m.name, m.price]), [['Adulte', 150], ['Jeune', 90], ['Réduction', 40]]);
-  await click(buttonIn(card('Accueil'), 'C’est bon'));
-  assert.equal(stored.home.hero_title, 'Bienvenue au TC Alpha');
-  assert.equal(stored.home.cta_title, '', 'the final call is part of the rest');
-  assert.deepEqual(stored.onboarding.site_reviewed, ['contact', 'pricing', 'home']);
-  assert.equal(calls.some((c) => c[1] === 'club_tenup_site_consume'), false, 'the proposal stays for the rest');
-
+test('complete site: no « indispensable », the attractive list in order with return links; open in one click', async () => {
+  const { unmount } = await mount({ config: COMPLETE });
+  assert.equal(card('Indispensable avant Google'), undefined);
+  assert.match(attractive().textContent, /0 sur 5/);
+  assert.deepEqual([...attractive().querySelectorAll('li p.font-semibold')].map((p) => p.textContent), [
+    'Une photo d’accueil', 'Le mot du président·e', 'Vos chiffres clés', 'Vos partenaires', 'Vos réseaux sociaux',
+  ]);
+  assert.deepEqual(links(attractive()), [
+    ['Ajouter', '/admin/site/accueil?retour=site'],
+    ['Ajouter', '/admin/site?retour=site#panneau-club'],
+    ['Ajouter', '/admin/site/accueil?retour=site'],
+    ['Ajouter', '/admin/site/partenaires?retour=site'],
+    ['Ajouter', '/admin/site?retour=site#panneau-social'],
+  ]);
   assert.equal(openButton().getAttribute('aria-disabled'), 'false');
-  assert.match(text(), /Relire le reste de Ten’Up/);
-  // Commit 3 : les extras que Ten'Up ne donne pas ne vivent plus qu'ici.
-  const further = document.querySelector('details').textContent;
-  assert.match(further, /Mot du président·e — Quelques lignes pour accueillir/);
-  assert.match(further, /Partenaires — Leurs logos sur le site/);
   await click(openButton());
   assert.deepEqual(calls.filter((c) => c[1] === 'club_set_site_published').map((c) => c[2].p_published), [true]);
-  assert.equal(document.activeElement.textContent, 'Votre site est ouvert à Google');
-  assert.match(text(), /Vous pourrez le refermer à tout moment, dans Site vitrine\./);
-  assert.ok(buttonIn(document, 'Copier le lien'));
-  assert.equal([...document.querySelectorAll('a')].find((a) => a.textContent === 'Retour au tableau de bord').getAttribute('href'), '/');
+  assert.match(text(), /Votre site est ouvert à Google/);
+  assert.equal(document.activeElement?.id, 'site-verif-done');
+  assert.equal(calls.some((c) => c[0] === 'write'), false, 'nothing to confirm, nothing written');
   await unmount();
 });
 
-test('manual branch: empty cards say « À remplir » with the edit link; gaps keep Google closed', async () => {
-  const { unmount } = await mount({ config: { onboarding: { site_reviewed: ['contact', 'home', 'pricing'] } } });
-  for (const [title, href] of [['Coordonnées', '/admin/site#panneau-contact'], ['Accueil', '/admin/site/accueil'], ['Tarifs', '/admin/site/tarifs']]) {
-    const section = card(title);
-    assert.ok(section, title);
-    assert.equal(section.querySelector('a').getAttribute('href'), href, title);
-  }
-  // Une carte vide n'a pas de « C'est bon » (rien à confirmer).
-  const fresh = await (async () => { await unmount(); return mount(); })();
-  assert.equal(buttonIn(card('Coordonnées'), 'C’est bon'), undefined);
-  assert.equal(card('Coordonnées').querySelector('a').textContent, 'À remplir');
-  assert.equal(card('Tarifs').querySelector('a').textContent, 'À remplir');
-  await fresh.unmount();
-});
-
-test('3/3 but gaps left: still closed, the gaps are links', async () => {
-  const { unmount } = await mount({ config: { onboarding: { site_reviewed: ['contact', 'home', 'pricing'] }, home: { hero_title: 'Bonjour' } } });
-  assert.match(text(), /3 sur 3 vérifiés/);
+test('gaps first: « indispensable » as return links; Google stays closed, a click does nothing', async () => {
+  const { unmount } = await mount({ config: { home: { hero_title: 'Bonjour' } } });
+  const essentials = card('Indispensable avant Google');
+  assert.ok(essentials);
+  assert.ok(links(essentials).length > 0);
+  assert.equal(links(essentials).every(([, href]) => href.includes('retour=site')), true);
+  assert.ok(links(essentials).some(([, href]) => href === '/admin/site/tarifs?retour=site'));
+  assert.ok(links(essentials).some(([, href]) => href === '/admin/site?retour=site#panneau-contact'));
   assert.equal(openButton().getAttribute('aria-disabled'), 'true');
-  assert.match(text(), /Il manque encore/);
   await click(openButton());
   assert.equal(calls.some((c) => c[1] === 'club_set_site_published'), false);
   await unmount();
+});
+
+test('done items: ✓, « Modifier », counted; Ten’Up applied is said; a pending proposal links to the review', async () => {
+  const { unmount } = await mount({
+    config: { ...COMPLETE, home: { ...COMPLETE.home, hero_image: `${STORE}hero.webp` }, social: { facebook_url: 'https://www.facebook.com/TCAlpha' }, onboarding: { tenup_applied_at: '2026-12-05T10:00:00Z' } },
+    tenup: { club: {} },
+  });
+  assert.match(attractive().textContent, /2 sur 5/);
+  assert.equal(attractive().querySelector('a').textContent, 'Modifier');
+  assert.equal(attractive().querySelector('a').getAttribute('aria-label'), 'Modifier — Une photo d’accueil');
+  assert.match(text(), /Prérempli depuis Ten’Up/);
+  assert.deepEqual(links().find(([t]) => t === 'Les relire'), ['Les relire', '/admin/site']);
+  await unmount();
+});
+
+test('return link: shown on an edit screen opened with ?retour=site, nowhere else', async () => {
+  const { default: SiteReturnLink } = load(resolve(project, 'src/components/siteConfig/SiteReturnLink.tsx'));
+  for (const [entry, shown] of [['/admin/site/accueil?retour=site', true], ['/admin/site?retour=site#panneau-club', true], ['/admin/site/accueil', false]]) {
+    const router = createMemoryRouter([{ path: '*', element: h(SiteReturnLink) }], { initialEntries: [entry] });
+    const container = document.createElement('div');
+    document.body.append(container);
+    const root = createRoot(container);
+    await act(async () => root.render(h(RouterProvider, { router })));
+    const a = container.querySelector('a');
+    assert.equal(Boolean(a), shown, entry);
+    if (a) assert.deepEqual([a.textContent, a.getAttribute('href')], ['←\u00a0Revenir à « Compléter votre site »', '/admin/site/verification']);
+    await act(async () => root.unmount());
+    container.remove();
+  }
 });
 
 test('a club created from the console is sent back to /admin/site; an open site shows the success state', async () => {

@@ -402,13 +402,20 @@ test('S8b-bis — CAC: courts grouped with the photo, home cards, one line per t
   assert.equal(old.find((i) => i.list === 'courts').entry.image, '');
 });
 
-test('S8b-bis — what Ten’Up does not give: president’s word, partners, key figures', () => {
-  const extras = load('src/lib/siteExtras.ts');
-  assert.deepEqual(extras.missingSiteExtras(parseClubConfig({})).map((e) => [e.id, extras.extraPanelPath(e)]),
-    [['president_quote', '/admin/site#panneau-club'], ['partners', '/admin/site/partenaires'], ['stats', '/admin/site/accueil']]);
-  assert.deepEqual(extras.missingSiteExtras(parseClubConfig({
-    club: { president: { quote: 'Bienvenue' } }, partners: [{ logo: 'x' }], home: { stats: [{ value: '6', label: 'courts' }] },
-  })), []);
+test('PR B — what Ten’Up does not give: the attractive list, in order, with the return parameter', () => {
+  const completion = load('src/lib/siteCompletion.ts');
+  assert.deepEqual(completion.attractiveItems(parseClubConfig({})).map((e) => [e.id, e.done, e.path]), [
+    ['hero_image', false, '/admin/site/accueil?retour=site'],
+    ['president_quote', false, '/admin/site?retour=site#panneau-club'],
+    ['stats', false, '/admin/site/accueil?retour=site'],
+    ['partners', false, '/admin/site/partenaires?retour=site'],
+    ['social', false, '/admin/site?retour=site#panneau-social'],
+  ]);
+  assert.equal(completion.attractiveItems(parseClubConfig({
+    home: { hero_image: 'x.webp', stats: [{ value: '6', label: 'courts' }] }, club: { president: { quote: 'Bienvenue' } }, partners: [{ logo: 'x' }], social: { instagram_url: 'https://instagram.com/x' },
+  })).every((e) => e.done), true);
+  assert.equal(completion.isReturnSearch('?retour=site'), true);
+  assert.equal(completion.isReturnSearch('?retour=autre'), false);
 });
 
 // ── Brief fin d'onboarding, commit 1 : « Ouvrir à Google », manques en liens, ⬤ ───────────
@@ -566,23 +573,7 @@ test('Ten’Up import done on a complete site: no relay button, the real one is 
   } finally { await unmount(); }
 });
 
-// ── Brief fin d'onboarding, commit 2 : essentiel / reste, terrains une fois, bureau décoché ──
-test('commit 2 — review parts: contact, home title + photo, pricing; the rest elsewhere', async () => {
-  reset();
-  const items = lib.buildReview(await moissac(), parseClubConfig({ brand: { name: 'TC Alpha' } }));
-  const part = (id) => lib.reviewPart(items.find((i) => i.id === id));
-  assert.equal(part('contact.phone'), 'contact');
-  assert.equal(part('home.hero_image'), 'home');
-  assert.equal(part('home.hero_title'), 'home');
-  assert.equal(part('pricing.season'), 'pricing');
-  for (const id of ['brand.logo', 'social.facebook_url', 'club.president_name', 'home.cta_title', 'infra.courts.0', 'home.infra_teaser.0']) {
-    assert.equal(part(id), 'rest', id);
-  }
-  // Seule la carte relue s'écrit : « C'est bon » sur Coordonnées ne touche qu'au groupe contact.
-  const write = lib.applyReview(parseClubConfig({}), items.filter((i) => lib.reviewPart(i) === 'contact'));
-  assert.deepEqual(write.groups.map((g) => g.group.key), ['contact']);
-});
-
+// ── Brief fin d'onboarding, commit 2 : terrains une fois, bureau décoché ──
 test('commit 2 — courts proposed once, board unchecked without warning', async () => {
   reset();
   const items = lib.buildReview(await moissac(), parseClubConfig({}));
