@@ -189,7 +189,8 @@ test('nothing is overwritten silently: current values shown, unchecked; lists on
   ids['brand.logo'].checked = true;
   const saved = await saveAll(config, items);
   assert.deepEqual(saved.replaced, [`${STORE}old-logo.png`]);
-  assert.deepEqual(saved.config.club.board.map((m) => m.name), ['Alice Morel', 'Bruno Francois', 'Claire Robert']);
+  // Fin d'onboarding §8 : les noms du bureau sont proposés décochés.
+  assert.equal(saved.config.club.board.some((m) => m.name === 'Bruno Francois'), false);
   assert.equal(saved.config.contact.phone, '05 63 00 00 00', 'unchecked: kept');
   assert.equal(saved.config.pricing.membership[0].name, 'Adhesion Enfant');
 });
@@ -213,7 +214,7 @@ test('write: validated groups, config parses, the site is complete with the defa
   assert.equal(config.home.hero_title, 'Bienvenue au TC Alpha');
   assert.deepEqual(config.contact, { ...config.contact, address_street: 'Avenue du Sarlac', address_postal_code: '82200', address_city: 'Moissac', phone: '06 29 33 46 04', email: 'tennispadelmoissac@gmail.com' });
   assert.equal(config.social.facebook_url, 'https://www.facebook.com/TCMoissac');
-  assert.deepEqual(config.club.president, { ...config.club.president, name: 'Zoé Michel', role: 'Président' });
+  assert.equal(config.club.president.name, '', 'board names are proposed unchecked');
   assert.equal(config.infra.courts.length, 3);
   assert.equal(config.home.infra_teaser.length, 3);
   assert.equal(config.home.cta_button, 'Nous contacter');
@@ -391,8 +392,11 @@ test('S8b-bis — CAC: courts grouped with the photo, home cards, one line per t
   assert.equal(saved.config.home.infra_teaser[0].image, photoHome);
   assert.equal(saved.config.pricing.lessons.length, 5);
   assert.deepEqual(lib.unusedProposalImages(proposal, items), []);
+  // La carte d'accueil suit sa ligne de terrains : la décocher seule ne change rien.
   items.find((i) => i.id === 'home.infra_teaser.0').checked = false;
-  assert.deepEqual(lib.unusedProposalImages(proposal, items), [photoHome]);
+  assert.deepEqual(lib.unusedProposalImages(proposal, items), []);
+  items.find((i) => i.id === 'infra.courts.0').checked = false;
+  assert.deepEqual(lib.unusedProposalImages(proposal, items), [photo, photoHome]);
   // Proposition lue avant S8b-bis : ni photo ni grille, rien ne casse.
   const old = lib.buildReview({ ...p, courts }, parseClubConfig({}));
   assert.equal(old.find((i) => i.list === 'courts').entry.image, '');
@@ -559,5 +563,67 @@ test('Ten’Up import done on a complete site: no relay button, the real one is 
     assert.match(importCard.textContent, /\d+ champs remplis depuis Ten’Up/);
     assert.equal([...importCard.querySelectorAll('button')].find((b) => b.textContent === 'Ouvrir à Google'), undefined);
     assert.ok(importCard.querySelector('.basis-64'), 'the text column keeps 16 rem at 390 px');
+  } finally { await unmount(); }
+});
+
+// ── Brief fin d'onboarding, commit 2 : essentiel / reste, terrains une fois, bureau décoché ──
+test('commit 2 — review parts: contact, home title + photo, pricing; the rest elsewhere', async () => {
+  reset();
+  const items = lib.buildReview(await moissac(), parseClubConfig({ brand: { name: 'TC Alpha' } }));
+  const part = (id) => lib.reviewPart(items.find((i) => i.id === id));
+  assert.equal(part('contact.phone'), 'contact');
+  assert.equal(part('home.hero_image'), 'home');
+  assert.equal(part('home.hero_title'), 'home');
+  assert.equal(part('pricing.season'), 'pricing');
+  for (const id of ['brand.logo', 'social.facebook_url', 'club.president_name', 'home.cta_title', 'infra.courts.0', 'home.infra_teaser.0']) {
+    assert.equal(part(id), 'rest', id);
+  }
+  // Seule la carte relue s'écrit : « C'est bon » sur Coordonnées ne touche qu'au groupe contact.
+  const write = lib.applyReview(parseClubConfig({}), items.filter((i) => lib.reviewPart(i) === 'contact'));
+  assert.deepEqual(write.groups.map((g) => g.group.key), ['contact']);
+});
+
+test('commit 2 — courts proposed once, board unchecked without warning', async () => {
+  reset();
+  const items = lib.buildReview(await moissac(), parseClubConfig({}));
+  const teasers = items.filter((i) => i.list === 'infra_teaser');
+  assert.ok(teasers.length > 0);
+  assert.deepEqual(teasers.map((i) => i.follows), teasers.map((_, i) => `infra.courts.${i}`));
+  const board = items.filter((i) => i.list === 'board' || i.id.startsWith('club.president_'));
+  assert.ok(board.length > 0);
+  assert.equal(board.every((i) => !i.checked && !i.warning), true);
+  // Ligne de terrains déjà sur le site : la carte d'accueil reste visible, cochable seule.
+  const kept = lib.buildReview(await moissac(), parseClubConfig({ infra: { courts: [{ count: '3', label: 'Courts extérieurs' }] } }));
+  assert.equal(kept.find((i) => i.id === 'home.infra_teaser.0').follows, undefined);
+});
+
+test('commit 2 — an image already copied from Ten’Up is not « replaced »', async () => {
+  reset();
+  const fromTenup = (name) => `${STORE}1700000000000-${name}`;
+  for (const [logo, banner] of [[fromTenup('tenup-logo.png'), fromTenup('tenup-banner.webp')], [fromTenup('logo.png'), fromTenup('hero-image.jpg')]]) {
+    const items = lib.buildReview(await moissac(), parseClubConfig({ brand: { logo }, home: { hero_image: banner } }));
+    assert.equal(items.some((i) => i.id === 'brand.logo' || i.id === 'home.hero_image'), false, logo);
+  }
+  assert.equal(lib.isTenupImage(`${STORE}1700000000000-logo-mon-logo.png`), false, 'uploaded from the BO');
+});
+
+test('commit 2 — review rows: the whole line toggles its box (≥ 44 px), club accent, nothing written', async () => {
+  reset({ withProposal: await moissac() });
+  const unmount = await mount();
+  try {
+    await click('Relire');
+    const box = document.querySelector('#tenup-review-contact-email');
+    const row = box.closest('li');
+    assert.match(row.className, /min-h-11/);
+    assert.match(box.className, /accent-primary/);
+    const writes = log.length;
+    const before = box.checked;
+    await act(async () => row.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })));
+    assert.equal(document.querySelector('#tenup-review-contact-email').checked, !before, 'a click on the row toggles');
+    await act(async () => document.querySelector('#tenup-review-contact-email').click());
+    assert.equal(document.querySelector('#tenup-review-contact-email').checked, before, 'a click on the box toggles once');
+    assert.equal(log.length, writes, 'nothing written on change');
+    // Les cartes d'accueil suivent leurs terrains : non affichées.
+    assert.equal(document.querySelector('[id^="tenup-review-home-infra_teaser"]'), null);
   } finally { await unmount(); }
 });

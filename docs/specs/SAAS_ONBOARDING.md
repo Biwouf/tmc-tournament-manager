@@ -362,6 +362,10 @@ de sensible) ; l'écriture relit puis réécrit la ligne (`updateClubConfigKey`,
 `saveClubConfigGroup`), comme les panneaux de `/admin/site` : deux écritures simultanées peuvent en
 perdre une. Une table sera préférable si l'avancement doit un jour être requêté entre clubs (S10).
 
+`site_reviewed` (brief fin d'onboarding, commit 2) : cartes confirmées sur « Votre site en 3
+vérifications » (`contact`, `home`, `pricing`), ajoutées par `markSiteReviewed`, jamais retirées ni
+présumées : seul « C'est bon » coche une carte (§12.6).
+
 ### 9.3 Le cadre et la liste d'étapes
 
 `FIRST_STEPS` (`src/components/firstSteps/steps.ts`) : `id`, `label`, `duration`, `isDone(state)`,
@@ -791,6 +795,48 @@ Recette locale : `/etc/hosts` (`admin.feelike.pro` → `127.0.0.1`) et
 Mise en service : appliquer `2026111401_club_site_publish.sql` en prod **avant** le merge (sans
 elle, « Publier » échoue avec un message ; le reste de la carte fonctionne). Pas d'Edge Function,
 pas de variable.
+
+### 12.6 Votre site en 3 vérifications — `/admin/site/verification`
+
+Brief fin d'onboarding, commit 2 (02/12/2026). Route `adminOnly`, sans entrée dans la barre
+latérale ; un club non self-serve est renvoyé vers `/admin/site`. Accès : lien « Vérifier votre site
+en 3 points » de `SitePublication` tant que le site n'est pas ouvert à Google, ligne « Relire votre
+site » de l'écran « Votre app est prête » (la ligne de checklist suivra au commit 3, le rappel
+e-mail au commit 5).
+
+- **Contenu** : « Votre site est en ligne », bandeau `<slug>.feelike.pro · pas encore sur Google`
+  + « Voir mon site ↗ », progression « n sur 3 vérifié », trois cartes (Coordonnées, Accueil,
+  Tarifs), bloc replié « Pour aller plus loin, quand vous voulez » (liens vers les panneaux et
+  écrans existants, plus « Relire le reste de Ten'Up » vers `/admin/site` s'il en reste), barre
+  collée en bas « Plus tard » + « Ouvrir mon site à Google ».
+- **Cartes** : résumé de ce que la carte enregistrera (config + lignes Ten'Up cochées de la carte,
+  `applyReview`), badge « Repris de Ten'Up » s'il y en a. Jusqu'à 4 lignes « à vérifier » dans un
+  encadré (question en clair, prix modifiable sur place, case « Afficher » / « Remplacer »).
+  « C'est bon » = **un** `saveClubConfigGroup` pour le groupe de la carte (rien si aucune valeur
+  Ten'Up), suppression des images remplacées, puis `markSiteReviewed`. « Modifier » / « Changer la
+  photo ou le titre » / « Modifier tous les tarifs » mènent au panneau Contact, à
+  `/admin/site/accueil`, à `/admin/site/tarifs`. Une carte vérifiée montre ce qui est enregistré.
+- **Branche manuelle** (pas de proposition Ten'Up) : une carte vide dit « Rien pour l'instant. » et
+  son seul lien « À remplir » mène au même écran que « Modifier ». Aucun nouveau formulaire.
+- **Ouvrir mon site à Google** : `aria-disabled` (jamais `disabled`, il garde le focus) tant que les
+  3 cartes ne sont pas confirmées **ou** que `siteGaps` n'est pas vide ; l'aide dit « Plus que n
+  vérifications. » ou liste les manques en liens. Au clic seulement : `club_set_site_published(true)`,
+  puis « Votre site est ouvert à Google » (focus sur ce titre) avec « Voir mon site ↗ », « Copier le
+  lien », « Retour au tableau de bord » et « Vous pourrez le refermer à tout moment, dans Site
+  vitrine. ». Un site déjà ouvert affiche directement cet état.
+- **La proposition Ten'Up n'est pas consommée ici** : le reste (identité, réseaux, bureau, terrains,
+  appel final) se relit depuis `/admin/site`, où les valeurs déjà écrites n'apparaissent plus.
+- **Découpage** (`reviewPart`, `lib/tenupSiteImport.ts`) : `contact` (tout le groupe), `home`
+  (`hero_image`, `hero_title`), `pricing` (tout le groupe), `rest` (le reste). Dans la relecture du
+  hub : les cartes d'accueil des terrains suivent leur ligne de terrains (`follows`, masquées, même
+  case) — 3 lignes au lieu de 6 ; les noms du bureau, président·e compris, sont décochés par défaut
+  sans avertissement ; une image actuelle déjà copiée depuis Ten'Up (`-tenup-`, ou `-logo` /
+  `-hero-image` / `config/logo/` de l'inscription : `isTenupImage`) n'est plus « remplacée », la
+  ligne disparaît. Chaque ligne entière (≥ 44 px) coche sa case, à la couleur du club
+  (`accent-primary`) ; rien n'est écrit avant « Enregistrer ».
+- **Tests** : `tests/site-verification.test.mjs` (une écriture par carte, ouverture seulement à 3/3
+  sans manque, branche manuelle, redirection, état ouvert), `tests/tenup-site-import.test.mjs`
+  (découpage, terrains une fois, bureau décoché, image Ten'Up, ligne cliquable).
 
 ## 13. Remplir le site depuis Ten'Up (S8b, brief `SAAS_10_S8b_site_depuis_tenup.md`)
 
