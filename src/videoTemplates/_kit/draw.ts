@@ -119,6 +119,12 @@ export function drawContain(g: Ctx2D, img: ImageBitmap, x: number, y: number, w:
   g.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
 }
 
+/** Image qui remplit tout le cadre, recadrée au centre (photo de joueur). Le cadre doit être découpé. */
+export function drawCover(g: Ctx2D, img: ImageBitmap, x: number, y: number, w: number, h: number) {
+  const s = Math.max(w / img.width, h / img.height), dw = img.width * s, dh = img.height * s;
+  g.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+}
+
 /* ---------- Texte ---------- */
 export const font = (weight: number, size: number, family: string, italic = false) => `${italic ? 'italic ' : ''}${weight} ${size}px ${family}`;
 
