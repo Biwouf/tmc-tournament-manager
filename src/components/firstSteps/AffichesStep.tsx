@@ -16,9 +16,10 @@ import { exportPosterJpeg, groupByWeek, posterFileName, usePosterSelection } fro
 import { useTeamSaisons } from '../teamMatches/useTeamSaisons';
 import { useTeamSeasonGrid } from '../teamMatches/useTeamSeasonGrid';
 import { weekendFileDate } from '../teamMatches/weekend';
-import { SHARE_BITRATE } from '../programmeAnimation/encodeAnimation';
-import { partSuffix } from '../programmeAnimation/storyPublish';
-import { shareableStory } from '../rencontresAnimation/timeline';
+import { SHARE_BITRATE } from '../videoExport/encodeAnimation';
+import { partSuffix } from '../videoExport/storyPublish';
+import { STORY_MAX_SECONDS, shareableStory } from '../../videoTemplates/_kit/storyParts';
+import { defaultTemplateFor } from '../../videoTemplates/registry';
 import { ExportCancelled, useRencontresVideo } from '../rencontresAnimation/useRencontresVideo';
 import type { StepProps } from './FirstStepsFlow';
 import { setPosterPreview, useMediaQuery, useStorySlot } from './posterSignal';
@@ -166,8 +167,14 @@ function Composer({ club, config, state, complete, next, entries, bg, retry, eye
     logoInverse: config.brand.logo_inverse ?? '',
     clubName: config.brand.name || club.name,
     homeName: config.brand.city || config.brand.short_name || config.brand.name || club.name,
+    // Modèle par défaut du club, s'il est proposé à tous (pas de modèle `preview` ici).
+    templateId: defaultTemplateFor('rencontres', config.videos.defaults.rencontres),
   });
-  const story = useMemo(() => shareableStory(selectedMatches, undefined, { partners: partnerLogos.length }), [selectedMatches, partnerLogos.length]);
+  const { template } = video;
+  const story = useMemo(() => {
+    const input = { matches: selectedMatches }, o = { format: 'story' as const, compo: false, partners: partnerLogos.length };
+    return shareableStory(template.buildStoryParts(input, STORY_MAX_SECONDS, o), () => template.buildTimeline(input, o));
+  }, [template, selectedMatches, partnerLogos.length]);
   const suffix = partSuffix(0, story.parts);
   const texts = useMemo(() => ({ ...video.texts, kicker: video.texts.kicker + suffix }), [video.texts, suffix]);
   const fileName = `story-rencontres-${weekendFileDate(weekend)}`;
@@ -269,7 +276,7 @@ function Composer({ club, config, state, complete, next, entries, bg, retry, eye
 
   const player = n > 0 && (
     <div className="fs-story-block">
-      <StoryPlayer tl={story.tl} palette={video.palette} texts={texts} assets={video.assets} fontsReady={video.fontsReady} encoding={encoding} onSeen={onSeen} />
+      <StoryPlayer template={template} tl={story.tl} palette={video.palette} texts={texts} assets={video.assets} fontsReady={video.fontsReady} encoding={encoding} onSeen={onSeen} />
       <div className="fs-story-chips">
         <span>Story 9:16</span>
         <span>{seconds} s</span>

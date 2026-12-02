@@ -117,7 +117,8 @@ export interface TeamMatch {
   time: string;              // "HH:MM"
   /** Compo de la rencontre, pour la story « Prochaines rencontres » ; absente si non chargée. */
   compo?: TeamMatchPlayer[];
-  /** URL publique du logo du club adverse (Ten'Up) ; absente ou `null` → repli typographique. */
+  /** URL publique du logo du club adverse (Ten'Up, `tenup_clubs.logo_path` dans `content-images`).
+   *  Absent ou null : les modèles vidéo passent en typographie (pas de logo inventé). */
   opponentLogo?: string | null;
 }
 
