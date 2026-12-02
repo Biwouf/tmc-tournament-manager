@@ -516,6 +516,11 @@ d'Instagram), vidéo seulement (pas l'affiche en story photo).
 
 ## Story animée des rencontres par équipes
 
+> Rencontres de phase finale : liseré doré autour de la carte et pastille dorée du stade sur les
+> cartes, le récap et l'écran compo, et l'équivalent sur les modèles Affiche, Court et Broadcast, cf.
+> `TEAM_MATCHES.md` § « Phase finale sur les visuels ». Même traitement sur l'affiche et les
+> visuels de résultat.
+
 Portage dans le BO de la skill Claude `rencontres-equipes-animation` (v1 du 07/11/2026) : mêmes
 séquences et mêmes durées que son gabarit, rendu Canvas fonction pure du temps `T`, export par le
 **même pipeline** que l'animation du programme (worker, `VideoEncoder`, `mp4-muxer`, repli thread

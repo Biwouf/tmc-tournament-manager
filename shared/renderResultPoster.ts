@@ -1,5 +1,5 @@
 // Visuel de fin de rencontre (fil 1080×1350 ou Story 1080×1920) — rendu canvas partagé par le BO et la PWA.
-import { fitPosterHeading, orderedResultLines, photoCrop, posterPlayerLabel, type PosterLine } from './resultPoster.ts';
+import { FINALE_GOLD, fitPosterHeading, orderedResultLines, photoCrop, posterPlayerLabel, type PosterLine } from './resultPoster.ts';
 
 export interface ResultPosterInput {
   rencontre: { date_heure: string; domicile: boolean; club_adverse: string; wo: boolean };
@@ -11,6 +11,10 @@ export interface ResultPosterInput {
   clubName: string;
   heading: string;
   stage: string;
+  /** Stade de phase finale (`resultPosterTitles`), en pastille dorée au-dessus du score ; absent en poule. */
+  phase?: string | null;
+  /** Verdict d'une victoire en phase finale (« QUALIFIÉS POUR LA DEMI-FINALE », « CHAMPIONS »). */
+  winVerdict?: string | null;
   result: { club: number; adverse: number };
   model: 'photo' | 'details';
   photo: string;
@@ -90,6 +94,15 @@ export async function renderResultPoster(input: ResultPosterInput): Promise<stri
     const iw = image.naturalWidth * scale, ih = image.naturalHeight * scale;
     ctx.drawImage(image, x + (w - iw) / 2, y + (h - ih) / 2, iw, ih);
   }
+  /** Pastille dorée du stade de phase finale, centrée en `cx`. */
+  function stagePill(label: string, cx: number, y: number, size: number, height: number) {
+    const value = label.toUpperCase();
+    ctx.font = `800 ${size}px Arial, sans-serif`;
+    const width = ctx.measureText(value).width + height;
+    ctx.beginPath(); ctx.roundRect(cx - width / 2, y, width, height, height / 2);
+    ctx.fillStyle = FINALE_GOLD; ctx.fill();
+    centeredText(value, cx, y + height / 2 + 1, size, ink, width, 'center', 800);
+  }
   function rule(y: number) { ctx.fillStyle = '#dedbd5'; ctx.fillRect(50, y, 980, 2); }
   function centeredText(value: string, x: number, y: number, size: number, color = ink, maxWidth = 980, align: CanvasTextAlign = 'left', weight = 700) {
     ctx.save();
@@ -135,7 +148,7 @@ export async function renderResultPoster(input: ResultPosterInput): Promise<stri
       ctx.restore();
     }
   }
-  const verdict = rencontre.wo ? 'FORFAIT (WO)' : result.club > result.adverse ? 'VICTOIRE' : result.club === result.adverse ? 'MATCH NUL' : 'DÉFAITE';
+  const verdict = rencontre.wo ? 'FORFAIT (WO)' : result.club > result.adverse ? input.winVerdict || 'VICTOIRE' : result.club === result.adverse ? 'MATCH NUL' : 'DÉFAITE';
   const score = `${result.club} – ${result.adverse}`;
   if (model === 'photo') {
     const photo = images[partners.length + 1];
@@ -148,11 +161,17 @@ export async function renderResultPoster(input: ResultPosterInput): Promise<stri
     const gradient = ctx.createLinearGradient(0, footerY - 510, 0, footerY);
     gradient.addColorStop(0, 'rgba(0,0,0,0)'); gradient.addColorStop(0.5, 'rgba(0,0,0,0.65)'); gradient.addColorStop(1, 'rgba(0,0,0,0.9)');
     ctx.fillStyle = gradient; ctx.fillRect(0, footerY - 510, 1080, 510);
+    if (input.phase) stagePill(input.phase, 540, footerY - 430, 34, 64);
     text(score, 540, footerY - 205, 180, '#ffffff', 900, 'center');
     text(input.clubName.toUpperCase(), 280, footerY - 137, 34, '#ffffff', 445, 'center');
     text(rencontre.club_adverse.toUpperCase(), 800, footerY - 137, 34, '#ffffff', 445, 'center');
-    ctx.fillStyle = brand; ctx.fillRect(355, footerY - 95, 370, 58);
-    text(verdict, 540, footerY - 54, 29, '#ffffff', 345, 'center');
+    // Le bandeau s'élargit pour un verdict long (« QUALIFIÉS POUR LA DEMI-FINALE »), en or s'il est
+    // celui d'une victoire en phase finale.
+    const qualified = Boolean(input.winVerdict) && verdict === input.winVerdict;
+    ctx.font = '700 29px Arial, sans-serif';
+    const verdictWidth = Math.min(900, Math.max(370, ctx.measureText(verdict).width + 50));
+    ctx.fillStyle = qualified ? FINALE_GOLD : brand; ctx.fillRect(540 - verdictWidth / 2, footerY - 95, verdictWidth, 58);
+    text(verdict, 540, footerY - 54, 29, qualified ? ink : '#ffffff', verdictWidth - 25, 'center');
   } else {
     const lines = orderedResultLines(input.lines);
     const hasGroups = lines.some(line => line.match_type === 'simple') && lines.some(line => line.match_type === 'double');
@@ -165,8 +184,9 @@ export async function renderResultPoster(input: ResultPosterInput): Promise<stri
     const block = top + shift;
     clubLabel(input.clubName, 215, block + 290);
     clubLabel(rencontre.club_adverse, 865, block + 290);
+    if (input.phase) stagePill(input.phase, 540, block + 168, 24, 46);
     centeredText(score, 540, block + 295, 146, brand, 330, 'center');
-    centeredText(verdict, 540, block + 388, 22, ink, 900, 'center', 400);
+    centeredText(verdict, 540, block + 388, 22, ink, 900, 'center', input.winVerdict && verdict === input.winVerdict ? 800 : 400);
     const listTop = block + 475;
     centeredText('CLUB', 240, block + 440, 19, '#555555', 325, 'left', 400);
     centeredText('ADVERSAIRES', 595, block + 440, 19, '#555555', 325, 'left', 400);
