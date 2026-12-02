@@ -11,8 +11,10 @@ import {
   runTenupBatch,
   tenupBatchCandidates,
   tenupBatchWithoutSource,
+  tenupLogoTeams,
   type TenupBatchStatus,
 } from './tenupBatch';
+import { refreshOpponentLogos } from './teamImport';
 
 type Row = { entry: RencontreEntry; status: TenupBatchStatus; message?: string };
 
@@ -82,6 +84,9 @@ export default function TenupBatchSync({
     );
     setRunning(false);
     onDone();
+    // Logos des clubs adverses, une fois le worker libéré (il ne lit qu'une page à la fois) ;
+    // en arrière-plan, jamais bloquant. Pas après une synchro annulée.
+    if (!stopRef.current) void refreshOpponentLogos(supabase, clubId, tenupLogoTeams(entries));
   };
 
   const close = () => {

@@ -7,7 +7,7 @@ const dir = new URL('../node_modules/.tmp/tenup-batch/', import.meta.url);
 await mkdir(dir, { recursive: true });
 const output = new URL('batch.mjs', dir);
 await build({ entryPoints: [new URL('../src/components/teamMatches/tenupBatch.ts', import.meta.url).pathname], outfile: output.pathname, bundle: true, packages: 'external', platform: 'node', format: 'esm' });
-const { tenupBatchCandidates, tenupBatchWithoutSource, runTenupBatch, TENUP_BATCH_SPACING_MS } = await import(output.href);
+const { tenupBatchCandidates, tenupBatchWithoutSource, tenupLogoTeams, runTenupBatch, TENUP_BATCH_SPACING_MS } = await import(output.href);
 
 const NOW = Date.parse('2026-10-31T12:00:00Z');
 const day = 86_400_000;
@@ -80,4 +80,14 @@ test('run: a second quota refusal fails the rencontre; stop cancels the remainin
   });
   assert.equal(calls, 2);
   assert.deepEqual(again.at(-1), ['failed', 'Trop de demandes.']);
+});
+
+test('opponent logos after the results sync: every Ten’Up team of the season, once', () => {
+  const team = (id, tenup_team_id) => ({ id, tenup_team_id });
+  const entries = [
+    { ...entry('a', -1), equipe: team('e1', '111') }, { ...entry('b', -9), equipe: team('e1', '111') },
+    { ...entry('c', 3), equipe: team('e2', '222') }, { ...entry('d', -1), equipe: team('e3', null) },
+  ];
+  assert.deepEqual(tenupLogoTeams(entries), ['e1', 'e2']);
+  assert.deepEqual(tenupLogoTeams([]), []);
 });

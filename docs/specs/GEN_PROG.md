@@ -666,7 +666,10 @@ renseigne, à partir de la jointure `opponent_club:tenup_clubs(logo_path)` lue p
 
 D'où vient le logo (Ten'Up ne donne dans une poule que des identifiants d'équipe) :
 
-1. Après un import d'équipes (lien de poule, « Synchroniser Ten'Up », premiers pas), le BO appelle
+1. Après un import d'équipes (lien de poule, « Synchroniser Ten'Up » de l'admin des rencontres,
+   premiers pas), et à la fin de la synchro groupée des résultats (« Matches par équipe » ›
+   « Autres actions » › « Synchroniser Ten'Up », pour toutes les équipes Ten'Up de la saison
+   affichée, `tenupLogoTeams` — seul chemin pour les équipes déjà importées), le BO appelle
    `tenup-sync` `{ kind: 'opponent-logos', club_id, equipe_id }`, une équipe à la fois, en
    arrière-plan (`refreshOpponentLogos`, `teamImport.ts`). Aux premiers pas, avant la lecture du
    profil du club (`tenup-site`), qui compterait un worker occupé comme un échec.

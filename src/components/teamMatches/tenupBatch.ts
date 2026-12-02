@@ -35,6 +35,16 @@ export function tenupBatchWithoutSource(entries: RencontreEntry[], days: number,
   return recentUnsynced(entries, days, now).filter((entry) => !hasTenupSource(entry));
 }
 
+/**
+ * Équipes de la saison affichée dont on rafraîchit les logos adverses après la synchro des résultats
+ * (modèles vidéo « Prochaines rencontres ») : celles venues de Ten'Up, sans doublon. Le serveur ne
+ * relit Ten'Up que si un club adverse manque ou qu'un logo a plus de 30 jours, au plus toutes les
+ * 6 h par équipe (`team_tenup_opponent_logos_begin`) : l'appel est presque toujours sans effet.
+ */
+export function tenupLogoTeams(entries: RencontreEntry[]): string[] {
+  return [...new Set(entries.filter((e) => e.equipe?.tenup_team_id).map((e) => e.equipe.id))];
+}
+
 export type TenupBatchStatus = 'pending' | 'running' | 'imported' | 'failed' | 'cancelled';
 export interface TenupBatchItem { id: string; url: string; side: number }
 
