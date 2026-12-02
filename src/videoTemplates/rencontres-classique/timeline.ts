@@ -20,6 +20,8 @@ export type AnimRencontre = {
   team: string;
   opp: AnimOpponent;
   home: boolean;
+  /** Stade de phase finale en majuscules (« 1/4 DE FINALE ») ; absent en poule. */
+  stage?: string;
   /** Compo triée par classement, seulement avec l'option `compo` (vide : « Compo à venir »). */
   players?: AnimPlayer[];
 };
@@ -106,6 +108,7 @@ export function toAnimRencontre(m: TeamMatch): AnimRencontre {
     team: `ÉQUIPE ${m.teamNumber}`,
     opp: splitOpponent(m.opponent),
     home: m.location === 'home',
+    ...(m.stage ? { stage: m.stage.toLocaleUpperCase('fr-FR') } : {}),
   };
 }
 

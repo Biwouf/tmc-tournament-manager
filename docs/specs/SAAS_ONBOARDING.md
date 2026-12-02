@@ -984,6 +984,38 @@ adhésion seule.
 - **Compatibilité** : champs nouveaux facultatifs dans la validation et la relecture (proposition lue
   avant, worker antérieur) ; worker et Edge déployables dans n'importe quel ordre. Pas de migration.
 
+### 13.6 Ten'Up appliqué d'office (brief `SITE_AUTO_TENUP.md`, PR A, 02/12/2026)
+
+Pour un **nouveau** club self-serve, la proposition Ten'Up n'est plus relue : elle est appliquée
+dès qu'elle est prête, sans rien afficher. Décisions de Maxime du 02/12/2026 :
+
+| # | Règle |
+|---|---|
+| D1 | Toute ligne « à vérifier » est **ignorée** sans être signalée : prix manquant ou ≤ 1 €, « Réduction », type `Produit`, image illisible. |
+| D2 | Le bureau et le président·e sont **publiés** (plus décochés par défaut). |
+| D3 | L'ouverture à Google reste un clic du club. |
+| D4 | **Nouveaux clubs seulement** : `clubs.created_at ≥ TENUP_AUTO_SINCE` (`2026-12-02T00:00:00Z`). Un club plus ancien garde la relecture de `/admin/site`. |
+| D5 | Une valeur déjà saisie par le club n'est **jamais** remplacée (sa ligne porte « remplace la valeur actuelle », donc écartée par D1) ; les listes ne font que grandir. |
+
+- **Règles** (`lib/tenupSiteAuto.ts`) : `autoReview` = `buildReview` sans les lignes signalées ou
+  inutilisables, toutes cochées ; `applyTenupSiteAuto(clubId)` relit la proposition et la config
+  brute, écrit chaque groupe par `saveClubConfigGroup`, supprime les images non retenues, consomme la
+  proposition puis pose **`onboarding.tenup_applied_at`**. Un groupe refusé : rien n'est consommé ni
+  marqué, la relecture de `/admin/site` reste le repli. `tenup_applied_at` déjà posé (autre onglet) :
+  rien n'est écrit.
+- **Éligibilité** (`eligibleForTenupAuto`) : admin (pas `manager`), hors support, club `self_serve`
+  non `internal`, créé après la mise en service, `tenup_applied_at` absent. `created_at` rejoint
+  `CLUB_FIELDS`.
+- **Déclenchement** (`TenupSiteAutoApply`, monté une fois dans `GuardedRoutes`, premiers pas compris) :
+  au montage, l'état est lu ; proposition prête → application ; lecture en cours → relecture toutes les
+  8 s. `startTenupSiteBackground` (fin de l'import des équipes) émet `tenup-site:started`, qui relance
+  cette veille. Une seule tentative par onglet.
+- **Inchangé** : la relecture manuelle (« Relire depuis Ten'Up », lien collé) garde ses cases ; la
+  lecture elle-même (worker, Edge) ; « Votre site en 3 vérifications » (refait en PR B).
+- **Tests** : `tests/tenup-site-auto.test.mjs` (D1, D2, D5, application unique, éligibilité,
+  composant : application au montage, club ancien ou `manager` sans aucun appel, lecture lancée depuis
+  les premiers pas attendue puis appliquée). Aucune migration, aucune Edge Function.
+
 ## 14. Onboarding « Ten'Up d'abord » (brief `SAAS_11_onboarding_tenup`)
 
 Livré par PR, dans l'ordre P0 → P1-back / P1-front → P2 (P3 reporté). Les décisions de Maxime

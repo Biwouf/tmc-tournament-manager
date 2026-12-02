@@ -115,6 +115,9 @@ export interface TeamMatch {
   location: 'home' | 'away'; // home = Au club, away = Chez l'adversaire
   date: string;              // "YYYY-MM-DD"
   time: string;              // "HH:MM"
+  /** Stade de phase finale (« 1/4 de finale »), en pastille dorée sur l'affiche et la story ;
+   *  absent ou `null` en poule. */
+  stage?: string | null;
   /** Compo de la rencontre, pour la story « Prochaines rencontres » ; absente si non chargée. */
   compo?: TeamMatchPlayer[];
   /** URL publique du logo du club adverse (Ten'Up, `tenup_clubs.logo_path` dans `content-images`).

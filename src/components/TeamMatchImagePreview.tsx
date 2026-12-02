@@ -1,5 +1,6 @@
 import type { TeamMatch } from '../types';
 import { posterCompetitionLabel } from './teamMatches/teamMatchLabels';
+import { FINALE_GOLD } from '../../shared/resultPoster.ts';
 import { clubTint, hexToHsl } from '../lib/theme';
 import PosterPartnersBand from './PosterPartnersBand';
 
@@ -127,6 +128,18 @@ const POSTER_STYLES = `
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 
+/* Phase finale : carte cerclée d'or, pastille dorée du stade sur la ligne de l'équipe */
+.tmc-poster .va-cell.stage { box-shadow: 0 0 0 7px ${FINALE_GOLD}, 0 10px 0 7px rgba(0,0,0,0.08); }
+.tmc-poster .va-body .team-row { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.tmc-poster .va-stage {
+  display: inline-flex; align-items: center; gap: 8px;
+  background: ${FINALE_GOLD}; color: #1a1416;
+  font-size: 32px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase;
+  padding: 5px 16px 5px 12px; border-radius: 999px; line-height: 1.2; white-space: nowrap;
+}
+.tmc-poster .va-cell.hero .va-stage { font-size: 40px; padding: 7px 22px 7px 16px; }
+.tmc-poster .va-cell.compact .va-stage { font-size: 22px; padding: 3px 12px 3px 9px; letter-spacing: 1px; }
+
 /* Lieu */
 .tmc-poster .va-loc {
   display: flex; flex-direction: column;
@@ -199,8 +212,9 @@ const POSTER_STYLES = `
 function MatchCell({ match, size }: { match: TeamMatch; size: SizeClass }) {
   const isHome = match.location === 'home';
   const { day, num, month } = formatMatchDate(match.date);
+  const stage = match.stage;
   return (
-    <div className={`va-cell ${size === 'normal' ? '' : size}`}
+    <div className={`va-cell ${size === 'normal' ? '' : size}${stage ? ' stage' : ''}`}
          style={size !== 'hero' ? { flex: 1 } : undefined}>
       <div className="va-date">
         <div className="day">{day}</div>
@@ -210,7 +224,10 @@ function MatchCell({ match, size }: { match: TeamMatch; size: SizeClass }) {
       </div>
       <div className="va-body">
         <div className="category">{posterCompetitionLabel(match.competitionName, match.gender, match.ageCategory)}</div>
-        <div className="team-no">Équipe {match.teamNumber}</div>
+        <div className="team-row">
+          <div className="team-no">Équipe {match.teamNumber}</div>
+          {stage && <span className="va-stage">🏆 {stage}</span>}
+        </div>
         <div className="vs-line">
           <span className="vs">vs</span>
           <span className="opp">{match.opponent || '—'}</span>
