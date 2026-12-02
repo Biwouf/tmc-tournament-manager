@@ -1,13 +1,10 @@
 // SaaS S8 — tableau de bord d'un club self-serve : bandeau d'essai et checklist « Pour finir
 // d'installer le club ». Règles pures, testées sans React (`tests/dashboard-checklist.test.mjs`).
 // Spec : `docs/specs/SAAS_ONBOARDING.md` §12.
-import { siteGaps } from '../../shared/siteReadiness.mjs';
 import type { ClubConfig, OnboardingState } from './clubConfig';
 import type { Club } from '../contexts/ClubContext';
 import type { ClubRole } from '../contexts/ClubRoleContext';
 import { trialDaysLeft, trialLabel } from './firstSteps';
-import { missingSiteExtras } from './siteExtras';
-import { siteGapLink } from './siteScreens';
 
 /** Clubs self-serve (essai ou abonnés), ouverts par un admin, hors support. Rien pour `internal`. */
 export function eligibleForChecklist(club: Club | null, role: ClubRole | null, isSupport: boolean): boolean {
@@ -40,7 +37,7 @@ export function reminderSteps(state: OnboardingState) {
 
 export const firstStepPath = (id: string) => `/premiers-pas?etape=${id}`;
 
-export type ChecklistItemId = 'site' | 'publish' | 'team' | 'share' | 'password' | `step:${string}` | `extra:${string}`;
+export type ChecklistItemId = 'site' | 'team' | 'share' | 'password' | `step:${string}`;
 export type ChecklistItem = {
   id: ChecklistItemId;
   title: string;
@@ -48,8 +45,6 @@ export type ChecklistItem = {
   done: boolean;
   /** Facultatif : hors compteur, ne retient pas la carte. */
   optional?: boolean;
-  /** Manques du site (`siteGaps`), que l'écran rend en liens vers l'écran qui les comble. */
-  gaps?: string[];
 };
 
 export type ChecklistFacts = {
@@ -59,12 +54,11 @@ export type ChecklistFacts = {
   team: boolean | null;
   /** null : élément masqué (compte qui n'est pas né du tunnel, donc déjà doté d'un mot de passe). */
   passwordSet: boolean | null;
+  /** Club relié à Ten'Up : le site a été prérempli en tâche de fond (S8b). */
+  tenupPrefilled?: boolean;
 };
 
-const list = (items: string[]) => items.length > 1 ? `${items.slice(0, -1).join(', ')} et ${items.at(-1)}` : items[0];
-
-export function checklistItems({ config, sitePublished, team, passwordSet }: ChecklistFacts): ChecklistItem[] {
-  const gaps = siteGaps(config);
+export function checklistItems({ config, sitePublished, team, passwordSet, tenupPrefilled = false }: ChecklistFacts): ChecklistItem[] {
   const reminders = reminderSteps(config.onboarding).map((step): ChecklistItem => ({
     id: `step:${step.id}`, title: step.title, detail: step.detail, done: config.onboarding.completed_steps.includes(step.id),
   }));
@@ -77,30 +71,18 @@ export function checklistItems({ config, sitePublished, team, passwordSet }: Che
     },
     ...reminders.filter((item) => item.id !== 'step:actu'),
     {
-      id: 'site', title: 'Compléter votre site', done: gaps.length === 0, gaps,
-      detail: gaps.length ? `Il manque : ${list(gaps.map((gap) => siteGapLink(gap).label))}.` : 'Accueil, tarifs et contact sont prêts.',
-    },
-    {
-      // Le site est en ligne dès l'inscription (`noindex`) : cette ligne n'ouvre que Google.
-      id: 'publish', title: 'Ouvrir votre site à Google', done: sitePublished,
+      // Brief fin d'onboarding, commit 3 (D2) : relire et ouvrir à Google en une ligne, faite
+      // quand le site est ouvert. Les manques se règlent sur `/admin/site/verification`.
+      id: 'site', title: 'Relire votre site, puis l’ouvrir à Google', done: sitePublished,
       detail: sitePublished
-        ? 'Votre site est visible sur Google.'
-        : gaps.length
-          ? 'Il est déjà en ligne pour qui a le lien. Complétez-le d’abord pour l’ouvrir à Google.'
-          // Référencement coupé : l'écran ajoute l'avertissement (`indexingWarning`), pas de promesse.
-          : config.settings.search_indexing
-            ? 'Votre site apparaîtra dans les résultats de recherche. Vous pourrez le refermer à tout moment.'
-            : 'Il est déjà en ligne pour qui a le lien.',
+        ? 'Votre site est ouvert à Google.'
+        : `3 vérifications · 2 minutes${tenupPrefilled ? ' · déjà prérempli depuis Ten’Up' : ''}`,
     },
     {
       id: 'team', title: 'Inviter votre bureau', done: team === true,
       detail: 'Un président, un trésorier, un enseignant : chacun avec son accès.',
     },
     ...reminders.filter((item) => item.id === 'step:actu'),
-    // S8b-bis : ce que Ten'Up ne donne pas, en rappel facultatif (hors compteur).
-    ...missingSiteExtras(config).map((extra): ChecklistItem => ({
-      id: `extra:${extra.id}`, title: extra.title, detail: extra.detail, done: false, optional: true,
-    })),
   ];
   if (passwordSet !== null) {
     items.push({

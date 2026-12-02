@@ -711,8 +711,7 @@ ensuite. Pas de bouton tant que S9 n'existe pas (décision 5). La pastille des p
 
 | Élément | Fait quand… | Action |
 |---|---|---|
-| Compléter votre site | `siteGaps(config)` vide (même règle que la vitrine, hors `search_indexing`) ; sinon « Il manque … », **chaque manque en lien** vers l'écran qui le comble (`siteGapLink` : accueil → `/admin/site/accueil`, tarifs → `/admin/site/tarifs`, adresse et « un moyen de vous joindre » → panneau Contact) | → `/admin/site` (prérempli depuis Ten'Up depuis S8b, §13) |
-| Ouvrir votre site à Google | `clubs.site_published` | Pas de bouton tant que le site est incomplet ; ensuite « Ouvrir à Google », **sans fenêtre de confirmation** (réversible), RPC `club_set_site_published` |
+| Relire votre site, puis l'ouvrir à Google | `clubs.site_published` (un site complet mais fermé n'est **pas** fait) ; détail « 3 vérifications · 2 minutes », suivi de « · déjà prérempli depuis Ten'Up » quand le club est relié à Ten'Up (`club_tenup_site_state.tenup_club_id`, lu seulement tant que le site est fermé) | « Relire » → `/admin/site/verification` (§12.6). Le tableau de bord n'ouvre plus rien à Google lui-même. |
 | Inviter votre bureau | un **autre admin**, ou une invitation pas encore acceptée (`club-members`, statut `pending`) | → `/admin/members` |
 | Partager l'app aux adhérents | `onboarding.app_shared_at` | Fenêtre (chunk à part) : QR code et copie de l'écran final (`QrCode`, `useCopy`), message prêt à coller ; l'ouvrir pose la date |
 | Votre première actu / Vos équipes / Votre affiche | étape dans `completed_steps` | « Reprendre » → `/premiers-pas?etape=<id>` |
@@ -734,8 +733,13 @@ ensuite. Pas de bouton tant que S9 n'existe pas (décision 5). La pastille des p
 - **Compteur** « N / M » (`aria-live`), barre, premier élément à faire mis en avant. Carte
   repliable (préférence `localStorage` `feelike_checklist_collapsed:<club>`), **retirée quand tout
   est fait hors facultatif** ; le bandeau d'essai reste.
-- Lien discret « Ajouter votre propre fond d'affiche » → `/admin/site#panneau-posters`, qui déplie
-  et fait défiler le panneau Affiches (chaque panneau porte l'ancre `panneau-<groupe>`).
+- **Brief fin d'onboarding, commit 3 (D2)** : 4 lignes dans le cas nominal (partager, relire puis
+  ouvrir, inviter le bureau, mot de passe facultatif), compteur « x / 3 ». Les lignes « Compléter
+  votre site » et « Ouvrir votre site à Google » sont fusionnées ; les rappels facultatifs du mot du
+  président·e, des partenaires et des chiffres clés et le lien « Ajouter votre propre fond
+  d'affiche » sont retirés (les extras ne vivent plus que dans « Pour aller plus loin » de §12.6).
+  `checklistComplete` est inchangé : la carte disparaît quand les lignes comptées sont faites, mot
+  de passe fait ou non ; une étape de premiers pas reportée revient toujours en ligne de plus.
 
 Groupe `onboarding` (additif, `.catch`, copie de la vitrine synchronisée) : `resumed_steps`,
 `app_shared_at` en plus de §9.2.
@@ -801,13 +805,15 @@ pas de variable.
 Brief fin d'onboarding, commit 2 (02/12/2026). Route `adminOnly`, sans entrée dans la barre
 latérale ; un club non self-serve est renvoyé vers `/admin/site`. Accès : lien « Vérifier votre site
 en 3 points » de `SitePublication` tant que le site n'est pas ouvert à Google, ligne « Relire votre
-site » de l'écran « Votre app est prête » (la ligne de checklist suivra au commit 3, le rappel
-e-mail au commit 5).
+site » de l'écran « Votre app est prête », ligne « Relire votre site, puis l'ouvrir à Google » de la
+checklist (commit 3) ; le rappel e-mail suivra au commit 5.
 
 - **Contenu** : « Votre site est en ligne », bandeau `<slug>.feelike.pro · pas encore sur Google`
   + « Voir mon site ↗ », progression « n sur 3 vérifié », trois cartes (Coordonnées, Accueil,
   Tarifs), bloc replié « Pour aller plus loin, quand vous voulez » (liens vers les panneaux et
-  écrans existants, plus « Relire le reste de Ten'Up » vers `/admin/site` s'il en reste), barre
+  écrans existants, avec le détail de `missingSiteExtras` pour le mot du président·e, les
+  partenaires et les chiffres clés manquants, plus « Relire le reste de Ten'Up » vers
+  `/admin/site` s'il en reste), barre
   collée en bas « Plus tard » + « Ouvrir mon site à Google ».
 - **Cartes** : résumé de ce que la carte enregistrera (config + lignes Ten'Up cochées de la carte,
   `applyReview`), badge « Repris de Ten'Up » s'il y en a. Jusqu'à 4 lignes « à vérifier » dans un

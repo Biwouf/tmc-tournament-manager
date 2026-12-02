@@ -19,6 +19,7 @@ import { saveClubConfigGroup, type GroupValue, type ListEntry } from '../lib/clu
 import { deleteConfigImage } from '../lib/configImages';
 import { SITE_REVIEW_CARDS, clubSiteHost, markSiteReviewed, type SiteReviewCard } from '../lib/firstSteps';
 import { groupPath } from '../lib/siteScreens';
+import { missingSiteExtras, type SiteExtra } from '../lib/siteExtras';
 import { supabase } from '../lib/supabase';
 import { loadTenupSite } from '../lib/tenupSiteClient';
 import {
@@ -36,14 +37,15 @@ const CARDS: Record<SiteReviewCard, { title: string; edit: string; path: string 
   pricing: { title: 'Tarifs', edit: 'Modifier tous les tarifs', path: groupPath('pricing') },
 };
 
-/** Bloc replié « Pour aller plus loin » : panneaux et écrans existants, rien de nouveau. */
-const FURTHER: { label: string; path: string }[] = [
+/** Bloc replié « Pour aller plus loin » : panneaux et écrans existants, rien de nouveau. Les
+ * extras que Ten'Up ne donne pas (`siteExtras`) n'apparaissent plus qu'ici (commit 3). */
+const FURTHER: { label: string; path: string; extra?: SiteExtra['id'] }[] = [
   { label: 'Bureau et équipe', path: groupPath('club') },
   { label: 'Terrains', path: groupPath('infra') },
   { label: 'Réseaux', path: groupPath('social') },
-  { label: 'Mot du président·e', path: groupPath('club') },
-  { label: 'Partenaires', path: groupPath('partners') },
-  { label: 'Chiffres clés', path: groupPath('home') },
+  { label: 'Mot du président·e', path: groupPath('club'), extra: 'president_quote' },
+  { label: 'Partenaires', path: groupPath('partners'), extra: 'partners' },
+  { label: 'Chiffres clés', path: groupPath('home'), extra: 'stats' },
 ];
 
 const MAX_FLAGGED = 4;
@@ -206,6 +208,7 @@ export default function SiteVerificationPage() {
   }
 
   const rest = items.filter((i) => reviewPart(i) === 'rest' && !i.follows);
+  const extras = new Map(missingSiteExtras(config).map((e) => [e.id, e]));
   return (
     <div className="min-h-screen">
       <PageHeader
@@ -281,9 +284,15 @@ export default function SiteVerificationPage() {
             <details className="rounded-2xl border bg-card/90 p-5 shadow-sm">
               <summary className="cursor-pointer text-base font-semibold">Pour aller plus loin, quand vous voulez</summary>
               <ul className="m-0 mt-2 flex list-none flex-col p-0 text-sm">
-                {FURTHER.map((f) => (
-                  <li key={f.label}><Link to={f.path} className={`inline-flex min-h-11 items-center ${link}`}>{f.label}</Link></li>
-                ))}
+                {FURTHER.map((f) => {
+                  const extra = f.extra && extras.get(f.extra);
+                  return (
+                    <li key={f.label}>
+                      <Link to={f.path} className={`inline-flex min-h-11 items-center ${link}`}>{f.label}</Link>
+                      {extra && <span className="text-muted-foreground"> — {extra.detail}</span>}
+                    </li>
+                  );
+                })}
                 {rest.length > 0 && (
                   <li><Link to="/admin/site" className={`inline-flex min-h-11 items-center ${link}`}>Relire le reste de Ten’Up ({rest.length})</Link></li>
                 )}

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import { useClub, type Club } from '../../contexts/ClubContext';
@@ -6,15 +6,12 @@ import { useClubRole } from '../../contexts/ClubRoleContext';
 import { useSitePublication } from '../../hooks/useSitePublication';
 import type { ClubConfig } from '../../lib/clubConfig';
 import { listClubMembers } from '../../lib/clubMembers';
-import { clubAppHost, clubSiteHost, markAppShared } from '../../lib/firstSteps';
-import { extraPanelPath, missingSiteExtras } from '../../lib/siteExtras';
+import { clubAppHost, markAppShared } from '../../lib/firstSteps';
 import {
   checklistComplete, checklistItems, checklistProgress, eligibleForChecklist, firstStepPath,
   passwordState, trialBanner, type ChecklistItem,
 } from '../../lib/dashboardChecklist';
 import PasswordDialog from './PasswordDialog';
-import SiteGapLinks from '../siteConfig/SiteGapLinks';
-import { indexingWarning } from '../../lib/siteIndexing';
 
 const AppShareDialog = lazy(() => import('./AppShareDialog'));
 
@@ -49,16 +46,12 @@ const collapseKey = (clubId: string) => `feelike_checklist_collapsed:${clubId}`;
 const readCollapsed = (clubId: string) => { try { return localStorage.getItem(collapseKey(clubId)) === '1'; } catch { return false; } };
 
 function Eligible({ club, config, reloadConfig }: { club: Club; config: ClubConfig; reloadConfig: () => void }) {
-  const { published, setSitePublished } = useSitePublication(club);
+  const { published } = useSitePublication(club);
   const [team, setTeam] = useState<boolean | null>(null);
   const [passwordSet, setPasswordSet] = useState<boolean | null>(null);
+  const [tenupPrefilled, setTenupPrefilled] = useState(false);
   const [dialog, setDialog] = useState<'password' | 'share' | null>(null);
   const [collapsed, setCollapsed] = useState(() => readCollapsed(club.id));
-  const [busy, setBusy] = useState(false);
-  // Garde du double clic (l'état `busy` d'un rendu ne la fait pas) ; focus à replacer après l'ouverture.
-  const pending = useRef(false);
-  const focusAfter = useRef(false);
-  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -76,38 +69,26 @@ function Eligible({ club, config, reloadConfig }: { club: Club; config: ClubConf
     return () => { cancelled = true; };
   }, [club.id]);
 
-  const items = checklistItems({ config, sitePublished: published, team, passwordSet });
+  // « déjà prérempli depuis Ten'Up » : club relié à Ten'Up (la lecture du site suit l'import des équipes).
+  useEffect(() => {
+    if (published) return;
+    let cancelled = false;
+    void supabase.rpc('club_tenup_site_state', { p_club: club.id }).then(({ data }) => {
+      if (!cancelled) setTenupPrefilled(Boolean((data as { tenup_club_id?: string | null } | null)?.tenup_club_id));
+    });
+    return () => { cancelled = true; };
+  }, [club.id, published]);
+
+  const items = checklistItems({ config, sitePublished: published, team, passwordSet, tenupPrefilled });
   const progress = checklistProgress(items);
   const complete = checklistComplete(items);
   const current = items.find((item) => !item.done && !item.optional)?.id;
-  const siteReady = items.find((item) => item.id === 'site')?.done ?? false;
 
   const toggle = () => {
     const next = !collapsed;
     setCollapsed(next);
     try { localStorage.setItem(collapseKey(club.id), next ? '1' : '0'); } catch { /* préférence locale, facultative */ }
   };
-  const publish = async () => {
-    if (pending.current) return;
-    pending.current = true;
-    setBusy(true);
-    const problem = await setSitePublished(true);
-    focusAfter.current = !problem;
-    setError(problem);
-    setBusy(false);
-    pending.current = false;
-  };
-  // La ligne faite perd son bouton : le focus passe à l'action suivante, sinon au titre de la
-  // carte, sinon (carte retirée) au titre de la page — jamais perdu sur `body`.
-  useEffect(() => {
-    if (!focusAfter.current) return;
-    focusAfter.current = false;
-    const target = document.querySelector<HTMLElement>('#checklist-items li[data-current] a, #checklist-items li[data-current] button')
-      ?? document.getElementById('checklist-title')
-      ?? document.querySelector<HTMLElement>('h1');
-    if (target && !target.matches('a, button')) target.tabIndex = -1;
-    target?.focus();
-  });
   const share = () => {
     setDialog('share');
     // Le QR code s'affiche : l'élément est fait. Échec d'écriture : il le sera au prochain partage.
@@ -120,25 +101,11 @@ function Eligible({ club, config, reloadConfig }: { club: Club; config: ClubConf
   const action = (item: ChecklistItem) => {
     if (item.done) return null;
     const style = item.id === current ? primary : secondary;
-    if (item.id === 'site') return <Link to="/admin/site" className={style}>Compléter</Link>;
-    // Réversible (« Refermer à Google » dans Site et identité) : pas de fenêtre de confirmation.
-    // Tant que le site est incomplet, c'est la ligne « Compléter » qui porte l'action.
-    if (item.id === 'publish') {
-      // Jamais désactivé (il perdrait le focus) : `aria-busy` et une garde dans `publish`.
-      return <>
-        {siteReady && <button type="button" className={style} aria-busy={busy} onClick={() => void publish()}>{busy ? 'Ouverture…' : 'Ouvrir à Google'}</button>}
-        <a href={`https://${clubSiteHost(club.slug)}`} target="_blank" rel="noopener noreferrer" className={secondary}>
-          Voir mon site<span className="sr-only"> (nouvel onglet)</span><span aria-hidden> ↗</span>
-        </a>
-      </>;
-    }
+    // Relire puis ouvrir à Google : tout se fait sur l'écran de vérification, jamais d'ici.
+    if (item.id === 'site') return <Link to="/admin/site/verification" className={style}>Relire</Link>;
     if (item.id === 'team') return <Link to="/admin/members" className={style}>Inviter</Link>;
     if (item.id === 'share') return <button type="button" className={style} onClick={share}>Partager</button>;
     if (item.id === 'password') return <button type="button" className={secondary} onClick={() => setDialog('password')}>Choisir</button>;
-    if (item.id.startsWith('extra:')) {
-      const extra = missingSiteExtras(config).find((e) => `extra:${e.id}` === item.id);
-      return extra && <Link to={extraPanelPath(extra)} className={secondary}>Ajouter</Link>;
-    }
     return <Link to={firstStepPath(item.id.slice('step:'.length))} className={style}>Reprendre</Link>;
   };
 
@@ -173,21 +140,12 @@ function Eligible({ club, config, reloadConfig }: { club: Club; config: ClubConf
                     <p className={`m-0 font-semibold ${item.done ? 'text-muted-foreground line-through decoration-1' : 'text-card-foreground'}`}>
                       {item.title}{item.optional && <span className="ml-2 text-xs font-normal text-muted-foreground">facultatif</span>}
                     </p>
-                    {item.gaps?.length
-                      ? <SiteGapLinks gaps={item.gaps} lead="Il manque" className="mt-0.5 text-sm text-muted-foreground" />
-                      : <p className="m-0 mt-0.5 text-sm text-muted-foreground">{item.detail}</p>}
-                    {item.id === 'publish' && !item.done && siteReady && indexingWarning(config) && (
-                      <p className="m-0 mt-0.5 text-sm text-amber-800">{indexingWarning(config)}</p>
-                    )}
-                    {item.id === 'publish' && error && <p role="alert" className="m-0 mt-0.5 text-sm text-destructive">{error}</p>}
+                    <p className="m-0 mt-0.5 text-sm text-muted-foreground">{item.detail}</p>
                   </div>
                   {!item.done && <div className="col-start-2 flex flex-wrap gap-2 sm:col-start-3 sm:justify-end">{action(item)}</div>}
                 </li>
               ))}
             </ol>
-            <p className="m-0 border-t pt-4 text-sm text-muted-foreground">
-              <Link to="/admin/site#panneau-posters" className="font-medium text-primary underline-offset-2 hover:underline">Ajouter votre propre fond d’affiche</Link>
-            </p>
           </div>
         </section>
       )}
