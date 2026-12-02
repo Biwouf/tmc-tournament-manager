@@ -1,0 +1,22 @@
+// Modèle « Court en caméra » des prochaines rencontres par équipes (story 1080 × 1920, sans compo).
+// Logo du club adverse posé sur une pastille claire s'il est connu, repli typographique sinon.
+import type { VideoTemplate } from '../types';
+import { renderCourtFrame } from './renderFrame';
+import { buildCourtStoryParts, buildCourtTimeline, type CourtTimeline } from './timeline';
+
+const rencontresCourt: VideoTemplate<'rencontres', CourtTimeline> = {
+  id: 'rencontres-court',
+  domain: 'rencontres',
+  label: 'Court en caméra',
+  description: 'La caméra survole le court, chaque match atterrit dessus',
+  status: 'preview',
+  formats: ['story'],
+  compo: false,
+  buildTimeline: ({ matches }) => buildCourtTimeline(matches),
+  buildStoryParts: ({ matches }, maxSeconds) => buildCourtStoryParts(matches, maxSeconds),
+  // Récap de toutes les rencontres ; une seule rencontre : l'écran de fin.
+  posterTime: (tl) => (tl.recap ? tl.recap.e - 0.4 : (tl.outro.s + tl.outro.e) / 2),
+  render: renderCourtFrame,
+};
+
+export default rencontresCourt;

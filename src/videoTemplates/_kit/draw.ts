@@ -10,6 +10,9 @@ export type FrameAssets = {
   /** Logo pour fond foncé (en-tête). Absent : le logo clair est posé dans un disque blanc. */
   logoOnDark: ImageBitmap | null;
   partners: ImageBitmap[];
+  /** Images propres au sujet, décodées par URL (logos des clubs adverses des rencontres). Une URL
+   *  absente (pas d'image, ou chargement échoué) : le modèle prévoit un repli, jamais d'initiales. */
+  images?: Record<string, ImageBitmap>;
 };
 
 export const INK = '#1a1416';

@@ -1,0 +1,22 @@
+// Modèle « Broadcast TV » des prochaines rencontres par équipes (story 1080 × 1920, sans compo).
+// Logo du club adverse posé sur une pastille claire s'il est connu, repli typographique sinon.
+import type { VideoTemplate } from '../types';
+import { renderBroadcastFrame } from './renderFrame';
+import { buildBroadcastParts, buildBroadcastTimeline, type BroadcastTimeline } from './timeline';
+
+const rencontresBroadcast: VideoTemplate<'rencontres', BroadcastTimeline> = {
+  id: 'rencontres-broadcast',
+  domain: 'rencontres',
+  label: 'Broadcast TV',
+  description: 'Habillage télé : face-à-face, bandeaux, tableau des matchs',
+  status: 'preview',
+  formats: ['story'],
+  compo: false,
+  buildTimeline: ({ matches }) => buildBroadcastTimeline(matches),
+  buildStoryParts: ({ matches }, maxSeconds) => buildBroadcastParts(matches, maxSeconds),
+  // Récap de toutes les rencontres ; une seule rencontre : l'écran de fin.
+  posterTime: (tl) => (tl.recap ? tl.recap.e - 0.4 : (tl.outro.s + tl.outro.e) / 2),
+  render: renderBroadcastFrame,
+};
+
+export default rencontresBroadcast;

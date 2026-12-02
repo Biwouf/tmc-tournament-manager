@@ -7,10 +7,10 @@
 import type { TeamMatch } from '../../types';
 import { GENRE_LABELS, formatCategorie } from '../../components/teamMatches/teamMatchLabels.ts';
 import { formatHeure } from '../_kit/format.ts';
+import { dayParts, splitOpponent, type AnimOpponent } from '../_kit/rencontres.ts';
 import { STORY_MAX_SECONDS, splitStoryParts } from '../_kit/storyParts.ts';
 import { sortByRanking } from '../../../shared/tennisRankings.ts';
 
-export type AnimOpponent = { name: string; sub: string };
 export type AnimRencontre = {
   time: string;
   comp: string;
@@ -95,41 +95,6 @@ export const lineupSeconds = (players: number) => (players ? LINEUP_IN + LINEUP_
 export const partnersPanelH = (n: number) => (n > 5 ? 130 : 90) + 36;
 export const partnersPanelTop = (n: number, H = 1920) => H - 270 - partnersPanelH(n);
 const RECAP_TOP = 600, RECAP_BOTTOM = 1650, RECAP_ROW = 104, RECAP_GAP = 14, RECAP_HEAD = 64, RECAP_DAY_GAP = 10, RECAP_MIN_ROW = 80;
-
-const JOURS = ['DIMANCHE', 'LUNDI', 'MARDI', 'MERCREDI', 'JEUDI', 'VENDREDI', 'SAMEDI'];
-const MOIS = ['JANVIER', 'FÉVRIER', 'MARS', 'AVRIL', 'MAI', 'JUIN', 'JUILLET', 'AOÛT', 'SEPTEMBRE', 'OCTOBRE', 'NOVEMBRE', 'DÉCEMBRE'];
-
-const cap = (s: string) => s.charAt(0) + s.slice(1).toLocaleLowerCase('fr-FR');
-
-/** « 2026-11-01 » → jour, « 1er », mois et libellé « Dimanche 1er novembre ». */
-export function dayParts(iso: string) {
-  const [y, mo, d] = iso.split('-').map(Number);
-  const dt = new Date(y, mo - 1, d);
-  const day = JOURS[dt.getDay()], month = MOIS[mo - 1], num = d === 1 ? '1er' : String(d);
-  return { day, num, month, label: `${cap(day)} ${num} ${month.toLocaleLowerCase('fr-FR')}` };
-}
-
-// Mots qui désignent le club et non sa ville : « TENNIS CLUB », « T.C », « RACING »…
-const CLUB_WORDS = new Set(['TENNIS', 'CLUB', 'TC', 'T.C', 'T.C.', 'A.S', 'A.S.', 'ASPTT', 'ASSOCIATION', 'PADEL', 'RACING']);
-
-/**
- * Nom d'adversaire Ten'Up → gros nom (la ville) et sous-titre (le reste), comme sur l'affiche :
- * « LAUNAGUET RACING TENNIS CLUB 1 » → LAUNAGUET / RACING TENNIS CLUB 1,
- * « TENNIS CLUB GRISOLLES 1 » → GRISOLLES / TENNIS CLUB 1. Aucun mot de club : tout en gros.
- */
-export function splitOpponent(raw: string): AnimOpponent {
-  const words = raw.trim().toLocaleUpperCase('fr-FR').split(/\s+/).filter(Boolean);
-  if (words.length === 0) return { name: 'À DÉTERMINER', sub: '' };
-  const isClub = (w: string) => CLUB_WORDS.has(w);
-  let start = 0;
-  while (start < words.length && isClub(words[start])) start++;
-  let end = start;
-  while (end < words.length && !isClub(words[end])) end++;
-  // Numéro d'équipe final (« … 1 ») : il reste dans le sous-titre.
-  if (end === words.length && end - start > 1 && /^\d+$/.test(words[end - 1])) end--;
-  if (end === start) return { name: words.join(' '), sub: '' };
-  return { name: words.slice(start, end).join(' '), sub: [...words.slice(0, start), ...words.slice(end)].join(' ') };
-}
 
 /** Rencontre de l'affiche (`TeamMatch`) → données d'une carte. */
 export function toAnimRencontre(m: TeamMatch): AnimRencontre {

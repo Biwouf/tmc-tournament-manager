@@ -1,11 +1,14 @@
 // Registre des modèles vidéo : la bibliothèque proposée aux clubs, tous sujets confondus. Ajouter un
 // modèle = un dossier, une ligne ici (procédure : docs/specs/VIDEO_TEMPLATES.md §5). Import
 // statique : le worker d'export et le lecteur retrouvent un modèle par son id sans attente.
+import rencontresAffiche from './rencontres-affiche/index';
+import rencontresBroadcast from './rencontres-broadcast/index';
 import rencontresClassique from './rencontres-classique/index';
+import rencontresCourt from './rencontres-court/index';
 import tournoiClassique from './tournoi-classique/index';
 import type { VideoDomain, VideoTemplate } from './types';
 
-const TEMPLATES: VideoTemplate[] = [tournoiClassique, rencontresClassique];
+const TEMPLATES: VideoTemplate[] = [tournoiClassique, rencontresClassique, rencontresAffiche, rencontresCourt, rencontresBroadcast];
 
 /** Modèle d'un sujet quand le club n'en a pas choisi, ou que son choix n'existe plus. */
 export const DEFAULT_TEMPLATE: Record<VideoDomain, string> = {
@@ -22,6 +25,12 @@ export function templateById(id: string): VideoTemplate | undefined {
 export function getTemplate<D extends VideoDomain>(domain: D, id?: string | null): VideoTemplate<D> {
   const t = (id && TEMPLATES.find((x) => x.id === id && x.domain === domain)) || TEMPLATES.find((x) => x.id === DEFAULT_TEMPLATE[domain])!;
   return t as VideoTemplate<D>;
+}
+
+/** Modèle à présélectionner : le défaut enregistré par le club s'il existe et est proposé à ce
+ *  visiteur (un modèle `preview` ne l'est qu'au super-admin), sinon le modèle par défaut du sujet. */
+export function defaultTemplateFor(domain: VideoDomain, saved: string | null | undefined, { superAdmin = false } = {}): string {
+  return listTemplates(domain, { superAdmin }).find((t) => t.id === saved)?.id ?? DEFAULT_TEMPLATE[domain];
 }
 
 /** Modèles proposés pour un sujet, dans l'ordre du registre ; `preview` pour le super-admin seul. */

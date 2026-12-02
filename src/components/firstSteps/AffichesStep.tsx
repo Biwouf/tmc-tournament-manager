@@ -19,6 +19,7 @@ import { weekendFileDate } from '../teamMatches/weekend';
 import { SHARE_BITRATE } from '../videoExport/encodeAnimation';
 import { partSuffix } from '../videoExport/storyPublish';
 import { STORY_MAX_SECONDS, shareableStory } from '../../videoTemplates/_kit/storyParts';
+import { defaultTemplateFor } from '../../videoTemplates/registry';
 import { ExportCancelled, useRencontresVideo } from '../rencontresAnimation/useRencontresVideo';
 import type { StepProps } from './FirstStepsFlow';
 import { setPosterPreview, useMediaQuery, useStorySlot } from './posterSignal';
@@ -166,6 +167,8 @@ function Composer({ club, config, state, complete, next, entries, bg, retry, eye
     logoInverse: config.brand.logo_inverse ?? '',
     clubName: config.brand.name || club.name,
     homeName: config.brand.city || config.brand.short_name || config.brand.name || club.name,
+    // Modèle par défaut du club, s'il est proposé à tous (pas de modèle `preview` ici).
+    templateId: defaultTemplateFor('rencontres', config.videos.defaults.rencontres),
   });
   const { template } = video;
   const story = useMemo(() => {

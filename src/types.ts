@@ -117,6 +117,9 @@ export interface TeamMatch {
   time: string;              // "HH:MM"
   /** Compo de la rencontre, pour la story « Prochaines rencontres » ; absente si non chargée. */
   compo?: TeamMatchPlayer[];
+  /** URL publique du logo du club adverse (Supabase Storage, issu de `logo_path` du payload des
+   *  rencontres). Absent ou null : les modèles vidéo passent en typographie (pas de logo inventé). */
+  opponentLogo?: string | null;
 }
 
 export interface TeamMatchPlayer {

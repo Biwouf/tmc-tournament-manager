@@ -5,10 +5,12 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useClub } from '../../contexts/ClubContext';
 import { formatDateLabel } from '../../videoTemplates/_kit/format';
-import { getTemplate } from '../../videoTemplates/registry';
+import { DEFAULT_TEMPLATE } from '../../videoTemplates/registry';
 import type { ProgrammeMatch, VideoFormat } from '../../videoTemplates/types';
 import { confirmStories, describeParts, partSuffix, publishLabel, sendStories, useCanPublishStory, type StoryResult } from '../videoExport/storyPublish';
+import { useTemplateChoice } from '../videoExport/useTemplateChoice';
 import { ExportCancelled, useVideoExport } from '../videoExport/useVideoExport';
+import VideoTemplatePicker from '../videoExport/VideoTemplatePicker';
 
 type Props = {
   ready: boolean;
@@ -27,6 +29,8 @@ type Props = {
   /** Incrémenté par la page pour lancer l'export dès que la section est prête
    *  (case « Générer aussi la vidéo » du bouton de l'affiche). */
   exportRequest: number;
+  /** Modèle par défaut du club (`config.videos.defaults.tournoi`). */
+  defaultTemplateId?: string | null;
 };
 
 const FORMATS: { value: VideoFormat; label: string }[] = [
@@ -36,10 +40,13 @@ const FORMATS: { value: VideoFormat; label: string }[] = [
 const PREVIEW_H = 560;
 
 export default function ProgrammeAnimationSection({
-  ready, matches, date, highlightedClub, partnerLogos, color, logo, logoInverse, clubName, clubSlug, defaultTitle, exportRequest,
+  ready, matches, date, highlightedClub, partnerLogos, color, logo, logoInverse, clubName, clubSlug, defaultTitle, exportRequest, defaultTemplateId,
 }: Props) {
-  const template = getTemplate('tournoi');
-  const [format, setFormat] = useState<VideoFormat>('story');
+  const choice = useTemplateChoice('tournoi', defaultTemplateId);
+  const { template } = choice;
+  const [wantedFormat, setFormat] = useState<VideoFormat>('story');
+  // Un format que le modèle ne propose pas retombe sur son premier format.
+  const format = template.formats.includes(wantedFormat) ? wantedFormat : template.formats[0];
   // Titre prérempli par l'événement choisi sur la page, tant que l'admin ne l'a pas modifié.
   const [editedTitle, setTitle] = useState<string | null>(null);
   const title = editedTitle ?? defaultTitle;
@@ -90,12 +97,17 @@ export default function ProgrammeAnimationSection({
     template.render(g, tl, T, palette, texts, assets);
   }, [T, template, tl, palette, texts, assets, fontsReady, previewW]);
 
-  const handleExport = () => video.download(`programme-${clubSlug}-${date}-${format}`);
+  const handleExport = () => {
+    choice.remember();
+    const suffix = template.id === DEFAULT_TEMPLATE.tournoi ? '' : `-${template.id.replace(/^tournoi-/, '')}`;
+    void video.download(`programme-${clubSlug}-${date}-${format}${suffix}`);
+  };
 
   async function handlePublishStory() {
     if (!assets || !fontsReady || !clubId) return;
     const n = storyParts.length;
     if (!confirmStories(n)) return;
+    choice.remember();
     video.setExportError('');
     setStoryResult(null);
     await video.run(async () => {
@@ -152,10 +164,16 @@ export default function ProgrammeAnimationSection({
     <div ref={rootRef} className="rounded-xl border border-border bg-card p-6 space-y-4">
       <h2 className="text-lg leading-7 font-semibold tracking-tight text-foreground">Animation vidéo</h2>
 
+      {choice.templates.length > 1 && (
+        <VideoTemplatePicker templates={choice.templates} value={template.id} disabled={exporting}
+          onChange={(id) => { choice.setTemplateId(id); setT(0); }} draw={video.thumbs.draw} timelineOf={video.thumbs.timelineOf} />
+      )}
+
       <div className="flex flex-wrap gap-6">
+        {template.formats.length > 1 && (
         <fieldset className="space-y-1">
           <legend className="text-sm font-medium">Format</legend>
-          {FORMATS.map((f) => (
+          {FORMATS.filter((f) => template.formats.includes(f.value)).map((f) => (
             <label key={f.value} className="flex items-center gap-2 text-sm">
               <input type="radio" name="animation-format" value={f.value} checked={format === f.value} disabled={exporting}
                 onChange={() => { setFormat(f.value); setT(0); }} />
@@ -163,6 +181,7 @@ export default function ProgrammeAnimationSection({
             </label>
           ))}
         </fieldset>
+        )}
         <label className="block min-w-64 flex-1 text-sm font-medium">
           Titre
           <input value={title} onChange={(e) => setTitle(e.target.value)} disabled={exporting} maxLength={40} placeholder="Ex. Tournoi d’automne"
