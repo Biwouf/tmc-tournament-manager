@@ -30,7 +30,7 @@ test('admin edits a competition and reviews Tenup prefill before any write; crea
     if(!writeError)competitions=[{id:'competition-1',...payload,terminee:false}];
     resolve({error:writeError});
    }catch(err){reject(err)}}};return chain;
- },functions:{invoke:async(name,options)=>{previews.push({name,...options});return networkError?{data:null,error:{context:Response.json({error:'Ten’Up indisponible.'},{status:502})}}:{data:{url,nom:'Challenge féminin',format:'3S1D2',singles_set3_format:'normal',warnings:[]},error:null}}}};
+ },functions:{invoke:async(name,options)=>{previews.push({name,...options});return networkError?{data:null,error:{context:Response.json({error:'Ten’Up indisponible.'},{status:502})}}:{data:{url,nom:'Challenge féminin',format:'3S1D2',singles_set3_format:'normal',singles_set_games:4,doubles_set_games:3,warnings:[]},error:null}}}};
  const Page=(await import(out.href)).default;
  const root=createRoot(document.getElementById('root'));
  const button=text=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim()===text);
@@ -42,7 +42,8 @@ test('admin edits a competition and reviews Tenup prefill before any write; crea
   const edit=()=>click([...document.querySelectorAll('button')].filter(b=>b.textContent.trim()==='Modifier').at(-1));
   await edit();await change('competition-name','');await click(button('Enregistrer'));assert.equal(writes.length,0);assert.match(document.querySelector('[role=alert]').textContent,/nom/);
   await change('competition-name','  Championnat libre  ');await change('singles-set3-format','normal');await click(button('Enregistrer'));
-  assert.equal(writes.length,1);assert.equal(writes[0].payload.nom,'Championnat libre');assert.equal(writes[0].payload.tenup_url,null);
+  assert.equal(writes.length,1);assert.equal(writes[0].payload.nom,'Championnat libre');
+  assert.equal(writes[0].payload.singles_set_games,6,'existing competitions keep 6 games');assert.equal(writes[0].payload.doubles_set_games,6);assert.equal(writes[0].payload.tenup_url,null);
   await edit();assert.equal(document.getElementById('competition-name').value,'Championnat libre');await click(button('Annuler'));
   await edit();await change('competition-tenup-url',url);await click(button('Préremplir depuis Ten’Up'));
   assert.equal(writes.length,1,'prefill never writes');assert.equal(previews[0].body.kind,'competition');
@@ -52,6 +53,7 @@ test('admin edits a competition and reviews Tenup prefill before any write; crea
   writeError={code:'23505',message:'duplicate'};await click(button('Enregistrer'));assert.match(document.querySelector('[role=alert]').textContent,/déjà associé/);
   writeError=null;let release;pendingWrite=new Promise(r=>{release=r});await click(button('Enregistrer'));assert.equal(button('Enregistrement…').disabled,true);
   await act(async()=>release());pendingWrite=null;assert.equal(document.querySelector('[role=dialog]'),null);assert.equal(writes.at(-1).payload.tenup_url,url);
+  assert.equal(writes.at(-1).payload.singles_set_games,4);assert.equal(writes.at(-1).payload.doubles_set_games,3);
   await edit();await change('competition-tenup-url','https://evil.test');await click(button('Préremplir depuis Ten’Up'));assert.equal(previews.length,1,'invalid links are rejected locally');
   await change('competition-tenup-url',url);networkError=true;await click(button('Préremplir depuis Ten’Up'));assert.match(document.querySelector('[role=alert]').textContent,/indisponible/);
   await change('competition-tenup-url','');await change('competition-name','Saisie manuelle après erreur');await click(button('Enregistrer'));assert.equal(writes.at(-1).payload.nom,'Saisie manuelle après erreur');

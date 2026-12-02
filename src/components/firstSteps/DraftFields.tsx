@@ -1,8 +1,8 @@
-import type { LiveSet3Format, TeamFormat, TeamGenre } from '../../types';
-import { FORMAT_LABELS, GENRE_LABELS, GENRES_BY_TYPE } from '../teamMatches/teamMatchLabels';
+import type { LiveSet3Format, SetGames, TeamFormat, TeamGenre } from '../../types';
+import { FORMAT_LABELS, GENRE_LABELS, GENRES_BY_TYPE, SET_GAMES, SET_GAMES_LABELS } from '../teamMatches/teamMatchLabels';
 import type { CompetitionDraft, missingFields } from '../teamMatches/teamImport';
 
-// Les champs d'une compétition que TEN'UP n'a pas permis de déduire (genre, format, 3e set), demandés
+// Les champs d'une compétition que TEN'UP n'a pas permis de déduire (genre, format, 3e set, jeux par set), demandés
 // en ligne avant toute création. Partagé par l'import d'une poule et l'import du club (S6, S6b).
 export default function DraftFields({ draft, asked, onChange }: {
   draft: CompetitionDraft;
@@ -40,5 +40,13 @@ export default function DraftFields({ draft, asked, onChange }: {
         </div>
       </fieldset>
     )}
+    {(['singles_set_games', 'doubles_set_games'] as const).filter((key) => asked.includes(key)).map((key) => (
+      <label key={key} className="fs-label">{key === 'singles_set_games' ? 'Jeux par set des simples' : 'Jeux par set des doubles'}
+        <select className="fs-input" value={draft[key] ?? ''} onChange={(e) => onChange({ ...draft, [key]: (Number(e.target.value) || null) as SetGames | null })}>
+          <option value="">Choisir…</option>
+          {SET_GAMES.map((g) => <option key={g} value={g}>{SET_GAMES_LABELS[g]}</option>)}
+        </select>
+      </label>
+    ))}
   </>;
 }

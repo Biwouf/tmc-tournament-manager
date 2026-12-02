@@ -198,15 +198,23 @@ Deno.serve(async req => {
       const raw = await response.text();
       if (raw.length > 10_000) return failed(502, 'Fiche du championnat Ten’Up illisible.');
       const payload = JSON.parse(raw);
+      // Jeux par set (3, 4 ou 6 ; null = à renseigner). Un worker antérieur aux sets courts
+      // ne les envoie pas : il ne reconnaît que des sets à 6 jeux.
+      if (payload && typeof payload === 'object') {
+        payload.singles_set_games ??= 6;
+        payload.doubles_set_games ??= 6;
+      }
       if (!payload || typeof payload.nom !== 'string' || !payload.nom.trim() || payload.nom.length > 160 ||
           ![null, '2S1D', '2S1D2', '3S1D', '3S1D2', '4S1D2', '4S2D'].includes(payload.format) ||
           ![null, 'normal', 'super_tiebreak'].includes(payload.singles_set3_format) ||
+          ![null, 3, 4, 6].includes(payload.singles_set_games) || ![null, 3, 4, 6].includes(payload.doubles_set_games) ||
           !Array.isArray(payload.warnings) || payload.warnings.length > 10 ||
           payload.warnings.some((warning: unknown) => typeof warning !== 'string' || warning.length > 500)) {
         return failed(502, 'Fiche du championnat Ten’Up illisible.');
       }
       // Editable draft only: no privileged write, no teams/calendar/results created.
-      return json(200, { url, nom: payload.nom.trim(), format: payload.format, singles_set3_format: payload.singles_set3_format, warnings: payload.warnings });
+      return json(200, { url, nom: payload.nom.trim(), format: payload.format, singles_set3_format: payload.singles_set3_format,
+        singles_set_games: payload.singles_set_games, doubles_set_games: payload.doubles_set_games, warnings: payload.warnings });
     }
     if (body.kind !== undefined && body.kind !== 'rencontre') return json(400, { error: 'Requête invalide.' });
     if (!uuid.test(body.club_id) || !uuid.test(body.rencontre_id) || typeof body.url !== 'string') return json(400, { error: 'Requête invalide.' });

@@ -38,7 +38,8 @@ et rend les tableaux à élimination directe (`{ phases: [{ id, nom, tours, renc
 équipes `null` tant que le tour n’est pas tiré). Les feuilles de ces rencontres n’ont pas de
 segment `/poule/` et sont acceptées par `kind: 'rencontre'`.
 Le worker lit la fiche publique du championnat (nom, composition, points par match,
-règles des sets), sans importer les équipes, le calendrier ou les résultats.
+règles des sets, jeux par set : 6, ou 4 / 3 pour les sets courts des jeunes depuis le 02/12/2026),
+sans importer les équipes, le calendrier ou les résultats.
 La fonction Supabase conserve le lien original avec ses filtres de poule, mais
 transmet au worker le lien du championnat sans filtres. Les paramètres non reconnus
 restent à choisir manuellement dans le formulaire avant enregistrement.

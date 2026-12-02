@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
-import type { LiveSet3Format, TeamEquipe, TeamFormat, TeamGenre, TeamSaison } from '../../types';
+import type { LiveSet3Format, SetGames, TeamEquipe, TeamFormat, TeamGenre, TeamSaison } from '../../types';
 import Modal from '../dashboard/Modal';
-import { FORMAT_LABELS, GENRE_LABELS, GENRES_BY_TYPE } from './teamMatchLabels';
+import { FORMAT_LABELS, GENRE_LABELS, GENRES_BY_TYPE, SET_GAMES, SET_GAMES_LABELS } from './teamMatchLabels';
 import { errorMessage, missingFields, refreshOpponentLogos, seasonCompetitions, type CompetitionDraft } from './teamImport';
 import {
   groupClubTeams, importClubTeams, newClubTeams, prepareClubCompetitions,
@@ -350,6 +350,14 @@ function MissingFields({ draft, asked, onChange }: {
           </select>
         </label>
       )}
+      {(['singles_set_games', 'doubles_set_games'] as const).filter((key) => asked.includes(key)).map((key) => (
+        <label key={key} className="block text-sm font-medium">{key === 'singles_set_games' ? 'Jeux par set des simples' : 'Jeux par set des doubles'}
+          <select value={draft[key] ?? ''} onChange={(e) => onChange({ ...draft, [key]: (Number(e.target.value) || null) as SetGames | null })} className={FIELD}>
+            <option value="">À renseigner</option>
+            {SET_GAMES.map((g) => <option key={g} value={g}>{SET_GAMES_LABELS[g]}</option>)}
+          </select>
+        </label>
+      ))}
     </div>
   );
 }

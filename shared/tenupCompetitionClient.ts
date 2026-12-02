@@ -4,6 +4,10 @@ export interface TenupCompetitionPreview {
   nom: string;
   format: '2S1D' | '2S1D2' | '3S1D' | '3S1D2' | '4S1D2' | '4S2D' | null;
   singles_set3_format: 'normal' | 'super_tiebreak' | null;
+  /** Jeux par set (sets courts des jeunes : 3 ou 4) ; null = règle non reconnue ; absent avant
+   *  le déploiement de `tenup-sync` qui les transmet. */
+  singles_set_games?: 3 | 4 | 6 | null;
+  doubles_set_games?: 3 | 4 | 6 | null;
   warnings: string[];
 }
 interface Client {
