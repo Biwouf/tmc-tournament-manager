@@ -82,10 +82,21 @@ export const CATEGORIES_BY_TYPE: Record<TeamType, string[]> = {
   jeunes: ['17/18 ans', '15/16 ans', '13/14 ans', '11/12 ans'],
 };
 
+/** Tranche d'âge jeunes suivie de « ans » (« 8/10 ans », « 7-10 ans ») : de 5 à 18 ans, 3 ans d'écart au plus. */
+function youthRange(text: string): string | null {
+  const m = /(?:^|[^0-9])(\d{1,2})\s*[/-]\s*(\d{1,2})\s*ans\b/i.exec(text);
+  if (!m) return null;
+  const [from, to] = [Number(m[1]), Number(m[2])];
+  return from >= 5 && to <= 18 && to > from && to - from <= 3 ? `${from}/${to} ans` : null;
+}
+
 /** Catégorie déduite du nom Ten'Up (ex. "GAN 70 MESSIEURS" → "+70 ans") ; null si rien de sûr. */
 export function inferCategorie(nom: string): string | null {
   const jeunes = /\b(11|13|15|17)\s*[/-]\s*(12|14|16|18)\b/.exec(nom);
   if (jeunes && Number(jeunes[2]) === Number(jeunes[1]) + 1) return `${jeunes[1]}/${jeunes[2]} ans`;
+  // Tranches des plus jeunes, sur plusieurs années (« 8/10 ans Orange », badge « 7/10 ans »).
+  const tranche = youthRange(nom);
+  if (tranche) return tranche;
   const veterans = /(?:^|[^0-9])\+?\s?(35|45|55|60|65|70|75|80|85)(?![0-9])/.exec(nom);
   if (veterans) return `+${veterans[1]} ans`;
   if (/\bseniors?\b/i.test(nom)) return 'Seniors';
@@ -100,7 +111,7 @@ export function seasonLabel(date: Date): string {
 
 /** Type déduit d'une catégorie : `jeunes` pour les tranches d'âge jeunes, sinon `adultes`. */
 export function inferType(categorie: string): TeamType {
-  return CATEGORIES_BY_TYPE.jeunes.includes(categorie) ? 'jeunes' : 'adultes';
+  return CATEGORIES_BY_TYPE.jeunes.includes(categorie) || youthRange(categorie) === categorie ? 'jeunes' : 'adultes';
 }
 
 // Mots du nom Ten'Up (sans accents, minuscules) → genre, par type. Un mot d'un genre que le type
