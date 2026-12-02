@@ -36,11 +36,12 @@ export function removeMemberAvatar(clubId: string, userId: string, reason: Avata
 
 /**
  * URLs signées (1 h) des photos de la liste, en un seul appel, avec la session de l'admin : la
- * règle de lecture du bucket s'applique (photo d'un mineur : absente de la `Map`).
+ * règle de lecture du bucket s'applique (photo d'un mineur : absente de la `Map`). `size` : fichier
+ * de 128 px (listes) ou de 512 px (story vidéo des rencontres).
  */
-export async function signMemberAvatars(paths: string[]): Promise<Map<string, string>> {
+export async function signMemberAvatars(paths: string[], size: 128 | 512 = 128): Promise<Map<string, string>> {
   if (!paths.length) return new Map();
-  const { data, error } = await supabase.storage.from('avatars').createSignedUrls(paths.map(path => `${path}-128`), 3600);
+  const { data, error } = await supabase.storage.from('avatars').createSignedUrls(paths.map(path => `${path}-${size}`), 3600);
   if (error || !data) return new Map();
   return new Map(data.flatMap(item => (item.signedUrl && !item.error && item.path ? [[item.path.slice(0, -4), item.signedUrl] as const] : [])));
 }

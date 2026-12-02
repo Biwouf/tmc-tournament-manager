@@ -26,6 +26,7 @@ import ActuForm from './components/ActuForm';
 import MembersPage from './pages/MembersPage';
 import SiteConfigPage from './pages/SiteConfigPage';
 import SiteGroupPage from './pages/SiteGroupPage';
+import SiteVerificationPage from './pages/SiteVerificationPage';
 import SocialAccountsPage from './pages/SocialAccountsPage';
 import ContactMessagesPage from './pages/ContactMessagesPage';
 import AcceptInvitePage from './pages/AcceptInvitePage';
@@ -198,6 +199,7 @@ function GuardedRoutes({ user }: { user: User | null }) {
           <Route path="/admin/site/accueil" element={auth(adminOnly(<SiteGroupPage key="home" screen="home" />))} />
           <Route path="/admin/site/tarifs" element={auth(adminOnly(<SiteGroupPage key="pricing" screen="pricing" />))} />
           <Route path="/admin/site/partenaires" element={auth(adminOnly(<SiteGroupPage key="partners" screen="partners" />))} />
+          <Route path="/admin/site/verification" element={auth(adminOnly(<SiteVerificationPage />))} />
           <Route path="/admin/social" element={auth(adminOnly(<SocialAccountsPage />))} />
           <Route path="/admin/messages" element={auth(adminOnly(<ContactMessagesPage />))} />
           {/* PR5-bis — l'écran Membres absorbe l'ancienne page d'invitation ; l'URL est

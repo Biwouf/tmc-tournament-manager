@@ -53,6 +53,7 @@ const supabase = {
   async rpc(name, args) {
     log.push(['rpc', name, args]);
     if (rpcError) return { data: null, error: { message: rpcError } };
+    if (name === 'club_tenup_site_state') return { data: { available: true, tenup_club_id: db.clubs[0].tenup_club_id ?? null }, error: null };
     db.clubs.find(c => c.id === args.p_club).site_published = args.p_published;
     return { data: args.p_published, error: null };
   },
@@ -161,21 +162,22 @@ test('trial banner: days left in Paris calendar days, accent from J-7, J0 messag
 test('checklist states, order and counter; password optional and out of the counter', () => {
   let items = lib.checklistItems(facts());
   // Onboarding P0 (§3.7) : partager l'app d'abord.
-  assert.deepEqual(ids(items), ['share', 'site', 'publish', 'team', 'extra:president_quote', 'extra:partners', 'extra:stats', 'password']);
-  assert.equal(items.filter(i => i.id.startsWith('extra:')).every(i => i.optional), true, 'S8b-bis reminders are out of the counter');
-  assert.match(items[1].detail, /Il manque : la page d’accueil, les tarifs, l’adresse et un moyen de vous joindre\./);
-  assert.deepEqual(items[1].gaps, ['accueil', 'tarifs', 'adresse', 'téléphone ou e-mail']);
-  assert.equal(items[2].title, 'Ouvrir votre site à Google');
-  assert.match(items[2].detail, /déjà en ligne pour qui a le lien/, 'the site is online before Google sees it');
-  assert.deepEqual(lib.checklistProgress(items), { done: 0, total: 4 });
+  // Brief fin d'onboarding, commit 3 (D2) : 3 lignes comptées + le mot de passe facultatif.
+  assert.deepEqual(ids(items), ['share', 'site', 'team', 'password']);
+  assert.equal(items[1].title, 'Relire votre site, puis l’ouvrir à Google');
+  assert.equal(items[1].detail, '3 vérifications · 2 minutes');
+  assert.equal(lib.checklistItems(facts({}, { tenupPrefilled: true }))[1].detail, '3 vérifications · 2 minutes · déjà prérempli depuis Ten’Up');
+  assert.deepEqual(lib.checklistProgress(items), { done: 0, total: 3 });
+  // Site complet mais pas ouvert à Google : la ligne n'est pas faite.
+  assert.equal(lib.checklistItems(facts(COMPLETE))[1].done, false);
   items = lib.checklistItems(facts({ ...COMPLETE, onboarding: { app_shared_at: '2026-11-14' } }, { sitePublished: true, team: true, passwordSet: false }));
-  assert.deepEqual(items.map(i => i.done), [true, true, true, true, false, false, false, false]);
-  assert.deepEqual(lib.checklistProgress(items), { done: 4, total: 4 });
+  assert.deepEqual(items.map(i => i.done), [true, true, true, false]);
+  assert.deepEqual(lib.checklistProgress(items), { done: 3, total: 3 });
   assert.equal(lib.checklistComplete(items), true, 'the optional password does not hold the card');
   // Liste des membres pas encore lue : à faire.
   assert.equal(lib.checklistItems(facts({}, { team: null })).find(i => i.id === 'team').done, false);
   // Compte qui n'est pas né du tunnel : pas d'élément mot de passe.
-  assert.deepEqual(ids(lib.checklistItems(facts({}, { passwordSet: null }))), ['share', 'site', 'publish', 'team', 'extra:president_quote', 'extra:partners', 'extra:stats']);
+  assert.deepEqual(ids(lib.checklistItems(facts({}, { passwordSet: null }))), ['share', 'site', 'team']);
   assert.equal(lib.passwordState({ app_metadata: { created_via: 'club_signup' }, user_metadata: {} }), false);
   assert.equal(lib.passwordState({ app_metadata: { created_via: 'club_signup' }, user_metadata: { password_set: true } }), true);
   assert.equal(lib.passwordState({ app_metadata: {}, user_metadata: {} }), null);
@@ -191,13 +193,13 @@ test('postponed steps: reminded once the course is left, kept and ticked when re
   assert.deepEqual(steps({ completed_steps: ['actu'], skipped_steps: ['equipes'] }), [], 'course not left yet');
   assert.deepEqual(steps({ completed_steps: ['actu'], skipped_steps: ['equipes'], finished_at: 'x' }), ['step:equipes', 'step:affiches']);
   assert.deepEqual(steps({ completed_steps: [], postponed_at: 'x' }), ['step:equipes', 'step:affiches', 'step:actu']);
-  // Ordre §3.7 : partage, équipes, affiche, site, publication, bureau, première actu.
-  assert.deepEqual(ids(lib.checklistItems(facts({ onboarding: { completed_steps: [], postponed_at: 'x' } }, { passwordSet: null }))).filter(id => !id.startsWith('extra:')),
-    ['share', 'step:equipes', 'step:affiches', 'site', 'publish', 'team', 'step:actu']);
+  // Ordre §3.7 : partage, équipes, affiche, site (relire puis ouvrir), bureau, première actu.
+  assert.deepEqual(ids(lib.checklistItems(facts({ onboarding: { completed_steps: [], postponed_at: 'x' } }, { passwordSet: null }))),
+    ['share', 'step:equipes', 'step:affiches', 'site', 'team', 'step:actu']);
   assert.deepEqual(steps({ completed_steps: ['actu', 'equipes', 'affiches'], finished_at: 'x' }), []);
   const items = lib.checklistItems(facts({ onboarding: { completed_steps: ['actu', 'equipes'], resumed_steps: ['equipes'], finished_at: 'x' } }, { passwordSet: null }));
   assert.deepEqual(items.filter(i => i.id.startsWith('step:')).map(i => [i.id, i.done]), [['step:equipes', true], ['step:affiches', false]]);
-  assert.deepEqual(lib.checklistProgress(items), { done: 1, total: 6 });
+  assert.deepEqual(lib.checklistProgress(items), { done: 1, total: 5 });
 });
 
 test('completing a step after leaving the course records it as resumed; not before', async () => {
@@ -227,19 +229,17 @@ test('trial club, first steps finished: banner, real states, actions lead to the
   const unmount = await mountHome();
   assert.match(text(), /Essai · 20 jours restants/);
   assert.match(text(), /Pour finir d’installer le club/);
-  assert.equal(document.querySelector('[aria-live="polite"]').textContent, '0 / 4 éléments faits');
-  assert.match(text(), /Il manque la page d’accueil, les tarifs, l’adresse et un moyen de vous joindre\./);
-  // Brief fin d'onboarding : chaque manque mène à l'écran qui le comble.
-  const gapLinks = Object.fromEntries([...document.querySelectorAll('#checklist-items li a')].map(a => [a.textContent, a.getAttribute('href')]));
-  assert.equal(gapLinks['la page d’accueil'], '/admin/site/accueil');
-  assert.equal(gapLinks['les tarifs'], '/admin/site/tarifs');
-  assert.equal(gapLinks['l’adresse'], '/admin/site#panneau-contact');
-  assert.equal(gapLinks['un moyen de vous joindre'], '/admin/site#panneau-contact');
-  assert.equal(buttonNamed('Ouvrir à Google'), undefined, 'no greyed button while the site is incomplete');
-  assert.equal(buttonNamed('Publier le site'), undefined);
-  assert.equal([...document.querySelectorAll('a')].find(a => a.textContent === 'Compléter').getAttribute('href'), '/admin/site');
+  assert.equal(document.querySelector('[aria-live="polite"]').textContent, '0 / 3 éléments faits');
+  assert.equal(document.querySelectorAll('#checklist-items li').length, 4, 'three counted lines and the optional password');
+  // Commit 3 : une seule ligne pour le site, « Relire » vers l'écran de vérification ; plus
+  // d'« Ouvrir à Google » ici, plus d'extras ni de lien « fond d'affiche ».
+  assert.match(text(), /Relire votre site, puis l’ouvrir à Google/);
+  assert.match(text(), /3 vérifications · 2 minutes/);
+  assert.doesNotMatch(text(), /prérempli depuis Ten’Up/, 'no Ten’Up id: not prefilled');
+  assert.equal([...document.querySelectorAll('a')].find(a => a.textContent === 'Relire').getAttribute('href'), '/admin/site/verification');
+  assert.equal(buttonNamed('Ouvrir à Google'), undefined);
+  assert.doesNotMatch(text(), /Le mot du président·e|Vos partenaires|Vos chiffres clés|propre fond/);
   assert.equal([...document.querySelectorAll('a')].find(a => a.textContent === 'Inviter').getAttribute('href'), '/admin/members');
-  assert.equal([...document.querySelectorAll('a')].find(a => /propre fond/.test(a.textContent)).getAttribute('href'), '/admin/site#panneau-posters');
   assert.ok(log.some(l => l[0] === 'invoke' && l[1] === 'club-members'), 'an adherent who joined is not the board');
   // Repliable, préférence mémorisée.
   await click('Replier');
@@ -256,30 +256,23 @@ test('trial club, first steps finished: banner, real states, actions lead to the
   // Onboarding P0 : événement interne au premier partage, sans propriété.
   assert.deepEqual(log.filter(l => l[0] === 'rpc' && l[1] === 'onboarding_event_log').map(l => [l[2].p_name, l[2].p_props]), [['app_shared', {}]]);
   await click('Fermer');
-  assert.equal(document.querySelector('[aria-live="polite"]').textContent, '1 / 4 éléments faits');
+  assert.equal(document.querySelector('[aria-live="polite"]').textContent, '1 / 3 éléments faits');
   await unmount();
 });
 
-test('open to Google: one click, no confirmation, RPC, then the item is done; the card leaves when everything is done', async () => {
+test('commit 3 — the site line is done once the site is open to Google; then the card leaves', async () => {
   reset({ config: { ...COMPLETE, onboarding: { completed_steps: ['actu', 'equipes', 'affiches'], finished_at: 'x', app_shared_at: 'x' } } });
+  db.clubs[0].tenup_club_id = '60820110';
   members.push({ user_id: 'u2', role: 'admin', status: 'active' });
   let unmount = await mountHome();
-  assert.equal(document.querySelector('[aria-live="polite"]').textContent, '3 / 4 éléments faits');
-  assert.match(text(), /Vous pourrez le refermer à tout moment/);
-  rpcError = 'Réservé aux administrateurs du club.';
-  await click('Ouvrir à Google');
-  assert.equal(document.querySelector('[role="dialog"]'), null, 'no confirmation window');
-  assert.match(document.querySelector('[role="alert"]').textContent, /Réservé/);
-  rpcError = null;
-  await click('Ouvrir à Google');
-  assert.deepEqual(log.filter(l => l[1] === 'club_set_site_published').at(-1)[2], { p_club: 'c1', p_published: true });
-  assert.doesNotMatch(text(), /Pour finir/, 'only the optional password was left');
-  assert.notEqual(document.activeElement, document.body, 'the focus is not lost when the card leaves');
-  assert.match(text(), /Essai · 20 jours restants/, 'the banner stays');
+  assert.equal(document.querySelector('[aria-live="polite"]').textContent, '2 / 3 éléments faits', 'a complete site is not done until it is open');
+  assert.match(text(), /3 vérifications · 2 minutes · déjà prérempli depuis Ten’Up/);
+  assert.equal(log.some(l => l[1] === 'club_set_site_published'), false, 'never opened from the dashboard');
   await unmount();
-  // Rechargement : publié lu sur `clubs`.
+  db.clubs[0].site_published = true;
   unmount = await mountHome();
-  assert.doesNotMatch(text(), /Pour finir/);
+  assert.doesNotMatch(text(), /Pour finir/, 'only the optional password was left');
+  assert.match(text(), /Essai · 20 jours restants/, 'the banner stays');
   await unmount();
 });
 
@@ -326,29 +319,3 @@ test('a postponed step reopens from the checklist; the page refuses a done step 
 });
 
 // ── Revue PR #301 : focus, double clic, lien d'aperçu, référencement coupé ───────────────────
-test('open to Google from the checklist: one RPC for a double click, focus on the next action, preview link', async () => {
-  reset({ config: { ...COMPLETE, onboarding: { completed_steps: ['actu', 'equipes', 'affiches'], finished_at: 'x', app_shared_at: 'x' } } });
-  const unmount = await mountHome();
-  const preview = [...document.querySelectorAll('#checklist-items a')].find(a => a.textContent.startsWith('Voir mon site'));
-  assert.equal(preview.getAttribute('href'), 'https://tc-alpha.feelike.pro');
-  assert.equal(preview.getAttribute('target'), '_blank');
-  assert.match(preview.textContent, /\(nouvel onglet\)/);
-  const open = buttonNamed('Ouvrir à Google');
-  assert.equal(open.disabled, false);
-  open.focus();
-  await act(async () => { open.click(); open.click(); });
-  await flush();
-  assert.equal(log.filter(l => l[1] === 'club_set_site_published').length, 1, 'one call for a double click');
-  // La ligne est faite, son bouton a disparu : le focus va au bouton de la ligne suivante.
-  assert.equal(document.activeElement.textContent, 'Inviter');
-  await unmount();
-});
-
-test('checklist with indexing off: no promise, the warning instead', async () => {
-  reset({ config: { ...COMPLETE, settings: { search_indexing: false }, onboarding: { completed_steps: ['actu', 'equipes', 'affiches'], finished_at: 'x' } } });
-  const unmount = await mountHome();
-  assert.doesNotMatch(text(), /apparaîtra dans les résultats/);
-  assert.match(text(), /Le référencement est désactivé dans « Affichage des sections »/);
-  assert.ok(buttonNamed('Ouvrir à Google'), 'it can still be opened');
-  await unmount();
-});

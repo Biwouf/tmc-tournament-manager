@@ -397,6 +397,8 @@ const onboardingSchema = z.object({
   resumed_steps: z.array(z.string()).catch([]),
   /** « Partager l'app » de la checklist (S8) : lien copié ou QR affiché. */
   app_shared_at: optionalText,
+  /** Cartes confirmées sur « Votre site en 3 vérifications » (contact, home, pricing). */
+  site_reviewed: z.array(z.string()).catch([]),
 });
 export type OnboardingState = z.infer<typeof onboardingSchema>;
 

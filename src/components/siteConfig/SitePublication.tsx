@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { siteGaps } from '../../../shared/siteReadiness.mjs';
 import type { Club } from '../../contexts/ClubContext';
 import { useSitePublication } from '../../hooks/useSitePublication';
@@ -56,6 +57,12 @@ export default function SitePublication({ club, config }: { club: Club; config: 
           </div>
         </div>
         {error && <p role="alert" className="m-0 mt-1 text-sm text-destructive">{error}</p>}
+        {/* Fin d'onboarding, commit 2 : le parcours guidé, tant que le site n'est pas ouvert à Google. */}
+        {!published && club.created_via === 'self_serve' && (
+          <Link to="/admin/site/verification" className="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-2 hover:underline">
+            Vérifier votre site en 3 points
+          </Link>
+        )}
       </div>
       <a href={`https://${clubSiteHost(club.slug)}`} target="_blank" rel="noopener noreferrer" className={`${button} inline-flex items-center border border-border bg-card text-card-foreground hover:bg-muted`}>
         Voir mon site<span className="sr-only"> (nouvel onglet)</span><span aria-hidden> ↗</span>

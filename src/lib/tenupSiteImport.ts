@@ -52,7 +52,23 @@ export type ReviewItem = {
   disabled?: boolean;
   /** Modifiable sur place : un texte, ou le nom et le prix d'un tarif. */
   editable?: 'text' | 'offer';
+  /** Carte d'accueil qui suit une ligne de terrains (même groupe Ten'Up) : masquée, cochée comme elle. */
+  follows?: string;
 };
+
+/** Fin d'onboarding, commit 2 : ce que « Votre site en 3 vérifications » relit, le reste ailleurs. */
+export type ReviewPart = 'contact' | 'home' | 'pricing' | 'rest';
+export function reviewPart(item: Pick<ReviewItem, 'group' | 'field'>): ReviewPart {
+  if (item.group === 'contact' || item.group === 'pricing') return item.group;
+  if (item.group === 'home' && (item.field === 'hero_image' || item.field === 'hero_title')) return 'home';
+  return 'rest';
+}
+
+/** Image déjà copiée depuis Ten'Up : par `tenup-site` (`-tenup-`) ou à l'inscription (`-logo`, `-hero-image`,
+ * variantes `config/logo/`). Une nouvelle copie Ten'Up ne la « remplace » pas : la ligne disparaît. */
+export function isTenupImage(url: string): boolean {
+  return /\/config\/(\d+-tenup-[\w-]+|\d+-(logo|hero-image)|logo\/\d+-[\w-]+)\.(png|jpe?g|webp)$/.test(url);
+}
 
 const spec = (key: ReviewGroup): GroupSpec => CLUB_CONFIG_GROUPS.find((g) => g.key === key)!;
 const norm = (v: string) => v.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -150,6 +166,7 @@ export function buildReview(proposal: TenupSiteProposal, config: ClubConfig): Re
     const same = extra.image ? current === next : norm(current) === norm(next) ||
       (key === 'phone' && current.replace(/\D/g, '') === next.replace(/\D/g, ''));
     if (same && !extra.disabled) return;
+    if (extra.image && current && isTenupImage(current)) return;
     const warning = extra.warning ?? (current ? 'remplace la valeur actuelle' : undefined);
     items.push({ id: `${group}.${key}`, group, field: key, label, current, next, checked: !warning && !extra.disabled, ...extra, warning });
   };
@@ -181,10 +198,11 @@ export function buildReview(proposal: TenupSiteProposal, config: ClubConfig): Re
   // Bureau : le président à sa place, les autres dans la liste.
   const president = proposal.board.find((m) => m.roles.some((r) => /^présidente?$/i.test(r)));
   if (president) {
-    field('club', 'president_name', 'Président·e', tidyCase(president.name));
-    field('club', 'president_role', 'Fonction du président·e', president.roles.find((r) => /^présidente?$/i.test(r))!);
+    // Noms du bureau décochés par défaut (brief fin d'onboarding §8) : un choix, pas un problème.
+    field('club', 'president_name', 'Président·e', tidyCase(president.name), { checked: false });
+    field('club', 'president_role', 'Fonction du président·e', president.roles.find((r) => /^présidente?$/i.test(r))!, { checked: false });
   }
-  type NewEntry = { id: string; label: string; entry: ListEntry; next: string; warning?: string; note?: string; editable?: 'offer' };
+  type NewEntry = { id: string; label: string; entry: ListEntry; next: string; warning?: string; note?: string; editable?: 'offer'; unchecked?: boolean; follows?: string };
   /** `key` : le champ qui identifie une entrée déjà sur le site, ou une fonction. */
   const addEntries = (group: ReviewGroup, list: string, key: string | ((e: ListEntry) => string), entries: NewEntry[], max = Infinity) => {
     const keyOf = (e: ListEntry) => norm(typeof key === 'function' ? key(e) : e[key] ?? '');
@@ -196,12 +214,12 @@ export function buildReview(proposal: TenupSiteProposal, config: ClubConfig): Re
       if (existing.has(keyOf(e.entry))) continue; // déjà sur le site
       existing.add(keyOf(e.entry));
       room -= 1;
-      items.push({ id: e.id, group, list, label: e.label, current: '', next: e.next, entry: e.entry, warning: e.warning, note: e.note, editable: e.editable, checked: !e.warning });
+      items.push({ id: e.id, group, list, label: e.label, current: '', next: e.next, entry: e.entry, warning: e.warning, note: e.note, editable: e.editable, checked: !e.warning && !e.unchecked, ...(e.follows ? { follows: e.follows } : {}) });
     }
   };
   addEntries('club', 'board', 'name', proposal.board.filter((m) => m !== president).map((m, i) => {
     const name = tidyCase(m.name), role = m.roles.join(' · ');
-    return { id: `club.board.${i}`, label: 'Membre du bureau', next: `${name} — ${role}`, entry: blankEntry('club', 'board', { name, role }) };
+    return { id: `club.board.${i}`, label: 'Membre du bureau', next: `${name} — ${role}`, entry: blankEntry('club', 'board', { name, role }), unchecked: true };
   }));
 
   // Terrains regroupés (S8b-bis) ; la photo de l'installation sur la première carte, ici et à l'accueil.
@@ -217,7 +235,7 @@ export function buildReview(proposal: TenupSiteProposal, config: ClubConfig): Re
   addEntries('home', 'infra_teaser', 'label', groups.map((g, i) => {
     const detail = [`${g.count} ${g.noun}`, lowerFirst(g.detail)].filter(Boolean).join(' · ');
     const image = i === 0 ? photoHome : '';
-    return { id: `home.infra_teaser.${i}`, label: 'Carte infrastructures', next: `${g.label} — ${detail}${withPhoto(image)}`, entry: blankEntry('home', 'infra_teaser', { label: g.label, detail, image }) };
+    return { id: `home.infra_teaser.${i}`, follows: `infra.courts.${i}`, label: 'Carte infrastructures', next: `${g.label} — ${detail}${withPhoto(image)}`, entry: blankEntry('home', 'infra_teaser', { label: g.label, detail, image }) };
   }), 3);
 
   // Tarifs : la saison, puis une ligne par offre utile, nom et prix modifiables.
@@ -246,7 +264,16 @@ export function buildReview(proposal: TenupSiteProposal, config: ClubConfig): Re
       return [{ id: `pricing.${list}.${i}`, label, next: offerSummary(list, entry), entry, warning: target!.warning, note: offer.description, editable: 'offer' }];
     }));
   }
+  // Une carte d'accueil ne suit que la ligne de terrains réellement proposée (sinon elle reste visible).
+  const ids = new Set(items.map((i) => i.id));
+  for (const item of items) if (item.follows && !ids.has(item.follows)) delete item.follows;
   return items;
+}
+
+/** Une carte qui suit une ligne de terrains prend son état coché. */
+export function resolveFollowers(items: ReviewItem[]): ReviewItem[] {
+  const byId = new Map(items.map((i) => [i.id, i]));
+  return items.map((i) => (i.follows && byId.has(i.follows) ? { ...i, checked: byId.get(i.follows)!.checked } : i));
 }
 
 export function offerSummary(list: string, entry: ListEntry): string {
@@ -266,7 +293,7 @@ export type ReviewWrite = {
 
 /** Les lignes cochées → valeurs de groupe complètes (config actuelle + ajouts). Rien d'autre. */
 export function applyReview(config: ClubConfig, items: ReviewItem[]): ReviewWrite {
-  const chosen = items.filter((i) => i.checked && !i.disabled);
+  const chosen = resolveFollowers(items).filter((i) => i.checked && !i.disabled);
   const groups: ReviewWrite['groups'] = [];
   const replaced: string[] = [];
   for (const { group } of REVIEW_CARDS) {
@@ -290,7 +317,7 @@ export function applyReview(config: ClubConfig, items: ReviewItem[]): ReviewWrit
 
 /** Images copiées pour la proposition et non retenues : à supprimer une fois la relecture enregistrée. */
 export function unusedProposalImages(proposal: TenupSiteProposal, items: ReviewItem[]): string[] {
-  const kept = items.filter((i) => i.checked && !i.disabled);
+  const kept = resolveFollowers(items).filter((i) => i.checked && !i.disabled);
   const used = new Set([...kept.filter((i) => i.image).map((i) => i.next), ...kept.map((i) => i.entry?.image ?? '')]);
   return [proposal.club.logo, proposal.club.banner, proposal.club.installation_image ?? '', proposal.club.installation_image_home ?? '']
     .filter((url) => url && !used.has(url));

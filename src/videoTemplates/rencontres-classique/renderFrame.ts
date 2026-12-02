@@ -7,7 +7,7 @@ import type { AnimPalette } from '../_kit/palette';
 import { MANROPE, PROMPT } from '../_kit/fonts';
 import { Easing, M, clamp, decay } from '../_kit/motion';
 import {
-  COURTS, INK, RAD, around, baseline, clipRR, clipRect, drawContain, ellipseGradient, ellipsize, fillRR, fillRun,
+  COURTS, INK, RAD, around, baseline, clipRR, clipRect, drawContain, drawCover, ellipseGradient, ellipsize, fillRR, fillRun,
   font, grain, measure, rr, shadow, shine, textLine, withAlpha,
   type Ctx2D, type FrameAssets,
 } from '../_kit/draw';
@@ -30,12 +30,14 @@ function icon(g: Ctx2D, d: string, x: number, y: number, size: number, color: st
   g.restore();
 }
 
-/* ---------- Photo de joueur : une silhouette sur fond teinté, tant qu'il n'y a pas de photo ---------- */
+/* ---------- Photo de joueur : la sienne si elle est visible et décodée, sinon une silhouette sur fond teinté ---------- */
 const TINTS = [['#efe6e7', '#c9babd'], ['#e9e4ea', '#bdb3c2'], ['#ece7df', '#c7bcab'], ['#e3e9ea', '#b2c0c3'], ['#eee3e0', '#cdb4ad'], ['#e6e6e6', '#bcbcbc']];
 const tint = (p: AnimPlayer, i: number) => TINTS[(i + p.last.length) % TINTS.length];
+/** Photo décodée du joueur, ou `null` (pas de photo visible, ou chargement échoué) : silhouette. */
+const photoOf = (p: AnimPlayer, assets: FrameAssets) => (p.photo && assets.images?.[p.photo]) || null;
 
-/** Visage rond cerclé (`ring`), pour le récap. */
-function avatar(g: Ctx2D, cx: number, cy: number, r: number, [a, b]: string[], ring: string, ringW: number) {
+/** Visage rond cerclé (`ring`), pour le récap : la photo recadrée dans le cercle, sinon la silhouette. */
+function avatar(g: Ctx2D, cx: number, cy: number, r: number, [a, b]: string[], ring: string, ringW: number, photo: ImageBitmap | null = null) {
   g.save();
   g.beginPath();
   g.arc(cx, cy, r + ringW, 0, Math.PI * 2);
@@ -44,6 +46,11 @@ function avatar(g: Ctx2D, cx: number, cy: number, r: number, [a, b]: string[], r
   g.beginPath();
   g.arc(cx, cy, r, 0, Math.PI * 2);
   g.clip();
+  if (photo) {
+    drawCover(g, photo, cx - r, cy - r, 2 * r, 2 * r);
+    g.restore();
+    return;
+  }
   const gr = g.createLinearGradient(cx - r, cy - r, cx + r * 0.4, cy + r);
   gr.addColorStop(0, a);
   gr.addColorStop(1, b);
@@ -448,7 +455,7 @@ function card(g: Ctx2D, c: RencontreCard, ctx: Ctx) {
 }
 
 /** Visages d'une ligne du récap, à gauche du badge (`right`) ; renvoie leur bord gauche. */
-function recapFaces(g: Ctx2D, players: AnimPlayer[], T: number, at: number, right: number, y: number, RH: number) {
+function recapFaces(g: Ctx2D, players: AnimPlayer[], T: number, at: number, right: number, y: number, RH: number, assets: FrameAssets) {
   const np = players.length, fr = Math.min(23, RH / 2 - 14), step = fr * 2 - 12, shown = Math.min(np, 4), more = np - shown;
   const nf = shown + (more ? 1 : 0), left = right - 16 - (step * (nf - 1) + 2 * fr), fy = y + RH / 2;
   for (let j = 0, fx = left + fr; j < nf; j++, fx += step) {
@@ -457,7 +464,7 @@ function recapFaces(g: Ctx2D, players: AnimPlayer[], T: number, at: number, righ
     g.save();
     g.globalAlpha = clamp(k * 2, 0, 1);
     around(g, fx, fy, () => g.scale(k, k));
-    if (j < shown) avatar(g, fx, fy, fr, tint(players[j], j), '#fff', 3);
+    if (j < shown) avatar(g, fx, fy, fr, tint(players[j], j), '#fff', 3, photoOf(players[j], assets));
     else {
       g.beginPath();
       g.arc(fx, fy, fr + 3, 0, Math.PI * 2);
@@ -475,7 +482,7 @@ function recapFaces(g: Ctx2D, players: AnimPlayer[], T: number, at: number, righ
 }
 
 /* ---------- Récap (plusieurs écrans) ---------- */
-function recap(g: Ctx2D, { tl, T, pal }: Ctx) {
+function recap(g: Ctx2D, { tl, T, pal, assets }: Ctx) {
   const R = tl.recap;
   if (!R || T < R.start - 0.05 || T > R.end + 0.1) return;
   const out = M.draw(T, R.end - 0.4, 0.4), ti = M.enter(T, R.start + 0.1, 0.4);
@@ -531,7 +538,7 @@ function recap(g: Ctx2D, { tl, T, pal }: Ctx) {
           g.restore();
         }
         // visages de la compo (4 au plus, puis « +N »), en cascade avec les badges
-        const facesX = m.players?.length ? recapFaces(g, m.players, T, R.badges + i * 0.08, bx, y, RH) : bx;
+        const facesX = m.players?.length ? recapFaces(g, m.players, T, R.badges + i * 0.08, bx, y, RH, assets) : bx;
         // équipe VS adversaire, puis compétition · catégorie
         const mx = x + 18 + 74 + 18, mw = facesX - 18 - mx, top = y + (RH - 72.5) / 2;
         const teamF = font(800, 22, PROMPT), vsF = font(800, 22, PROMPT, true), oppF = font(800, 30, PROMPT);
@@ -675,8 +682,8 @@ function lineupPending(g: Ctx2D, L: LineupScreen, { tl, T }: Ctx) {
   });
 }
 
-/** Carte d'un joueur : photo (silhouette), numéro, classement, CAPITAINE, prénom + NOM. */
-function playerCard(g: Ctx2D, p: AnimPlayer, i: number, st: number, x: number, y: number, cw: number, ch: number, { T, pal }: Ctx) {
+/** Carte d'un joueur : photo (ou silhouette), numéro, classement, CAPITAINE, prénom + NOM. */
+function playerCard(g: Ctx2D, p: AnimPlayer, i: number, st: number, x: number, y: number, cw: number, ch: number, { T, pal, assets }: Ctx) {
   const rk = M.pop(T, st + 0.35, 0.4), photoH = ch - 112;
   g.save();
   shadow(g, pal.shadeA(0.4, 10), 50, 0, 22);
@@ -684,19 +691,30 @@ function playerCard(g: Ctx2D, p: AnimPlayer, i: number, st: number, x: number, y
   g.restore();
   g.save();
   clipRR(g, x, y, cw, ch, 28);
-  const [a, b] = tint(p, i), gr = g.createLinearGradient(x, y, x + cw * 0.4, y + photoH);
-  gr.addColorStop(0, a);
-  gr.addColorStop(1, b);
-  g.fillStyle = gr;
-  g.fillRect(x, y, cw, photoH);
-  const sx = x + cw / 2, sr = photoH * 0.2;
-  g.fillStyle = 'rgba(255,255,255,0.9)';
-  g.beginPath();
-  g.arc(sx, y + photoH * 0.42, sr, 0, Math.PI * 2);
-  g.fill();
-  g.beginPath();
-  g.ellipse(sx, y + photoH + sr * 0.9, sr * 2.1, sr * 1.75, 0, 0, Math.PI * 2);
-  g.fill();
+  const photo = photoOf(p, assets);
+  if (photo) {
+    drawCover(g, photo, x, y, cw, photoH);
+    // voile blanc en haut : le numéro reste lisible sur la photo
+    const veil = g.createLinearGradient(0, y, 0, y + 110);
+    veil.addColorStop(0, 'rgba(255,255,255,0.85)');
+    veil.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = veil;
+    g.fillRect(x, y, cw, 110);
+  } else {
+    const [a, b] = tint(p, i), gr = g.createLinearGradient(x, y, x + cw * 0.4, y + photoH);
+    gr.addColorStop(0, a);
+    gr.addColorStop(1, b);
+    g.fillStyle = gr;
+    g.fillRect(x, y, cw, photoH);
+    const sx = x + cw / 2, sr = photoH * 0.2;
+    g.fillStyle = 'rgba(255,255,255,0.9)';
+    g.beginPath();
+    g.arc(sx, y + photoH * 0.42, sr, 0, Math.PI * 2);
+    g.fill();
+    g.beginPath();
+    g.ellipse(sx, y + photoH + sr * 0.9, sr * 2.1, sr * 1.75, 0, 0, Math.PI * 2);
+    g.fill();
+  }
   textLine(g, { text: String(i + 1).padStart(2, '0'), f: font(800, 56, PROMPT, true), lh: 64, color: pal.red, x: x + 22, w: 120, top: y + 14, ls: -1.5 });
   if (rk > 0 && p.rank) {
     const rf = font(800, 28, PROMPT);

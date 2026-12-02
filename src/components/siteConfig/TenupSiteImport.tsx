@@ -10,7 +10,6 @@ import { normalizeTenupClubProfileUrl } from '../../../shared/tenupSite.mjs';
 import type { ClubConfig } from '../../lib/clubConfig';
 import { saveClubConfigGroup } from '../../lib/clubConfigWrite';
 import { deleteConfigImage } from '../../lib/configImages';
-import { extraPanelPath, missingSiteExtras } from '../../lib/siteExtras';
 import { SITE_SCREENS } from '../../lib/siteScreens';
 import { supabase } from '../../lib/supabase';
 import { consumeTenupSite, loadTenupSite, readTenupSite, type TenupSiteState } from '../../lib/tenupSiteClient';
@@ -195,20 +194,6 @@ export default function TenupSiteImport({ clubId, config, onSaved }: {
                 ))}
                 .
               </p>
-              {/* S8b-bis : ce que Ten'Up ne donne pas, à ajouter à la main (facultatif). */}
-              {missingSiteExtras(config).length > 0 && (
-                <div className="mt-3">
-                  <p className="m-0 text-sm font-medium">À compléter ensuite, Ten’Up ne le donne pas :</p>
-                  <ul className="m-0 mt-1 flex list-none flex-col gap-1 p-0 text-sm">
-                    {missingSiteExtras(config).map((extra) => (
-                      <li key={extra.id}>
-                        <Link to={extraPanelPath(extra)} className="font-medium text-primary underline-offset-2 hover:underline">{extra.title}</Link>
-                        <span className="text-muted-foreground"> — {extra.detail}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
             </div>
             {rereadLink}
           </div>
@@ -230,7 +215,7 @@ function Review({ proposal, items, saving, errors, onToggle, onChange, onSave, o
   onLater: () => void;
 }) {
   const failed = PAGES.filter((p) => proposal.pages[p.key] === 'failed');
-  const count = items.filter((i) => i.checked && !i.disabled).length;
+  const count = items.filter((i) => i.checked && !i.disabled && !i.follows).length;
   return (
     <div className="flex flex-col gap-4">
       <div>
@@ -240,7 +225,7 @@ function Review({ proposal, items, saving, errors, onToggle, onChange, onSave, o
       </div>
       {items.length === 0 && <p className="m-0 text-sm text-muted-foreground">Rien de nouveau sur Ten’Up : votre site contient déjà ces informations.</p>}
       {REVIEW_CARDS.map(({ group, title }) => {
-        const mine = items.filter((i) => i.group === group);
+        const mine = items.filter((i) => i.group === group && !i.follows);
         if (!mine.length) return null;
         return (
           <fieldset key={group} className="m-0 rounded-xl border border-border p-4">
@@ -279,8 +264,13 @@ function ReviewRow({ item, disabled, onToggle, onChange }: {
     ? v ? <img src={v} alt="" className="inline-block h-12 max-w-[8rem] rounded border border-border bg-muted object-contain align-middle" /> : <span>—</span>
     : <span className="[overflow-wrap:anywhere]">{v || '—'}</span>);
   return (
-    <li className="flex gap-3">
-      <input id={id} type="checkbox" className="mt-1 h-5 w-5 shrink-0" checked={item.checked && !item.disabled}
+    // Brief fin d'onboarding §10 : la ligne entière (≥ 44 px) coche la case ; rien n'est écrit avant « Enregistrer ».
+    <li className={`flex min-h-11 gap-3 rounded-lg ${disabled || item.disabled ? '' : 'cursor-pointer'}`}
+      onClick={(e) => {
+        if (disabled || item.disabled || (e.target as HTMLElement).closest('input, label, button, a, textarea, select')) return;
+        onToggle(item.id, !item.checked);
+      }}>
+      <input id={id} type="checkbox" className="mt-1 h-5 w-5 shrink-0 accent-primary" checked={item.checked && !item.disabled}
         disabled={disabled || item.disabled} onChange={(e) => onToggle(item.id, e.target.checked)}
         aria-describedby={item.warning ? `${id}-warning` : undefined} />
       <div className="min-w-0 flex-1 text-sm">

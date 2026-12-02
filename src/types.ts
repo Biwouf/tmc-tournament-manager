@@ -127,7 +127,9 @@ export interface TeamMatchPlayer {
   lastName: string;              // vide pour un invité saisi par son seul prénom
   ranking: string | null;
   isCaptain: boolean;
-  photoUrl?: string;             // pas encore alimenté : silhouette dans la story
+  /** URL signée (1 h) de la photo de 512 px, si `team_compo_get` la donne et que Storage accepte
+   *  de la signer ; absente : silhouette dans la story. */
+  photoUrl?: string;
 }
 
 export interface ClubEvent {
