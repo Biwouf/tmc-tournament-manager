@@ -1043,3 +1043,24 @@ Le numéro d’équipe n’est pas unique dans une compétition : plusieurs équ
 La présélection d’équipe utilise le nom configuré (`club_settings.config.brand.name`), puis le nom du club, puis sa ville configurée si aucun nom ne correspond. Une seule équipe correspondante non encore importée est proposée par défaut ; plusieurs correspondances exigent un choix. La confirmation du calendrier reste obligatoire.
 
 Le contrôle du championnat compare son identifiant Ten’Up au lien enregistré sur la compétition. Une compétition sans lien ne bénéficie pas de cette vérification : après une lecture Ten’Up réussie, le formulaire affiche un avertissement invitant à enregistrer son lien. Aucun avertissement n’apparaît à l’ouverture ou pendant une saisie manuelle. Les noms, genres et catégories ne sont pas comparés approximativement.
+
+### Sets courts des championnats jeunes (02/12/2026)
+
+Certains championnats jeunes se jouent en sets courts (formats FFT n°5 et n°6). Par exemple,
+le 8/10 ans Orange se joue en simple à 4 jeux (jeu décisif à 3/3) et en double à 3 jeux
+(jeu décisif à 2/2), avec un 3e set en super jeu décisif. Migration : `2026120240_sets_courts.sql`.
+
+- `team_competitions.singles_set_games` / `doubles_set_games` : 3, 4 ou 6 jeux par set, 6 par défaut.
+  Ces champs ne sont plus modifiables dès qu'un match de la compétition existe
+  (trigger `guard_team_competition_set_games`).
+- `team_match_lines.set_games` et `live_matches.set_games` : valeur figée à la création du match
+  ou du live, comme `set3_format`. Un live hors rencontre (tournoi TMC) est toujours à 6 jeux.
+- Règle de set (`team_set_winner(a, b, super_tb, games)`) :
+  - à 6 jeux, rien ne change (6-x avec x ≤ 4, 7-5, 7-6) ;
+  - à N < 6 jeux, le set se gagne N-x (x ≤ N-2) ou N-(N-1) au jeu décisif, joué en 7 points.
+    Ten'Up affiche ce dernier set `4-3` sans les points du jeu décisif : ils restent facultatifs.
+- La saisie des résultats (`team_match_command`) adapte la limite de jeux, la règle d'abandon et
+  le contrôle du jeu décisif à la longueur du match. L'import Ten'Up (`team_tenup_apply`) refuse un
+  match dont la longueur figée diffère de celle de la compétition.
+- Reste à faire : le préremplissage Ten'Up et le formulaire de compétition (PR B), puis la saisie
+  point par point du Live (`liveScoreRules`) et les affichages (PR C).
