@@ -5,6 +5,7 @@ import type { TeamMatch } from '../../types';
 import { formatCategorie } from '../../components/teamMatches/teamMatchLabels.ts';
 import { formatHeure } from './format.ts';
 import { FINALE_GOLD } from '../../../shared/resultPoster.ts';
+import { toTplPlayers, type TplPlayer } from './lineup.ts';
 
 /** Or de la phase finale (liserés et pastilles), lu avec un texte encre. */
 export const GOLD = FINALE_GOLD;
@@ -67,13 +68,15 @@ export type TplRencontre = {
   home: boolean;
   /** Stade de phase finale en majuscules (« 1/4 DE FINALE »), `null` en poule : pastille dorée. */
   stage: string | null;
+  /** Compo (option `compo`) : `null` si elle n'est pas demandée, `[]` si elle n'est pas encore saisie (« Compo à venir »). */
+  players: TplPlayer[] | null;
 };
 
 export type TplDay = { date: string; day: string; num: string; month: string; label: string; hours: string; matches: TplRencontre[] };
 
 const GENRE_SHORT: Record<string, string> = { hommes: 'H', femmes: 'F', mixte: 'Mixte', garcons: 'G', filles: 'F' };
 
-export function toTplRencontre(m: TeamMatch): TplRencontre {
+export function toTplRencontre(m: TeamMatch, compo = false): TplRencontre {
   const cat = formatCategorie(m.ageCategory);
   const g = GENRE_SHORT[m.gender] ?? m.gender;
   return {
@@ -87,6 +90,7 @@ export function toTplRencontre(m: TeamMatch): TplRencontre {
     oppLogo: m.opponentLogo?.trim() || null,
     home: m.location === 'home',
     stage: m.stage ? m.stage.toLocaleUpperCase('fr-FR') : null,
+    players: compo ? toTplPlayers(m.compo) : null,
   };
 }
 
@@ -101,12 +105,12 @@ export function opponentLogo<T>(m: Pick<TplRencontre, 'oppLogo'>, logos?: Record
 }
 
 /** Rencontres regroupées par jour (ordre d'arrivée conservé). */
-export function groupDays(matches: TeamMatch[]): TplDay[] {
+export function groupDays(matches: TeamMatch[], compo = false): TplDay[] {
   const days: TplDay[] = [];
   for (const tm of matches) {
     let d = days.find((x) => x.date === tm.date);
     if (!d) days.push((d = { date: tm.date, ...dayParts(tm.date), hours: '', matches: [] }));
-    d.matches.push(toTplRencontre(tm));
+    d.matches.push(toTplRencontre(tm, compo));
   }
   for (const d of days) d.hours = [...new Set(d.matches.map((m) => m.time).filter(Boolean))].join(' · ');
   return days;
