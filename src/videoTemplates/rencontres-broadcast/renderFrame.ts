@@ -7,8 +7,8 @@ import { BIG_SHOULDERS, INSTRUMENT, PLEX_MONO } from '../_kit/fonts';
 import { clamp } from '../_kit/motion';
 import { COURTS, drawContain, font, measure, type Ctx2D, type FrameAssets } from '../_kit/draw';
 import type { RencontresTexts } from '../types';
-import { HOUSE, PLANE, crest, drawFit, ease, filmGrain, fitText, icon, lerp, logoPlate, makeCanvas, prog, text } from '../_kit/fx';
-import { SAFE_TOP, clock, dateHeadline, opponentLogo, shortDate } from '../_kit/rencontres';
+import { HOUSE, PLANE, crest, drawFit, ease, filmGrain, fitText, icon, lerp, logoPlate, makeCanvas, prog, stagePill, text } from '../_kit/fx';
+import { GOLD, SAFE_TOP, clock, dateHeadline, opponentLogo, shortDate } from '../_kit/rencontres';
 import { WIPE, type BroadcastScreen, type BroadcastSeg, type BroadcastTimeline } from './timeline';
 
 type Ctx = { tl: BroadcastTimeline; T: number; pal: AnimPalette; texts: RencontresTexts; assets: FrameAssets };
@@ -275,7 +275,9 @@ function matchScene(g: Ctx2D, sc: BroadcastScreen, c: Ctx, u: number) {
     g.fillStyle = pal.red;
     g.fillRect(cx, hy + 6, 4, hh - 12);
     text(g, cat, cx + 22, hy + (hh - 30) / 2, 30, 700, INSTRUMENT, WHITE, 'left', 3);
-    const compX = cx + cw + 28, compW = 1032 - compX;
+    // Phase finale : pastille dorée du stade après la catégorie.
+    const sw = m.stage ? stagePill(g, m.stage, cx + cw + 18, hy + 6, hh - 12, 30, 700, INSTRUMENT, '#141012', 3) + 18 : 0;
+    const compX = cx + cw + 28 + sw, compW = 1032 - compX;
     const fc = fitText(g, m.comp.toUpperCase(), { maxW: compW, maxH: hh - 6, max: 28, weight: 600, family: INSTRUMENT, lh: 1.1, maxLines: 2, ls: 0.04 });
     drawFit(g, fc, { x: compX, w: compW, top: hy + (hh - fc.lines.length * fc.size * 1.1) / 2, weight: 600, family: INSTRUMENT, color: DIM, lh: 1.1, align: 'right', ls: 0.04 });
   });
@@ -304,6 +306,8 @@ function matchScene(g: Ctx2D, sc: BroadcastScreen, c: Ctx, u: number) {
     const x = PX[s], p = prog(u, 0.12 + s * 0.1, 0.55, linexpo), club = s === 0;
     mask(g, x - 4, PY - 4, PW + 8, PH + 8, p, club ? 'l' : 'r', () => {
       glass(g, c, x, PY, PW, PH, { accent: club ? pal.red : 'rgba(255,255,255,0.55)' });
+      // Phase finale : panneau du club cerclé d'or.
+      if (club && m.stage) { g.save(); chamfer(g, x, PY, PW, PH, 22); g.lineWidth = 6; g.strokeStyle = GOLD; g.stroke(); g.restore(); }
       const role = (club ? m.home : !m.home) ? 'RECEVANT' : 'VISITEUR';
       text(g, role, x + 24, PY + 30, 22, 500, PLEX_MONO, DIM, 'left', 5);
       const cs = 180, cxm = x + (PW - cs) / 2, cym = PY + 78;
@@ -476,7 +480,10 @@ function recapScene(g: Ctx2D, c: Ctx, u: number) {
       if (rl) logoPlate(g, rl, tx + 250, y + (h - ls) / 2, ls);
       const midW = tw - (nx - tx) - 36 - 190;
       const meta = h > 110 ? 26 : 22;
-      text(g, `${m.team} · ${m.cat.toUpperCase()}`, nx, y + 16, meta, 600, INSTRUMENT, pal.lightA(1), 'left', 2);
+      const sw = m.stage ? stagePill(g, m.stage, nx, y + 13, meta + 6, meta, 700, INSTRUMENT, '#141012', 2) + 12 : 0;
+      text(g, `${m.team} · ${m.cat.toUpperCase()}`, nx + sw, y + 16, meta, 600, INSTRUMENT, pal.lightA(1), 'left', 2);
+      // Phase finale : filet doré à gauche de la ligne.
+      if (m.stage) { g.fillStyle = GOLD; g.fillRect(tx + 14, y + 8, 6, h - 16); }
       const fn = fitText(g, m.oppFull, { maxW: midW, maxH: h - meta - 36, max: 60, weight: 900, family: BIG_SHOULDERS, lh: LH, maxLines: 2 });
       drawFit(g, fn, { x: nx, w: midW, top: y + meta + 20 + (h - meta - 36 - fn.lines.length * fn.size * LH) / 2, weight: 900, family: BIG_SHOULDERS, color: WHITE, lh: LH });
       const cw = 158, ch = 54, cx = tx + tw - 36 - cw, cyy = y + (h - ch) / 2;

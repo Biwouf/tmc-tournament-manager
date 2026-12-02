@@ -4,6 +4,10 @@
 import type { TeamMatch } from '../../types';
 import { formatCategorie } from '../../components/teamMatches/teamMatchLabels.ts';
 import { formatHeure } from './format.ts';
+import { FINALE_GOLD } from '../../../shared/resultPoster.ts';
+
+/** Or de la phase finale (liserés et pastilles), lu avec un texte encre. */
+export const GOLD = FINALE_GOLD;
 
 export type AnimOpponent = { name: string; sub: string };
 
@@ -61,6 +65,8 @@ export type TplRencontre = {
   /** URL du logo du club adverse, `null` si on n'en a pas : les gabarits passent alors en typographie. */
   oppLogo: string | null;
   home: boolean;
+  /** Stade de phase finale en majuscules (« 1/4 DE FINALE »), `null` en poule : pastille dorée. */
+  stage: string | null;
 };
 
 export type TplDay = { date: string; day: string; num: string; month: string; label: string; hours: string; matches: TplRencontre[] };
@@ -80,6 +86,7 @@ export function toTplRencontre(m: TeamMatch): TplRencontre {
     oppFull: m.opponent.trim().toLocaleUpperCase('fr-FR') || 'À DÉTERMINER',
     oppLogo: m.opponentLogo?.trim() || null,
     home: m.location === 'home',
+    stage: m.stage ? m.stage.toLocaleUpperCase('fr-FR') : null,
   };
 }
 

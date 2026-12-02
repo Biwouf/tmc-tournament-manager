@@ -668,9 +668,12 @@ pour son bouton « Télécharger la vidéo (story) ».
   or `FINALE_GOLD` et texte encre, **quel que soit le stade**. `finalStageLabel` et `FINALE_GOLD`
   vivent dans `shared/resultPoster.ts` (partagé BO / PWA). Les rencontres de poule ne changent pas.
   - *Affiche* : carte cerclée d'or et pastille 🏆 du stade sur la ligne « Équipe n ».
-  - *Story* (modèle Classique ; les modèles en aperçu ne l'affichent pas encore) : liseré doré
-    autour de la carte, pastille après l'horaire, devant « compétition · catégorie » au récap et à
-    droite de « ÉQUIPE n » sur l'écran compo.
+  - *Story*, tous les modèles (`TplRencontre.stage` pour les trois modèles en aperçu, helper
+    `stagePill` de `_kit/fx.ts`) : **Classique** — liseré doré autour de la carte, pastille après
+    l'horaire, au récap et sur l'écran compo ; **Affiche matchday** — pastille à droite de
+    « ÉQUIPE n », ligne cerclée d'or au programme ; **Court** — carte cerclée d'or et pastille à
+    droite de « ÉQUIPE n », ligne cerclée d'or au tableau ; **Broadcast** — pastille après la
+    catégorie dans l'en-tête, panneau du club cerclé d'or, pastille et filet doré au programme.
   - *Visuel de résultat* (page rencontre, `/medias`, images de l'actu générée, PWA) : le stade
     quitte la 2ᵉ ligne d'en-tête (« Équipe n » seul) pour une pastille dorée au-dessus du score ;
     une **victoire** dit la qualification (« QUALIFIÉS POUR LA DEMI-FINALE », « … POUR LES 1/4 DE

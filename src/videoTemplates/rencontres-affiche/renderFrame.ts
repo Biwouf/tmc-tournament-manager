@@ -6,8 +6,8 @@ import { BIG_SHOULDERS, INSTRUMENT, PLEX_MONO } from '../_kit/fonts';
 import { clamp, decay } from '../_kit/motion';
 import { font, measure, type Ctx2D, type FrameAssets } from '../_kit/draw';
 import type { RencontresTexts } from '../types';
-import { HOUSE, PLANE, crest, logoPlate, drawFit, ease, filmGrain, fitText, halftoneTile, icon, motionTrail, partnerStrip, prog, spring, text } from '../_kit/fx';
-import { SAFE_TOP, opponentLogo, dateHeadline } from '../_kit/rencontres';
+import { HOUSE, PLANE, crest, logoPlate, drawFit, ease, filmGrain, fitText, halftoneTile, icon, motionTrail, partnerStrip, prog, spring, stagePill, text } from '../_kit/fx';
+import { GOLD, SAFE_TOP, opponentLogo, dateHeadline } from '../_kit/rencontres';
 import type { AfficheScreen, AfficheTimeline } from './timeline';
 
 const INK = '#141012';
@@ -234,6 +234,8 @@ function screen(g: Ctx2D, sc: AfficheScreen, c: Ctx) {
     const ew = measure(g, m.team, 6) + 36;
     g.fillRect(56, homeBottom + 10, ew * pe, 70);
     text(g, m.team, 74, homeBottom + 20, 46, 700, INSTRUMENT, '#fff', 'left', 6);
+    // Phase finale : pastille dorée du stade, à droite du numéro d'équipe.
+    if (m.stage) stagePill(g, m.stage, 56 + ew + 18, homeBottom + 10, 70, 40, 700, INSTRUMENT, INK, 3);
     g.restore();
   }
 
@@ -339,7 +341,11 @@ function recap(g: Ctx2D, c: Ctx) {
     const fT = fitText(g, m.time.toUpperCase(), { maxW: 160, maxH: h * 0.7, max: 110, weight: 900, family: BIG_SHOULDERS, maxLines: 1 });
     drawFit(g, fT, { x: 56, w: 190, top: y + (h - fT.size) / 2, weight: 900, family: BIG_SHOULDERS, color: '#fff', align: 'center' });
     const nameW = 968 - 190 - 40 - 150;
-    text(g, `${m.team} · ${m.cat.toUpperCase()}`, 270, y + 14, Math.min(30, h * 0.18), 700, PLEX_MONO, pal.red, 'left', 1);
+    const meta = Math.min(30, h * 0.18);
+    const sw = m.stage ? stagePill(g, m.stage, 270, y + 10, meta + 10, meta, 700, PLEX_MONO, INK) + 12 : 0;
+    text(g, `${m.team} · ${m.cat.toUpperCase()}`, 270 + sw, y + 14, meta, 700, PLEX_MONO, pal.red, 'left', 1);
+    // Phase finale : liseré doré autour de la ligne.
+    if (m.stage) { g.strokeStyle = GOLD; g.lineWidth = 8; g.strokeRect(60, y + 4, 960, h - 8); }
     const fn = fitText(g, m.oppFull, { maxW: nameW, maxH: h - 62, max: 80, weight: 900, family: BIG_SHOULDERS, lh: 0.92, maxLines: 2 });
     drawFit(g, fn, { x: 270, w: nameW, top: y + 52 + (h - 62 - fn.lines.length * fn.size * 0.92) / 2, weight: 900, family: BIG_SHOULDERS, color: INK, lh: 0.92 });
     // Badge

@@ -517,7 +517,7 @@ d'Instagram), vidéo seulement (pas l'affiche en story photo).
 ## Story animée des rencontres par équipes
 
 > Rencontres de phase finale : liseré doré autour de la carte et pastille dorée du stade sur les
-> cartes, le récap et l'écran compo (modèle Classique seulement), cf.
+> cartes, le récap et l'écran compo, et l'équivalent sur les modèles Affiche, Court et Broadcast, cf.
 > `TEAM_MATCHES.md` § « Phase finale sur les visuels ». Même traitement sur l'affiche et les
 > visuels de résultat.
 
