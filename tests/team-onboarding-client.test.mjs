@@ -50,6 +50,11 @@ test('genre, type and category from real Ten’Up championship names; never a gu
   assert.equal(labels.inferType('11/12 ans'), 'jeunes');
   const missing = io.deduceCompetition({ url: 'u', nom: 'Pyrénées Interclubs', format: null, singles_set3_format: null });
   assert.deepEqual(io.missingFields(missing), ['genre', 'format', 'singles_set3_format']);
+  // Short sets of youth championships are carried over; an unread rule is asked.
+  const orange = io.deduceCompetition({ url: 'u', nom: '8/10 ans Orange G (+F) 2027', format: '2S1D', singles_set3_format: 'super_tiebreak', singles_set_games: 4, doubles_set_games: 3 });
+  assert.deepEqual([orange.singles_set_games, orange.doubles_set_games], [4, 3]);
+  const unread = io.deduceCompetition({ url: 'u', nom: 'Pyrénées Interclubs', format: '2S1D', singles_set3_format: null, singles_set_games: null, doubles_set_games: null });
+  assert.deepEqual(io.missingFields(unread).slice(-3), ['singles_set3_format', 'singles_set_games', 'doubles_set_games']);
 });
 
 test('poster competition label: what the Ten’Up name already says is not repeated (S7b)', () => {
@@ -148,7 +153,7 @@ test('new club: season created, championship read and created with its deduction
   const saison = await io.ensureSeason(client, 'c1', new Date(2026, 10, 7));
   assert.deepEqual(client.calls.find((c) => c[0] === 'insert'), ['insert', 'team_saisons', { club_id: 'c1', label: '2026/2027', actif: true }]);
   const prepared = await io.prepareCompetition(client, 'c1', saison.id, POOL_URL);
-  assert.deepEqual(prepared.draft, { nom: 'Championnat Seniors Messieurs', tenup_url: POOL_URL, type: 'adultes', categorie: 'Seniors', genre: 'hommes', format: '3S1D2', singles_set3_format: 'super_tiebreak' });
+  assert.deepEqual(prepared.draft, { nom: 'Championnat Seniors Messieurs', tenup_url: POOL_URL, type: 'adultes', categorie: 'Seniors', genre: 'hommes', format: '3S1D2', singles_set3_format: 'super_tiebreak', singles_set_games: 6, doubles_set_games: 6 });
   const competition = await io.createCompetition(client, 'c1', saison.id, prepared.draft);
   assert.equal(competition.club_id, 'c1');
   const reading = await io.readPool(client, 'c1', competition, POOL_URL, ['TC Alpha'], 'Alphaville');
@@ -174,7 +179,7 @@ test('second team of the same championship: no season, no competition read, no d
   assert.deepEqual(reads(client), ['pool'], 'one Ten’Up read');
   assert.equal(client.calls.filter((c) => c[0] === 'insert').length, 0);
   // Une compétition créée entre-temps (autre onglet, essai précédent) est reprise.
-  const draft = { nom: 'x', tenup_url: POOL_URL, type: 'adultes', categorie: 'Seniors', genre: 'hommes', format: '3S1D2', singles_set3_format: 'normal' };
+  const draft = { nom: 'x', tenup_url: POOL_URL, type: 'adultes', categorie: 'Seniors', genre: 'hommes', format: '3S1D2', singles_set3_format: 'normal', singles_set_games: 6, doubles_set_games: 6 };
   assert.equal((await io.createCompetition(client, 'c1', 's1', draft)).id, 'k1');
   await assert.rejects(io.createCompetition(client, 'c1', 's1', { ...draft, genre: null }), /Précisez le genre/);
 });
@@ -338,7 +343,7 @@ test('club import: a championship that cannot be read or created fails alone', a
   assert.ok(prepared.every((p) => /Limite de l’essai/.test(p.error)));
   const ok = fakeClient();
   const outcomes = {};
-  const draft = { nom: 'x', tenup_url: POOL_URL, type: 'adultes', categorie: 'Seniors', genre: null, format: '3S1D2', singles_set3_format: 'normal' };
+  const draft = { nom: 'x', tenup_url: POOL_URL, type: 'adultes', categorie: 'Seniors', genre: null, format: '3S1D2', singles_set3_format: 'normal', singles_set_games: 6, doubles_set_games: 6 };
   await club.importClubTeams(ok, 'c1', 's1', [{ teams: [groups[0].teams[0]], draft }], (key, o) => { outcomes[key] = o; });
   assert.match(Object.values(outcomes)[0].message, /Précisez le genre/);
   assert.equal(ok.calls.filter((c) => c[0] === 'invoke').length, 0, 'no pool read without its competition');

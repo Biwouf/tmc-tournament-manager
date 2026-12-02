@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useClub } from '../contexts/ClubContext';
 import type {
+  SetGames,
   TeamCompetition,
   TeamEquipe,
   TeamFormat,
@@ -19,6 +20,8 @@ import {
   FORMAT_LABELS,
   GENRE_LABELS,
   GENRES_BY_TYPE,
+  SET_GAMES,
+  SET_GAMES_LABELS,
   TYPE_LABELS,
   competitionLabel,
   formatCategorie,
@@ -26,6 +29,7 @@ import {
 } from '../components/teamMatches/teamMatchLabels';
 
 import { previewTenupCompetition } from '../../shared/tenupCompetitionClient';
+import { previewSetGames } from '../components/teamMatches/teamImport';
 import { normalizeTenupCompetitionUrl } from '../../shared/tenupCompetitionUrl.mjs';
 
 const FORMATS: TeamFormat[] = ['2S1D', '2S1D2', '3S1D', '3S1D2', '4S1D2', '4S2D'];
@@ -309,10 +313,12 @@ interface CompetitionDraft {
   categorie: string;
   format: TeamFormat | '';
   singles_set3_format: 'normal' | 'super_tiebreak' | null;
+  singles_set_games: SetGames | null;
+  doubles_set_games: SetGames | null;
 }
 
 function emptyDraft(): CompetitionDraft {
-  return { nom: '', tenup_url: '', type: 'adultes', genre: 'hommes', categorie: 'Seniors', format: '3S1D2', singles_set3_format: null };
+  return { nom: '', tenup_url: '', type: 'adultes', genre: 'hommes', categorie: 'Seniors', format: '3S1D2', singles_set3_format: null, singles_set_games: 6, doubles_set_games: 6 };
 }
 
 function CompetitionsSection({
@@ -342,7 +348,8 @@ function CompetitionsSection({
     setEditingId(c.id);
     setWarnings([]);
     setPrefilled(false);
-    setDraft({ nom: c.nom, tenup_url: c.tenup_url ?? '', type: c.type, genre: c.genre, categorie: formatCategorie(c.categorie), format: c.format, singles_set3_format: c.singles_set3_format ?? null });
+    setDraft({ nom: c.nom, tenup_url: c.tenup_url ?? '', type: c.type, genre: c.genre, categorie: formatCategorie(c.categorie), format: c.format, singles_set3_format: c.singles_set3_format ?? null,
+      singles_set_games: c.singles_set_games ?? 6, doubles_set_games: c.doubles_set_games ?? 6 });
     setError(null);
   };
 
@@ -363,7 +370,8 @@ function CompetitionsSection({
     try {
       const preview = await previewTenupCompetition(supabase, clubId, selectedSaisonId, draft.tenup_url);
       setDraft(d => ({ ...d, nom: preview.nom, tenup_url: preview.url,
-        genre: '', categorie: inferCategorie(preview.nom) ?? '', format: preview.format ?? '', singles_set3_format: preview.singles_set3_format }));
+        genre: '', categorie: inferCategorie(preview.nom) ?? '', format: preview.format ?? '', singles_set3_format: preview.singles_set3_format,
+        singles_set_games: previewSetGames(preview.singles_set_games), doubles_set_games: previewSetGames(preview.doubles_set_games) }));
       setWarnings(preview.warnings);
       setPrefilled(true);
     } catch (err) { setError(err instanceof Error ? err.message : 'Préremplissage indisponible.'); }
@@ -380,6 +388,7 @@ function CompetitionsSection({
     if (!draft.genre || !categorie || !draft.format) return setError('Précisez le genre, la catégorie et le format de la compétition.');
     if (categorie.length > 40) return setError('La catégorie ne doit pas dépasser 40 caractères.');
     if (!draft.singles_set3_format) return setError('Précisez le troisième set des simples pour cette compétition.');
+    if (!draft.singles_set_games || !draft.doubles_set_games) return setError('Précisez le nombre de jeux par set des simples et des doubles.');
     let tenup_url: string | null = null;
     try { if (draft.tenup_url.trim()) tenup_url = normalizeTenupCompetitionUrl(draft.tenup_url); }
     catch (err) { return setError(err instanceof Error ? err.message : 'Lien Ten’Up invalide.'); }
@@ -494,7 +503,8 @@ function CompetitionsSection({
                   <td className="px-4 py-2.5">{GENRE_LABELS[c.genre]}</td>
                   <td className="px-4 py-2.5">{formatCategorie(c.categorie)}</td>
                   <td className="px-4 py-2.5">{FORMAT_LABELS[c.format]}</td>
-                  <td className="px-4 py-2.5">{c.singles_set3_format === 'normal' ? 'Set classique' : c.singles_set3_format === 'super_tiebreak' ? 'Super tie-break' : 'À renseigner'}</td>
+                  <td className="px-4 py-2.5">{c.singles_set3_format === 'normal' ? 'Set classique' : c.singles_set3_format === 'super_tiebreak' ? 'Super tie-break' : 'À renseigner'}
+                    {(c.singles_set_games !== 6 || c.doubles_set_games !== 6) && <span className="mt-1 block text-xs text-muted-foreground">Sets courts : simples à {c.singles_set_games} jeux, doubles à {c.doubles_set_games}</span>}</td>
                   <td className="px-4 py-2.5">
                     <input
                       type="checkbox"
@@ -648,6 +658,21 @@ function CompetitionsSection({
                 </select>
                 <p className="mt-2 text-xs text-muted-foreground">En double : super tie-break systématique. Les matchs déjà créés conservent leur règle.</p>
               </div>
+              {(['singles_set_games', 'doubles_set_games'] as const).map((key) => (
+                <div key={key}>
+                  <label htmlFor={key} className="block text-sm font-medium text-foreground">{key === 'singles_set_games' ? 'Jeux par set des simples' : 'Jeux par set des doubles'}</label>
+                  <select
+                    id={key}
+                    value={draft[key] ?? ''}
+                    onChange={(e) => setDraft((d) => ({ ...d, [key]: (Number(e.target.value) || null) as SetGames | null }))}
+                    className="mt-1 block w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
+                  >
+                    <option value="">À renseigner</option>
+                    {SET_GAMES.map((g) => <option key={g} value={g}>{SET_GAMES_LABELS[g]}</option>)}
+                  </select>
+                </div>
+              ))}
+              <p className="text-xs text-muted-foreground">Sets courts : championnats jeunes (formats FFT n°5 et n°6). Non modifiable dès qu’un match de la compétition existe.</p>
             </fieldset>
 
             {error && <p role="alert" className="mt-3 text-sm text-red-600">{error}</p>}

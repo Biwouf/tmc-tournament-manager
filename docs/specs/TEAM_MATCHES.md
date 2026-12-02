@@ -1062,5 +1062,10 @@ le 8/10 ans Orange se joue en simple à 4 jeux (jeu décisif à 3/3) et en doubl
 - La saisie des résultats (`team_match_command`) adapte la limite de jeux, la règle d'abandon et
   le contrôle du jeu décisif à la longueur du match. L'import Ten'Up (`team_tenup_apply`) refuse un
   match dont la longueur figée diffère de celle de la compétition.
-- Reste à faire : le préremplissage Ten'Up et le formulaire de compétition (PR B), puis la saisie
-  point par point du Live (`liveScoreRules`) et les affichages (PR C).
+- Création (PR B) : le worker (`parse-competition.mjs`) lit `N - 2 sets à K jeux ; pt décisif ; JD à
+  (K-1)/(K-1) ; 3ème set = SJD à 10 pts` (K = 3 ou 4) pour le simple et le double et renvoie
+  `singles_set_games` / `doubles_set_games` (null = règle non reconnue). `tenup-sync` les valide et
+  les transmet, ou envoie 6 quand le worker est antérieur. Le formulaire de compétition propose
+  « Jeux par set » des simples et des doubles. Les imports (poule, club, Synchroniser Ten'Up) les
+  demandent seulement quand Ten'Up ne permet pas de les déduire.
+- Reste à faire (PR C) : la saisie point par point du Live (`liveScoreRules`) et les affichages.

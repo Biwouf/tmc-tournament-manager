@@ -5,6 +5,7 @@ import type {
   TeamFormat,
   TeamGenre,
   TeamMatchLine,
+  SetGames,
   TeamStadeFinale,
   TeamType,
 } from '../../types';
@@ -51,6 +52,14 @@ export const FORMAT_LABELS: Record<TeamFormat, string> = {
   '4S1D2': '4 simples et 1 double (double = 2 pts)',
   '4S2D': '4 simples et 2 doubles',
 };
+
+// Jeux par set : 6, ou sets courts des championnats jeunes (jeu décisif à N-1/N-1).
+export const SET_GAMES_LABELS: Record<SetGames, string> = {
+  6: 'Sets à 6 jeux',
+  4: 'Sets courts à 4 jeux (jeu décisif à 3/3)',
+  3: 'Sets courts à 3 jeux (jeu décisif à 2/2)',
+};
+export const SET_GAMES: SetGames[] = [6, 4, 3];
 
 export const STADE_LABELS: Record<TeamStadeFinale, string> = {
   '1/16': '1/16 de finale',

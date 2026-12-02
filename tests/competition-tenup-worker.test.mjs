@@ -45,6 +45,23 @@ test('public championship prefill reads name and rules; unknown rules require ma
  assert.equal(parse(html.replace('2 points','3 points')).format,null);
  for(const value of ['<main><h1>Faute !</h1>500</main>',html.replace('<h2>Format</h2>','')]) assert.throws(()=>parse(value),/incomplète/);
 });
+test('youth championships with short sets are recognized (8/10 ans Orange, December 2026)', () => {
+ const orange=html.replace('3 simples','2 simples').replace('2 points','1 point')
+  .replace('1 - 3 sets à 6 jeux','6 - 2 sets à 4 jeux ; pt décisif ; JD à 3/3 ; 3ème set = SJD à 10 pts')
+  .replace('4 - 2 sets à 6 jeux ; pt décisif ; 3ème set = SJD à 10 pts','5 - 2 sets à 3 jeux ; pt décisif ; JD à 2/2 ; 3ème set = SJD à 10 pts');
+ const result=parse(orange);
+ assert.equal(result.format,'2S1D');assert.equal(result.singles_set3_format,'super_tiebreak');
+ assert.equal(result.singles_set_games,4);assert.equal(result.doubles_set_games,3);assert.deepEqual(result.warnings,[]);
+ // Standard rules keep 6 games.
+ assert.equal(parse(html).singles_set_games,6);assert.equal(parse(html).doubles_set_games,6);
+ // Tie-break must sit at N-1/N-1; other lengths are not supported.
+ for(const rule of ['6 - 2 sets à 4 jeux ; pt décisif ; JD à 2/2 ; 3ème set = SJD à 10 pts','6 - 2 sets à 5 jeux ; pt décisif ; JD à 4/4 ; 3ème set = SJD à 10 pts','6 - 2 sets à 4 jeux ; pt décisif ; JD à 3/3']) {
+  const odd=parse(orange.replace('6 - 2 sets à 4 jeux ; pt décisif ; JD à 3/3 ; 3ème set = SJD à 10 pts',rule));
+  assert.equal(odd.singles_set_games,null);assert.equal(odd.singles_set3_format,null);
+ }
+ const oddDouble=parse(orange.replace('JD à 2/2','JD à 3/3'));
+ assert.equal(oddDouble.doubles_set_games,null);assert.equal(oddDouble.format,null);
+});
 test('worker accepts only public championship URLs for the competition mode', async () => {
  const calls=[];
  const handler=createHandler({token:'t'.repeat(32),extract:async(...args)=>{calls.push(args);return parse(html);}});

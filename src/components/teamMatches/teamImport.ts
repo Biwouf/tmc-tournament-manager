@@ -2,7 +2,7 @@
 // calendrier par `team_equipe_create`. Sans React, client Supabase injecté : utilisé par l'étape
 // « Vos équipes » des premiers pas (SaaS S6) et, via `clubImport.ts`, par « Synchroniser Ten'Up ».
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { LiveSet3Format, TeamCompetition, TeamEquipe, TeamFormat, TeamGenre, TeamSaison, TeamType } from '../../types';
+import type { LiveSet3Format, SetGames, TeamCompetition, TeamEquipe, TeamFormat, TeamGenre, TeamSaison, TeamType } from '../../types';
 import { GENRES_BY_TYPE, inferCategorie, inferGenre, inferType, seasonLabel } from './teamMatchLabels';
 import { previewTenupCompetition } from '../../../shared/tenupCompetitionClient';
 import { previewTenupPool, suggestedTeamIds, type TenupPoolPreview } from '../../../shared/tenupPoolClient';
@@ -41,6 +41,8 @@ export type CompetitionDraft = {
   genre: TeamGenre | null;
   format: TeamFormat | null;
   singles_set3_format: LiveSet3Format | null;
+  singles_set_games: SetGames | null;
+  doubles_set_games: SetGames | null;
 };
 
 /** Badges d'une rencontre sur la page Ten'Up du club (S6b) : catégorie (« Senior ») et genre
@@ -62,11 +64,18 @@ export function badgeCategorie(badge: string | undefined): string | null {
   return /^seniors?$/i.test(badge.trim()) ? 'Seniors' : inferCategorie(badge);
 }
 
+/** Jeux par set d'un aperçu Ten'Up : null = règle non reconnue (à demander) ; absent (fonction
+ *  `tenup-sync` antérieure aux sets courts) = sets à 6 jeux, seule règle qu'elle reconnaissait. */
+export function previewSetGames(value: SetGames | null | undefined): SetGames | null {
+  return value === undefined ? 6 : value;
+}
+
 /** Ce que l'on sait d'une compétition à partir de sa fiche Ten'Up (et, en import de club, des
- *  badges de ses rencontres). `genre`, `format` et `singles_set3_format` à null = à demander au
+ *  badges de ses rencontres). `genre`, `format`, `singles_set3_format` et les jeux par set à null = à demander au
  *  fondateur, jamais devinés. */
 export function deduceCompetition(
-  preview: { url: string; nom: string; format: TeamFormat | null; singles_set3_format: LiveSet3Format | null },
+  preview: { url: string; nom: string; format: TeamFormat | null; singles_set3_format: LiveSet3Format | null;
+    singles_set_games?: SetGames | null; doubles_set_games?: SetGames | null },
   badges: ClubBadges = {},
 ): CompetitionDraft {
   const categorie = inferCategorie(preview.nom) ?? badgeCategorie(badges.category) ?? 'Seniors';
@@ -75,11 +84,12 @@ export function deduceCompetition(
     nom: preview.nom, tenup_url: preview.url, type, categorie,
     genre: badgeGenre(badges.genre, type) ?? inferGenre(preview.nom, type),
     format: preview.format, singles_set3_format: preview.singles_set3_format,
+    singles_set_games: previewSetGames(preview.singles_set_games), doubles_set_games: previewSetGames(preview.doubles_set_games),
   };
 }
 
-export function missingFields(draft: CompetitionDraft): ('genre' | 'format' | 'singles_set3_format')[] {
-  return (['genre', 'format', 'singles_set3_format'] as const).filter((key) => !draft[key]);
+export function missingFields(draft: CompetitionDraft): ('genre' | 'format' | 'singles_set3_format' | 'singles_set_games' | 'doubles_set_games')[] {
+  return (['genre', 'format', 'singles_set3_format', 'singles_set_games', 'doubles_set_games'] as const).filter((key) => !draft[key]);
 }
 
 /** Numéro proposé pour une nouvelle équipe d'une compétition. */
@@ -148,7 +158,7 @@ export async function prepareCompetition(
 /** Crée la compétition d'un brouillon complet. Déjà créée (essai précédent, autre onglet) :
  *  l'index unique la signale, on la reprend. */
 export async function createCompetition(client: Client, clubId: string, saisonId: string, draft: CompetitionDraft): Promise<TeamCompetition> {
-  if (missingFields(draft).length) throw new Error('Précisez le genre, le format et le troisième set de la compétition.');
+  if (missingFields(draft).length) throw new Error('Précisez le genre, le format, le troisième set et les jeux par set de la compétition.');
   const { data, error } = await client.from('team_competitions')
     .insert({ club_id: clubId, saison_id: saisonId, ...draft })
     .select('*').single();
