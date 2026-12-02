@@ -96,17 +96,9 @@ function SiteConfigPanels() {
       <PageHeader
         title="Site et identité"
         description={<p className="max-w-3xl">
-          Les réglages de{' '}
-          <span className="font-medium text-foreground">{club?.name ?? 'ce club'}</span>. La
-          quasi-totalité des panneaux décrit les informations publiques du club : elles
-          alimenteront le{' '}
-          <span className="font-medium text-foreground">site vitrine</span> et ne changent ni
-          ce back-office, ni l’application des adhérents. Deux exceptions : les{' '}
-          <span className="font-medium text-foreground">couleurs</span> d’
-          <span className="font-medium text-foreground">Identité du club</span>, qui
-          repeignent les deux, et le panneau{' '}
-          <span className="font-medium text-foreground">Affiches</span>, qui porte des
-          réglages d’affichage internes, utilisés par les affiches générées ici même.
+          Les informations que le site vitrine de{' '}
+          <span className="font-medium text-foreground">{club?.name ?? 'ce club'}</span> affiche
+          sur le club. Chaque panneau s’enregistre séparément.
         </p>}
       />
 
@@ -120,15 +112,14 @@ function SiteConfigPanels() {
           <p className="text-sm text-muted-foreground">Chargement…</p>
         ) : (
           <>
-            <p className="text-sm text-muted-foreground">
-              Cliquez sur le titre d’un panneau pour le déplier. Chaque panneau s’enregistre
-              séparément. Les champs marqués <span className="text-primary">⬤</span> sont
-              attendus par le site vitrine, mais vous pouvez enregistrer un panneau incomplet et
-              le compléter plus tard.
-            </p>
-
-            {/* SaaS S8 — publication du site d'un club self-serve (le CAC n'est pas concerné). */}
-            {club?.created_via === 'self_serve' && <SitePublication club={club} config={config} />}
+            {/* SaaS S8 — ouverture à Google du site d'un club self-serve (le CAC n'est pas concerné).
+                La légende du ⬤ juste dessous : c'est ce qui manque pour l'ouvrir. */}
+            <div className="flex flex-col gap-2">
+              {club?.created_via === 'self_serve' && <SitePublication club={club} config={config} />}
+              <p className="m-0 text-sm text-muted-foreground">
+                <span aria-hidden className="text-primary">⬤</span> attendu pour ouvrir le site à Google
+              </p>
+            </div>
 
             {PANEL_GROUPS.map((group, index) => (
               <SiteConfigPanel

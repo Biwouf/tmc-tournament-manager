@@ -5,7 +5,7 @@ import EquipesStep from './EquipesStep';
 import EquipesPreview from './EquipesPreview';
 import AffichesStep from './AffichesStep';
 import AffichesPreview from './AffichesPreview';
-import FinalStep, { Discover } from './FinalStep';
+import FinalStep from './FinalStep';
 
 // SaaS S5 — LA liste des premiers pas. P0 (onboarding Ten'Up d'abord) : les équipes d'abord,
 // pour ne pas annoncer une app vide ; l'actu passe juste avant le partage.
@@ -45,7 +45,6 @@ export const FIRST_STEPS: FirstStep[] = [
     isDone: () => false,
     Component: FinalStep,
     Preview: ActuPreview,
-    Side: Discover,
     final: true,
   },
 ];

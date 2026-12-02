@@ -4,6 +4,7 @@
 // La valeur publiée est figée au premier chargement : l'éditeur est ensuite seul maître de son
 // état (cf. `SiteConfigPage`). Le lien « Voir le site » est montré à TOUS les clubs.
 import { useEffect, useState } from 'react';
+import { siteGaps } from '../../shared/siteReadiness.mjs';
 import { useClub } from '../contexts/ClubContext';
 import { useClubConfig } from '../hooks/useClubConfig';
 import { CLUB_CONFIG_GROUPS, groupValueFromConfig, type GroupValue } from '../lib/clubConfigWrite';
@@ -34,7 +35,13 @@ export default function SiteGroupPage({ screen: key }: { screen: SiteScreenKey }
     <div className="min-h-screen">
       <PageHeader
         title={screen.title}
-        description={<p className="max-w-3xl">{screen.description}</p>}
+        description={<>
+          <p className="max-w-3xl">{screen.description}</p>
+          {/* Un ⬤ ne sait pas dire « au moins un » : l'aide le dit tant que l'accueil manque. */}
+          {key === 'home' && !loading && siteGaps(config).includes('accueil') && (
+            <p className="mt-1 max-w-3xl">Un titre ou un paragraphe suffit pour ouvrir l’accueil.</p>
+          )}
+        </>}
         actions={
           siteUrl && (
             <a

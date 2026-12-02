@@ -1,4 +1,4 @@
-// SaaS S8 — tableau de bord : bandeau d'essai, checklist, « Publier le site », mot de passe, reprise.
+// SaaS S8 — tableau de bord : bandeau d'essai, checklist, « Ouvrir à Google », mot de passe, reprise.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
@@ -163,7 +163,10 @@ test('checklist states, order and counter; password optional and out of the coun
   // Onboarding P0 (§3.7) : partager l'app d'abord.
   assert.deepEqual(ids(items), ['share', 'site', 'publish', 'team', 'extra:president_quote', 'extra:partners', 'extra:stats', 'password']);
   assert.equal(items.filter(i => i.id.startsWith('extra:')).every(i => i.optional), true, 'S8b-bis reminders are out of the counter');
-  assert.match(items[1].detail, /Il manque : accueil, tarifs, adresse et téléphone ou e-mail\./);
+  assert.match(items[1].detail, /Il manque : la page d’accueil, les tarifs, l’adresse et un moyen de vous joindre\./);
+  assert.deepEqual(items[1].gaps, ['accueil', 'tarifs', 'adresse', 'téléphone ou e-mail']);
+  assert.equal(items[2].title, 'Ouvrir votre site à Google');
+  assert.match(items[2].detail, /déjà en ligne pour qui a le lien/, 'the site is online before Google sees it');
   assert.deepEqual(lib.checklistProgress(items), { done: 0, total: 4 });
   items = lib.checklistItems(facts({ ...COMPLETE, onboarding: { app_shared_at: '2026-11-14' } }, { sitePublished: true, team: true, passwordSet: false }));
   assert.deepEqual(items.map(i => i.done), [true, true, true, true, false, false, false, false]);
@@ -225,8 +228,15 @@ test('trial club, first steps finished: banner, real states, actions lead to the
   assert.match(text(), /Essai · 20 jours restants/);
   assert.match(text(), /Pour finir d’installer le club/);
   assert.equal(document.querySelector('[aria-live="polite"]').textContent, '0 / 4 éléments faits');
-  assert.match(text(), /Il manque : accueil, tarifs, adresse et téléphone ou e-mail/);
-  assert.equal(buttonNamed('Publier le site').disabled, true, 'publish waits for a complete site');
+  assert.match(text(), /Il manque la page d’accueil, les tarifs, l’adresse et un moyen de vous joindre\./);
+  // Brief fin d'onboarding : chaque manque mène à l'écran qui le comble.
+  const gapLinks = Object.fromEntries([...document.querySelectorAll('#checklist-items li a')].map(a => [a.textContent, a.getAttribute('href')]));
+  assert.equal(gapLinks['la page d’accueil'], '/admin/site/accueil');
+  assert.equal(gapLinks['les tarifs'], '/admin/site/tarifs');
+  assert.equal(gapLinks['l’adresse'], '/admin/site#panneau-contact');
+  assert.equal(gapLinks['un moyen de vous joindre'], '/admin/site#panneau-contact');
+  assert.equal(buttonNamed('Ouvrir à Google'), undefined, 'no greyed button while the site is incomplete');
+  assert.equal(buttonNamed('Publier le site'), undefined);
   assert.equal([...document.querySelectorAll('a')].find(a => a.textContent === 'Compléter').getAttribute('href'), '/admin/site');
   assert.equal([...document.querySelectorAll('a')].find(a => a.textContent === 'Inviter').getAttribute('href'), '/admin/members');
   assert.equal([...document.querySelectorAll('a')].find(a => /propre fond/.test(a.textContent)).getAttribute('href'), '/admin/site#panneau-posters');
@@ -250,23 +260,21 @@ test('trial club, first steps finished: banner, real states, actions lead to the
   await unmount();
 });
 
-test('publish: confirmation, RPC, then the item is done; the card leaves when everything is done', async () => {
+test('open to Google: one click, no confirmation, RPC, then the item is done; the card leaves when everything is done', async () => {
   reset({ config: { ...COMPLETE, onboarding: { completed_steps: ['actu', 'equipes', 'affiches'], finished_at: 'x', app_shared_at: 'x' } } });
   members.push({ user_id: 'u2', role: 'admin', status: 'active' });
   let unmount = await mountHome();
   assert.equal(document.querySelector('[aria-live="polite"]').textContent, '3 / 4 éléments faits');
-  await click('Publier le site');
-  assert.match(document.querySelector('[role="dialog"]').textContent, /visible des moteurs de recherche/);
-  const preview = document.querySelector('[role="dialog"] a[target="_blank"]');
-  assert.equal(preview.getAttribute('href'), 'https://tc-alpha.feelike.pro', 'the site can be checked before publishing');
+  assert.match(text(), /Vous pourrez le refermer à tout moment/);
   rpcError = 'Réservé aux administrateurs du club.';
-  await click('Publier');
+  await click('Ouvrir à Google');
+  assert.equal(document.querySelector('[role="dialog"]'), null, 'no confirmation window');
   assert.match(document.querySelector('[role="alert"]').textContent, /Réservé/);
   rpcError = null;
-  await click('Publier');
+  await click('Ouvrir à Google');
   assert.deepEqual(log.filter(l => l[1] === 'club_set_site_published').at(-1)[2], { p_club: 'c1', p_published: true });
-  assert.equal(document.querySelector('[role="dialog"]'), null);
   assert.doesNotMatch(text(), /Pour finir/, 'only the optional password was left');
+  assert.notEqual(document.activeElement, document.body, 'the focus is not lost when the card leaves');
   assert.match(text(), /Essai · 20 jours restants/, 'the banner stays');
   await unmount();
   // Rechargement : publié lu sur `clubs`.
@@ -314,5 +322,33 @@ test('a postponed step reopens from the checklist; the page refuses a done step 
   reset({ club: cac, config: { onboarding: { completed_steps: [], postponed_at: 'x' } } });
   unmount = await mountHome('/premiers-pas?etape=actu');
   assert.equal(where(), '/');
+  await unmount();
+});
+
+// ── Revue PR #301 : focus, double clic, lien d'aperçu, référencement coupé ───────────────────
+test('open to Google from the checklist: one RPC for a double click, focus on the next action, preview link', async () => {
+  reset({ config: { ...COMPLETE, onboarding: { completed_steps: ['actu', 'equipes', 'affiches'], finished_at: 'x', app_shared_at: 'x' } } });
+  const unmount = await mountHome();
+  const preview = [...document.querySelectorAll('#checklist-items a')].find(a => a.textContent.startsWith('Voir mon site'));
+  assert.equal(preview.getAttribute('href'), 'https://tc-alpha.feelike.pro');
+  assert.equal(preview.getAttribute('target'), '_blank');
+  assert.match(preview.textContent, /\(nouvel onglet\)/);
+  const open = buttonNamed('Ouvrir à Google');
+  assert.equal(open.disabled, false);
+  open.focus();
+  await act(async () => { open.click(); open.click(); });
+  await flush();
+  assert.equal(log.filter(l => l[1] === 'club_set_site_published').length, 1, 'one call for a double click');
+  // La ligne est faite, son bouton a disparu : le focus va au bouton de la ligne suivante.
+  assert.equal(document.activeElement.textContent, 'Inviter');
+  await unmount();
+});
+
+test('checklist with indexing off: no promise, the warning instead', async () => {
+  reset({ config: { ...COMPLETE, settings: { search_indexing: false }, onboarding: { completed_steps: ['actu', 'equipes', 'affiches'], finished_at: 'x' } } });
+  const unmount = await mountHome();
+  assert.doesNotMatch(text(), /apparaîtra dans les résultats/);
+  assert.match(text(), /Le référencement est désactivé dans « Affichage des sections »/);
+  assert.ok(buttonNamed('Ouvrir à Google'), 'it can still be opened');
   await unmount();
 });

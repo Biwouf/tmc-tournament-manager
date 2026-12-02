@@ -48,3 +48,37 @@ export function siteUrlFor(slug: string, env: Record<string, unknown>): string |
   // Même hôte que `clubSiteHost` (lib/firstSteps), sans en tirer Supabase dans ce module.
   return `https://${slug}.feelike.pro`;
 }
+
+/** Ce que `siteGaps` (shared/siteReadiness.mjs) exige pour ouvrir le site à Google : seuls ces
+ *  champs portent le ⬤ (brief fin d'onboarding, commit 1). Les autres sont facultatifs. */
+const INDEXING_FIELDS: Record<string, readonly string[]> = {
+  contact: ['address_street', 'address_postal_code', 'address_city', 'phone', 'email'],
+  pricing: ['season'],
+};
+
+/** `values` : la saisie en cours du groupe. Téléphone OU e-mail suffit : dès que l'un est rempli,
+ *  aucun des deux ne porte plus le ⬤ (revue PR #301, M1). */
+export function isIndexingField(groupKey: string, fieldKey: string, values: Record<string, unknown> = {}): boolean {
+  if (!INDEXING_FIELDS[groupKey]?.includes(fieldKey)) return false;
+  if (groupKey === 'contact' && (fieldKey === 'phone' || fieldKey === 'email')) {
+    const filled = (key: string) => typeof values[key] === 'string' && (values[key] as string).trim() !== '';
+    return !filled('phone') && !filled('email');
+  }
+  return true;
+}
+
+export type SiteGapLink = { gap: string; label: string; path: string };
+
+/** Un manque de `siteGaps`, reformulé et relié à l'écran qui le comble. */
+export function siteGapLink(gap: string): SiteGapLink {
+  switch (gap) {
+    case 'accueil': return { gap, label: 'la page d’accueil', path: SITE_SCREENS.home.path };
+    case 'tarifs': return { gap, label: 'les tarifs', path: SITE_SCREENS.pricing.path };
+    case 'saison des tarifs': return { gap, label: 'la saison des tarifs', path: SITE_SCREENS.pricing.path };
+    case 'prix des tarifs': return { gap, label: 'un prix de tarif', path: SITE_SCREENS.pricing.path };
+    case 'contact': return { gap, label: 'la page contact', path: groupPath('contact') };
+    case 'adresse': return { gap, label: 'l’adresse', path: groupPath('contact') };
+    case 'téléphone ou e-mail': return { gap, label: 'un moyen de vous joindre', path: groupPath('contact') };
+    default: return { gap, label: gap, path: '/admin/site' };
+  }
+}
