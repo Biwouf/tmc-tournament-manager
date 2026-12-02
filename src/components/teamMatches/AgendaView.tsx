@@ -173,7 +173,7 @@ export default function AgendaView({
             id={`${titleId}-${section.key}`}
             title={section.title}
             count={section.entries.length}
-            countClassName={section.accent ? 'bg-primary/10 text-primary' : undefined}
+            countClassName={section.accent ? 'bg-primary/10 text-primary-ink' : undefined}
             description={section.hint}
           />
           <div className="space-y-1.5">

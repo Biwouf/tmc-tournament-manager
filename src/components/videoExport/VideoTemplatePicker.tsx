@@ -45,7 +45,7 @@ export default function VideoTemplatePicker<D extends VideoDomain>({ templates, 
         return (
           <button key={t.id} type="button" role="radio" aria-checked={on} disabled={disabled} title={t.description}
             onClick={() => onChange(t.id)}
-            className={`flex w-[110px] flex-col items-center gap-1.5 rounded-lg border p-2 text-xs font-medium transition disabled:opacity-40 ${on ? 'border-primary ring-2 ring-primary/40' : 'border-border hover:bg-muted'}`}>
+            className={`flex w-[110px] flex-col items-center gap-1.5 rounded-lg border p-2 text-xs font-medium transition disabled:opacity-40 ${on ? 'border-primary-ink ring-2 ring-primary-ink/40' : 'border-border hover:bg-muted'}`}>
             <Thumb template={t} draw={draw} timelineOf={timelineOf} />
             <span className="text-center leading-tight">{t.label}</span>
             {t.status === 'preview' && <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">Aperçu</span>}

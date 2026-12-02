@@ -158,7 +158,7 @@ export default function TournamentPage({ user }: Props) {
     return (
       <div className="container mx-auto px-4 py-8">
         <p className="text-muted-foreground">Tournoi introuvable.</p>
-        <Link to="/tmc-planning" className="text-primary hover:underline">
+        <Link to="/tmc-planning" className="text-primary-ink hover:underline">
           Retour à l'accueil
         </Link>
       </div>

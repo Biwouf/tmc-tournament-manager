@@ -141,8 +141,8 @@ export function LiveFollowButton({ clubId, userId, matchId, className = '', icon
         onClick={() => void toggle()}
         title={iconOnly ? label : undefined}
         className={iconOnly
-          ? `inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg disabled:opacity-50 ${on ? 'text-primary' : 'text-muted-foreground'}`
-          : `inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold disabled:opacity-50 ${on ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground'}`}
+          ? `inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg disabled:opacity-50 ${on ? 'text-primary-ink' : 'text-muted-foreground'}`
+          : `inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold disabled:opacity-50 ${on ? 'border-primary-ink bg-primary/10 text-primary-ink' : 'border-border text-muted-foreground'}`}
       >
         <Bell on={on} size={iconOnly ? 'h-5 w-5' : undefined} />
         {!iconOnly && label}

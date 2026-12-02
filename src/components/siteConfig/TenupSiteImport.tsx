@@ -113,7 +113,7 @@ export default function TenupSiteImport({ clubId, config, onSaved }: {
   const rereadLink = (
     nextRead
       ? <p className="m-0 text-xs text-muted-foreground">Nouvelle lecture Ten’Up possible le {parisDate(nextRead)}.</p>
-      : <button type="button" className="text-sm font-medium text-primary underline-offset-2 hover:underline" onClick={() => { setError(null); setPhase('form'); }}>
+      : <button type="button" className="text-sm font-medium text-primary-ink underline-offset-2 hover:underline" onClick={() => { setError(null); setPhase('form'); }}>
           Relire depuis Ten’Up
         </button>
   );
@@ -189,7 +189,7 @@ export default function TenupSiteImport({ clubId, config, onSaved }: {
                 {Object.values(SITE_SCREENS).map((screen, index) => (
                   <span key={screen.key}>
                     {index > 0 && ' · '}
-                    <Link to={screen.path} className="font-medium text-primary underline-offset-2 hover:underline">{screen.title}</Link>
+                    <Link to={screen.path} className="font-medium text-primary-ink underline-offset-2 hover:underline">{screen.title}</Link>
                   </span>
                 ))}
                 .

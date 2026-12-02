@@ -43,7 +43,7 @@ export default function PosterBackgroundPicker({
               title={background.name}
               className={`flex w-24 flex-col gap-1.5 rounded-xl border p-1.5 text-left transition ${
                 selected
-                  ? 'border-primary bg-primary/5 ring-2 ring-primary/30'
+                  ? 'border-primary-ink bg-primary/5 ring-2 ring-primary-ink/30'
                   : 'border-border bg-card hover:bg-muted'
               }`}
             >
@@ -56,7 +56,7 @@ export default function PosterBackgroundPicker({
               />
               <span
                 className={`truncate text-[11px] font-medium ${
-                  selected ? 'text-primary' : 'text-muted-foreground'
+                  selected ? 'text-primary-ink' : 'text-muted-foreground'
                 }`}
               >
                 {background.name}

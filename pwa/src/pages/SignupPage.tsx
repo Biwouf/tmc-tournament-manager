@@ -104,13 +104,13 @@ export default function SignupPage({ confirmed = false }: { confirmed?: boolean 
     <h1 className="sr-only">Créer un compte</h1>
     <div className="w-full max-w-sm rounded-2xl border border-border bg-card p-5 shadow-sm">
       {sent ? <div role="status" className="space-y-4"><p>Vérifiez votre boîte mail pour activer votre compte.</p><p className="text-sm text-muted-foreground">Pensez à vérifier vos spams. Votre accès membre sera ensuite soumis à la validation du club.</p></div>
-      : confirmed ? <div role="status" className="space-y-4"><p>{authLoading ? 'Vérification du compte…' : user ? 'Votre demande est enregistrée. Le club doit la valider pour vous accorder un accès membre.' : 'Connectez-vous pour retrouver votre demande. Si le lien a expiré, demandez un nouveau mot de passe.'}</p><Link className="block py-3 text-primary underline" to={user ? returnTo : `/login${returnTo !== '/actu' ? `?returnTo=${encodeURIComponent(returnTo)}` : ''}`} state={user && isRencontrePath(returnTo) ? { welcome: 'compo' } : undefined}>{user ? 'Continuer' : 'Se connecter'}</Link></div>
+      : confirmed ? <div role="status" className="space-y-4"><p>{authLoading ? 'Vérification du compte…' : user ? 'Votre demande est enregistrée. Le club doit la valider pour vous accorder un accès membre.' : 'Connectez-vous pour retrouver votre demande. Si le lien a expiré, demandez un nouveau mot de passe.'}</p><Link className="block py-3 text-primary-ink underline" to={user ? returnTo : `/login${returnTo !== '/actu' ? `?returnTo=${encodeURIComponent(returnTo)}` : ''}`} state={user && isRencontrePath(returnTo) ? { welcome: 'compo' } : undefined}>{user ? 'Continuer' : 'Se connecter'}</Link></div>
       : user && !created.current ? <p role="status">Vous êtes déjà connecté·e. Retrouvez votre accès au club dans votre espace.</p>
       : <form id="signup-form" onSubmit={submit} aria-busy={loading} className="space-y-4">
         <div>
           <p className="text-sm text-muted-foreground">Réservé aux adhérents. Un administrateur du club validera votre demande avant de vous donner accès aux services membres.</p>
           {/* En tête de carte : jamais recouvert par le bandeau du bas. Le Retour du header mène aussi à la connexion. */}
-          <Link to="/login" className="-ml-1 inline-flex min-h-11 items-center px-1 text-sm font-semibold text-primary underline underline-offset-2">J’ai déjà un compte</Link>
+          <Link to="/login" className="-ml-1 inline-flex min-h-11 items-center px-1 text-sm font-semibold text-primary-ink underline underline-offset-2">J’ai déjà un compte</Link>
         </div>
         {error && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}<Link to="/forgot-password" className="block py-3 underline">Mot de passe oublié ?</Link>{created.current && <p>Votre compte est créé. Réessayez pour vérifier la demande.</p>}</div>}
         <fieldset disabled={loading || created.current} className="space-y-4">

@@ -78,7 +78,7 @@ export default function SeasonResultPicker({ entries }: { entries: RencontreEntr
             <p className="text-xs text-muted-foreground">{selected.size} sélectionnée{selected.size > 1 ? 's' : ''} · un visuel par rencontre</p>
           </div>
           <div className="flex gap-1 text-xs font-medium">
-            <button type="button" className="rounded-full px-3 py-1.5 text-primary hover:bg-primary/10" onClick={() => setSelected(previous => new Set([...previous, ...visible.map(e => e.rencontre.id)]))}>Tout cocher</button>
+            <button type="button" className="rounded-full px-3 py-1.5 text-primary-ink hover:bg-primary/10" onClick={() => setSelected(previous => new Set([...previous, ...visible.map(e => e.rencontre.id)]))}>Tout cocher</button>
             <button type="button" disabled={selected.size === 0} className="rounded-full px-3 py-1.5 text-muted-foreground hover:bg-muted disabled:opacity-40" onClick={() => setSelected(new Set())}>Tout décocher</button>
           </div>
         </div>
@@ -116,7 +116,7 @@ function RencontreOption({ entry, checked, onToggle }: { entry: RencontreEntry; 
   const photos = rencontre.photo_urls.length;
   return (
     <li>
-      <label className={`flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 transition ${checked ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-border hover:border-primary/40 hover:bg-muted/60'}`}>
+      <label className={`flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 transition ${checked ? 'border-primary-ink bg-primary/5 ring-1 ring-primary-ink' : 'border-border hover:border-primary-ink/40 hover:bg-muted/60'}`}>
         <input type="checkbox" checked={checked} onChange={onToggle} className="h-4 w-4 shrink-0 cursor-pointer accent-primary" />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold">{rencontre.club_adverse}</span>

@@ -31,7 +31,7 @@ body.has-install-banner .pwa-content.live-immersive {
 }
 .live-view :focus-visible,
 .live-sheet :focus-visible {
-  outline: 3px solid hsl(var(--primary) / 0.6);
+  outline: 3px solid hsl(var(--primary-ink) / 0.6);
   outline-offset: 3px;
 }
 .live-header {
@@ -78,7 +78,7 @@ body.has-install-banner .pwa-content.live-immersive {
 }
 .status-live,
 .status-finished {
-  color: hsl(var(--primary));
+  color: hsl(var(--primary-ink));
   font-size: 11px;
   font-weight: 800;
   padding: 5px 8px;
@@ -133,7 +133,7 @@ body.has-install-banner .pwa-content.live-immersive {
 }
 .score-table .current-set {
   background: hsl(var(--primary) / 0.07);
-  color: hsl(var(--primary));
+  color: hsl(var(--primary-ink));
   border-radius: 7px;
 }
 .score-table .lost-set {
@@ -160,10 +160,10 @@ body.has-install-banner .pwa-content.live-immersive {
 .score-action button {
   min-height: 44px;
   width: 58px;
-  border: 1px solid hsl(var(--primary) / 0.2);
+  border: 1px solid hsl(var(--primary-ink) / 0.2);
   border-radius: 9px;
   background: hsl(var(--primary) / 0.07);
-  color: hsl(var(--primary));
+  color: hsl(var(--primary-ink));
   font-size: 12px;
   font-weight: 800;
 }
@@ -180,13 +180,13 @@ body.has-install-banner .pwa-content.live-immersive {
   font-size: 12px;
 }
 .score-tools .undo-score {
-  color: hsl(var(--primary));
+  color: hsl(var(--primary-ink));
   font-weight: 800;
 }
 .start-live {
   min-height: 44px;
   width: 100%;
-  color: hsl(var(--primary));
+  color: hsl(var(--primary-ink));
   font-weight: 700;
 }
 .live-note {
@@ -197,7 +197,7 @@ body.has-install-banner .pwa-content.live-immersive {
 }
 button.live-note {
   min-height: 44px;
-  color: hsl(var(--primary));
+  color: hsl(var(--primary-ink));
 }
 .live-scroll {
   flex: 1;
@@ -319,7 +319,7 @@ button.live-note {
   margin: 14px 0;
 }
 .summary-icon {
-  color: hsl(var(--primary));
+  color: hsl(var(--primary-ink));
   font-size: 22px;
 }
 .poll-summary > div {
@@ -341,14 +341,14 @@ button.live-note {
 .poll-summary > button {
   min-height: 44px;
   font-size: 12px;
-  color: hsl(var(--primary));
+  color: hsl(var(--primary-ink));
   font-weight: 700;
 }
 .history-button {
   min-height: 44px;
   width: 100%;
   font-size: 13px;
-  color: hsl(var(--primary));
+  color: hsl(var(--primary-ink));
 }
 .empty-feed {
   padding: 30px 18px;
@@ -411,7 +411,7 @@ button.live-note {
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 2px;
-  color: hsl(var(--primary));
+  color: hsl(var(--primary-ink));
 }
 .replay-cta {
   min-height: 48px;
@@ -579,7 +579,7 @@ button.live-note {
   font-variant-numeric: tabular-nums;
 }
 .replay-board b.won {
-  color: hsl(var(--primary));
+  color: hsl(var(--primary-ink));
 }
 .replay-break {
   position: absolute;
@@ -688,7 +688,7 @@ button.live-note {
 }
 .replay-curve {
   margin: 4px 0 0;
-  --team-1: hsl(var(--primary));
+  --team-1: hsl(var(--primary-ink));
   --team-2: white;
 }
 .replay-curve figcaption {
@@ -933,11 +933,11 @@ button.live-note {
   color: var(--quiet);
 }
 .reaction-chip[aria-pressed='true'] {
-  border-color: hsl(var(--primary) / 0.5);
+  border-color: hsl(var(--primary-ink) / 0.5);
   background: hsl(var(--primary) / 0.08);
 }
 .reaction-chip[aria-pressed='true'] span {
-  color: hsl(var(--primary));
+  color: hsl(var(--primary-ink));
 }
 .reaction-add {
   justify-content: center;
@@ -1092,7 +1092,7 @@ button.live-note {
   justify-self: start;
   padding: 0 4px;
   font-weight: 600;
-  color: hsl(var(--primary));
+  color: hsl(var(--primary-ink));
 }
 .live-sheet {
   margin: auto;
@@ -1161,7 +1161,7 @@ button.live-note {
 .add-option {
   font-size: 13px;
   font-weight: 700;
-  color: hsl(var(--primary));
+  color: hsl(var(--primary-ink));
   min-height: 44px;
   margin-top: 8px;
 }
@@ -1195,8 +1195,8 @@ button.live-note {
   opacity: 1;
 }
 .poll-options .selected {
-  border-color: hsl(var(--primary) / 0.5);
-  color: hsl(var(--primary));
+  border-color: hsl(var(--primary-ink) / 0.5);
+  color: hsl(var(--primary-ink));
 }
 .option-label {
   overflow-wrap: anywhere;
@@ -1409,10 +1409,10 @@ button.live-note {
 .serve-picker button {
   min-height: 44px;
   padding: 8px 10px;
-  border: 1px solid hsl(var(--primary) / 0.2);
+  border: 1px solid hsl(var(--primary-ink) / 0.2);
   border-radius: 10px;
   background: hsl(var(--primary) / 0.07);
-  color: hsl(var(--primary));
+  color: hsl(var(--primary-ink));
   font-size: 13px;
   font-weight: 700;
   overflow-wrap: anywhere;

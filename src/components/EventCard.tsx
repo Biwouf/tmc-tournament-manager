@@ -51,7 +51,7 @@ export default function EventCard({ event, onDelete, onDuplicate }: Props) {
         )}
       </p>
       {event.registration_enabled && (
-        <p className="mt-1 text-xs font-medium text-primary">Inscription en ligne</p>
+        <p className="mt-1 text-xs font-medium text-primary-ink">Inscription en ligne</p>
       )}
 
       <div className="mt-4 flex flex-wrap gap-2 pt-2">

@@ -72,7 +72,7 @@ export default function TeamPhotos({ clubId, rencontreId, photoUrls, userId, can
     </figure>)}</div>}
     {canAdd && <>
       <input ref={input} type="file" accept="image/*" multiple hidden onChange={e => void add(e.target.files)} />
-      <button disabled={busy} onClick={() => input.current?.click()} className="min-h-12 w-full rounded-xl border border-primary p-3 font-semibold text-primary disabled:opacity-40">{busy ? 'Envoi en cours…' : 'Ajouter des photos'}</button>
+      <button disabled={busy} onClick={() => input.current?.click()} className="min-h-12 w-full rounded-xl border border-primary-ink p-3 font-semibold text-primary-ink disabled:opacity-40">{busy ? 'Envoi en cours…' : 'Ajouter des photos'}</button>
     </>}
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
   </section>;

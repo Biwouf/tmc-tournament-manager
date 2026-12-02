@@ -11,6 +11,9 @@
   --popover-foreground: 354 14% 15%;
   --primary: 355 81% 50%;          /* #e51828 */
   --primary-foreground: 0 0% 100%;
+  /* La principale écrite en texte / trait sur blanc, assombrie à 4,5:1 par `lib/theme.ts`.
+     Le rouge du CAC passe déjà : même valeur que `--primary`. */
+  --primary-ink: 355 81% 50%;
   --secondary: 355 80% 73%;        /* #f1818a */
   --secondary-foreground: 354 14% 15%;
   --muted: 355 12% 95%;
@@ -37,6 +40,7 @@
   --color-popover-foreground: hsl(var(--popover-foreground));
   --color-primary: hsl(var(--primary));
   --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-primary-ink: hsl(var(--primary-ink));
   --color-secondary: hsl(var(--secondary));
   --color-secondary-foreground: hsl(var(--secondary-foreground));
   --color-muted: hsl(var(--muted));
@@ -145,7 +149,7 @@
 
 /* Synchro Ten'Up groupée : fond animé de chaque rencontre selon son statut. */
 .tenup-row-running {
-  border-color: hsl(var(--primary) / 0.45);
+  border-color: hsl(var(--primary-ink) / 0.45);
   background-image: linear-gradient(100deg, transparent 30%, hsl(var(--primary) / 0.12) 50%, transparent 70%);
   background-size: 250% 100%;
   animation: tenup-sweep 1.4s linear infinite;
@@ -193,12 +197,12 @@
 .course-workspace .course-field { min-height: 44px; margin-top: 7px; padding: 10px 12px; }
 .course-workspace label { font-size: 13px; font-weight: 500; }
 .course-workspace .course-button, .course-workspace .course-primary { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; transition: background .15s, box-shadow .15s; }
-.course-workspace .course-primary:not(:disabled):hover { filter: brightness(.96); box-shadow: 0 3px 10px hsl(var(--primary) / .15); }
+.course-workspace .course-primary:not(:disabled):hover { filter: brightness(.96); box-shadow: 0 3px 10px hsl(var(--primary-ink) / .15); }
 .course-workspace :focus-visible { outline: 3px solid hsl(var(--ring)); outline-offset: 3px; }
 
 /* Suivi des inscriptions : décisions principales et détails secondaires. */
 .registration-summary { display: grid; grid-template-columns: 1fr 1.2fr; align-items: center; gap: 28px; }
-.registration-eyebrow { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; font-weight: 700; color: hsl(var(--primary)); }
+.registration-eyebrow { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; font-weight: 700; color: hsl(var(--primary-ink)); }
 .registration-summary h2 { font-size: 18px; line-height: 28px; font-weight: 600; margin: 6px 0 10px; overflow-wrap: anywhere; }
 .registration-summary p { font-size: 13px; color: hsl(var(--muted-foreground)); line-height: 1.7; }
 .registration-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
@@ -222,7 +226,7 @@
 .member-combobox { position: relative; min-width: 0; }
 .member-combobox > label { display: block; }
 .member-search { display: flex; align-items: center; border: 1px solid hsl(var(--input)); border-radius: 10px; margin-top: 7px; background: hsl(var(--background)); }
-.member-search:focus-within { border-color: hsl(var(--primary)); box-shadow: 0 0 0 3px hsl(var(--primary) / .1); }
+.member-search:focus-within { border-color: hsl(var(--primary-ink)); box-shadow: 0 0 0 3px hsl(var(--primary-ink) / .1); }
 .member-search.has-selection { border-color: #8abf9b; }
 .member-search > svg { width: 19px; height: 19px; margin-left: 12px; flex-shrink: 0; color: hsl(var(--muted-foreground)); }
 .member-search input { width: 100%; min-width: 0; padding: 12px; min-height: 46px; border: 0; background: transparent; outline: none; font-size: 14px; }
@@ -241,13 +245,13 @@
 .registration-list-heading p { margin-top: 5px; font-size: 13px; color: hsl(var(--muted-foreground)); }
 .registration-filters { display: flex; gap: 5px; margin-top: 16px; flex-wrap: wrap; border-bottom: 1px solid hsl(var(--border)); padding-bottom: 10px; }
 .registration-filters button { min-height: 40px; padding: 8px 14px; border-radius: 9px; font-size: 12px; font-weight: 600; color: hsl(var(--muted-foreground)); }
-.registration-filters button[aria-pressed=true] { background: hsl(var(--primary) / .08); color: hsl(var(--primary)); }
+.registration-filters button[aria-pressed=true] { background: hsl(var(--primary) / .08); color: hsl(var(--primary-ink)); }
 .registration-row { border-left-width: 3px; }
 .registration-row.pending { border-left-color: #d8b15b; }
 .registration-row.approved { border-left-color: #6aa37c; }
 .registration-row.denied { border-left-color: #cf8681; }
 .registration-row-heading { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
-.registration-avatar { width: 40px; height: 40px; display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 50%; background: hsl(var(--primary) / .07); color: hsl(var(--primary)); font-size: 13px; font-weight: 700; }
+.registration-avatar { width: 40px; height: 40px; display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 50%; background: hsl(var(--primary) / .07); color: hsl(var(--primary-ink)); font-size: 13px; font-weight: 700; }
 .registration-identity { flex: 1; min-width: 0; }
 .registration-identity h3 { font-size: 16px; font-weight: 650; overflow-wrap: anywhere; }
 .registration-identity p { font-size: 12px; color: hsl(var(--muted-foreground)); margin-top: 5px; }

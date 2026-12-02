@@ -49,7 +49,7 @@ export function CardSkeleton({ count = 3, height = 112, label = 'Chargement…' 
 export function AppLoading() {
   return (
     <div className="flex min-h-[60vh] flex-1 items-center justify-center" role="status" aria-label="Chargement…">
-      <span className="h-7 w-7 animate-spin rounded-full border-[3px] border-primary/25 border-t-primary" aria-hidden="true" />
+      <span className="h-7 w-7 animate-spin rounded-full border-[3px] border-primary-ink/25 border-t-primary-ink" aria-hidden="true" />
     </div>
   );
 }

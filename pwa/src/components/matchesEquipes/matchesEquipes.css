@@ -223,7 +223,7 @@
 .me-res { margin-top: 2px; font-size: 11px; font-weight: 600; color: var(--me-muted); white-space: nowrap; }
 /* Puce sous le score, éventuellement suivie d'une mention grise (« Provisoire »). */
 .me-issue { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; }
-.me-res.live { display: inline-flex; align-items: center; gap: 4px; color: hsl(var(--primary)); }
+.me-res.live { display: inline-flex; align-items: center; gap: 4px; color: hsl(var(--primary-ink)); }
 .me-res.live::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 @media (prefers-reduced-motion: no-preference) {
   .me-res.live::before { animation: me-pulse 1.6s ease-in-out infinite; }

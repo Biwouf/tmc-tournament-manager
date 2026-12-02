@@ -46,7 +46,7 @@ export default function PullToRefreshWrapper({ onRefresh, isRefreshing, children
             height="24"
             viewBox="0 0 24 24"
             fill="none"
-            className={`text-primary ${isRefreshing ? 'animate-spin' : ''}`}
+            className={`text-primary-ink ${isRefreshing ? 'animate-spin' : ''}`}
             style={isRefreshing ? undefined : { transform: `rotate(${rotation}deg)` }}
           >
             <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2.5" strokeOpacity="0.25" />

@@ -75,7 +75,7 @@ export default function TeamResultPoster({ source }: { source: PosterSource }) {
   const partners = brand.data?.partners.length ?? 0;
   const score = `${rencontre.score_club ?? ''}–${rencontre.score_adverse ?? ''}`;
   const frame = format === 'story' ? 'aspect-[9/16]' : 'aspect-[4/5]';
-  const link = 'min-h-11 px-1 text-sm font-semibold text-primary underline underline-offset-2 active:opacity-60';
+  const link = 'min-h-11 px-1 text-sm font-semibold text-primary-ink underline underline-offset-2 active:opacity-60';
   return <section ref={sectionRef} aria-labelledby="result-poster-title" className="space-y-3 rounded-2xl border border-border bg-card p-4">
     <div className="flex items-center justify-between gap-3">
       <h2 id="result-poster-title" className="text-base font-bold">Partager le résultat</h2>
@@ -114,6 +114,6 @@ export default function TeamResultPoster({ source }: { source: PosterSource }) {
 function Retry({ onRetry }: { onRetry: () => void }) {
   return <div role="alert" className="w-full space-y-2 rounded-lg border border-border p-4 text-center text-sm">
     <p>Le visuel n’a pas pu être préparé (photo, logo ou connexion).</p>
-    <button type="button" onClick={onRetry} className="min-h-11 font-semibold text-primary underline underline-offset-2">Réessayer</button>
+    <button type="button" onClick={onRetry} className="min-h-11 font-semibold text-primary-ink underline underline-offset-2">Réessayer</button>
   </div>;
 }

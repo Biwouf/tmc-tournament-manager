@@ -29,7 +29,7 @@ export function RequireAuth({ children }: { children: ReactElement }) {
   if (loading) return <AppLoading />;
   if (!user) return <LoginRedirect />;
   if (membership.isPending) return <p className="p-6" role="status">Vérification de votre accès…</p>;
-  if (membership.isError) return <div className="p-6" role="alert">Vérification de l’accès impossible. <button className="min-h-11 text-primary underline" onClick={() => void membership.refetch()}>Réessayer</button></div>;
+  if (membership.isError) return <div className="p-6" role="alert">Vérification de l’accès impossible. <button className="min-h-11 text-primary-ink underline" onClick={() => void membership.refetch()}>Réessayer</button></div>;
   if (!membership.data?.is_member && !membership.data?.can_manage) return <Navigate to="/actu" replace />;
   return children;
 }

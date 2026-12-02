@@ -146,7 +146,7 @@ export default function SaveBar({
                 {state === 'error' && onFirstError && (
                   <>
                     {' · '}
-                    <button type="button" onClick={onFirstError} className="font-medium text-primary underline underline-offset-2">
+                    <button type="button" onClick={onFirstError} className="font-medium text-primary-ink underline underline-offset-2">
                       Aller à la première
                     </button>
                   </>
@@ -154,7 +154,7 @@ export default function SaveBar({
                 {state === 'saved' && siteUrl && (
                   <>
                     {' · '}
-                    <a href={siteUrl} target="_blank" rel="noreferrer" className="font-medium text-primary underline underline-offset-2">
+                    <a href={siteUrl} target="_blank" rel="noreferrer" className="font-medium text-primary-ink underline underline-offset-2">
                       Voir le site ↗<span className="sr-only"> (nouvel onglet)</span>
                     </a>
                   </>

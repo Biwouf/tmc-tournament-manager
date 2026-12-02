@@ -83,7 +83,7 @@ export default function LoginPage() {
   }
 
   const switchMode = (next: 'password' | 'link' | 'code') => { setMode(next); setError(null); setSent(false); setCode(''); };
-  const linkButton = 'mt-4 block w-full text-center text-sm text-primary underline';
+  const linkButton = 'mt-4 block w-full text-center text-sm text-primary-ink underline';
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -110,7 +110,7 @@ export default function LoginPage() {
               className="w-full rounded-lg bg-primary py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:brightness-95 disabled:opacity-60">
               {loading ? '...' : 'Se connecter'}
             </button>
-            <button type="button" disabled={loading || wait > 0} onClick={() => void resend()} className="block min-h-11 w-full text-center text-sm text-primary underline disabled:no-underline disabled:opacity-60">
+            <button type="button" disabled={loading || wait > 0} onClick={() => void resend()} className="block min-h-11 w-full text-center text-sm text-primary-ink underline disabled:no-underline disabled:opacity-60">
               {wait > 0 ? `Renvoyer le code dans ${wait} s` : 'Renvoyer le code'}
             </button>
           </form>
@@ -170,7 +170,7 @@ export default function LoginPage() {
           {mode !== 'code' && <button type="button" onClick={() => switchMode('code')} className={linkButton}>Recevoir un code</button>}
           {mode !== 'password' && <button type="button" onClick={() => switchMode('password')} className={linkButton}>Se connecter avec un mot de passe</button>}
         </>}
-        <Link to="/forgot-password" className="mt-4 block text-center text-sm text-primary underline">Mot de passe oublié ?</Link>
+        <Link to="/forgot-password" className="mt-4 block text-center text-sm text-primary-ink underline">Mot de passe oublié ?</Link>
       </div>
     </div>
   );

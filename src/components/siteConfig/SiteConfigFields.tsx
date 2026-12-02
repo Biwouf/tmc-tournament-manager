@@ -20,7 +20,7 @@ function FieldLabel({ spec, htmlFor }: { spec: FieldSpec; htmlFor?: string }) {
           dans une entrée de liste, un champ sans lequel l'entrée ne s'enregistre pas. */}
       {spec.required && (
         <>
-          <span aria-hidden className="ml-1 text-primary">⬤</span>
+          <span aria-hidden className="ml-1 text-primary-ink">⬤</span>
           <span className="sr-only"> ({spec.requiredHint ?? 'obligatoire'})</span>
         </>
       )}
@@ -424,7 +424,7 @@ export function ImageField({
       <FieldLabel spec={spec} />
       <div
         className={`flex flex-wrap items-start gap-3 rounded-lg border-2 border-dashed p-3 transition-colors ${
-          isDragging ? 'border-primary bg-primary/10' : 'border-border bg-muted/20'
+          isDragging ? 'border-primary-ink bg-primary/10' : 'border-border bg-muted/20'
         }`}
         onDragEnter={(event) => {
           if (!event.dataTransfer.types.includes('Files')) return;

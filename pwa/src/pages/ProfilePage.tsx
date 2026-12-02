@@ -59,7 +59,7 @@ function ProgressRing({ percent }: { percent: number }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 108 108" className="pointer-events-none absolute -inset-1.5 -rotate-90">
       <circle cx="54" cy="54" r="52" fill="none" strokeWidth="3" className="stroke-muted" />
-      <circle cx="54" cy="54" r="52" fill="none" strokeWidth="3" strokeLinecap="round" className="stroke-primary motion-safe:transition-[stroke-dashoffset]"
+      <circle cx="54" cy="54" r="52" fill="none" strokeWidth="3" strokeLinecap="round" className="stroke-primary-ink motion-safe:transition-[stroke-dashoffset]"
         strokeDasharray={length} strokeDashoffset={length * (1 - percent / 100)} />
     </svg>
   );
@@ -427,7 +427,7 @@ export default function ProfilePage() {
             </aside>
           )}
           {profile && !profile.avatar_path && !profile.avatar_removed_reason && minor !== true && !photo.upload && !nudgeOff && (data.is_member || !data.signup_status) && (
-            <aside className="relative mt-4 flex items-center gap-3 rounded-2xl border border-primary/30 bg-primary/10 p-4 pr-3">
+            <aside className="relative mt-4 flex items-center gap-3 rounded-2xl border border-primary-ink/30 bg-primary/10 p-4 pr-3">
               <div className="min-w-0 flex-1">
                 <p className="text-base font-bold text-foreground">{T.photoNudgeTitle}</p>
                 <p className="text-sm text-foreground/80">{T.photoNudgeText}</p>
@@ -479,7 +479,7 @@ export default function ProfilePage() {
       {logoutError && <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{logoutError}</p>}
       <div className={`${cardClass} mt-6`}>
         <button type="button" disabled={loggingOut} onClick={() => void logout()}
-          className="flex min-h-14 w-full items-center gap-3 px-4 text-left text-base font-semibold text-primary disabled:opacity-60">
+          className="flex min-h-14 w-full items-center gap-3 px-4 text-left text-base font-semibold text-primary-ink disabled:opacity-60">
           <Icon d={ICONS.logout} />
           {loggingOut ? T.loggingOut : T.logout}
         </button>

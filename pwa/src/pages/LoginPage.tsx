@@ -11,7 +11,7 @@ import { COMPO_COPY } from '../../../shared/teamCompoCopy.mjs';
 import { formatClubName } from '../../../shared/formatClubName';
 
 // Champs de 48 px, texte 16 px : pas de zoom automatique d'iOS au focus.
-const inputClass = 'min-h-12 w-full rounded-xl border border-border bg-background px-3.5 text-base text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20';
+const inputClass = 'min-h-12 w-full rounded-xl border border-border bg-background px-3.5 text-base text-foreground outline-none transition focus:border-primary-ink focus:ring-2 focus:ring-primary-ink/20';
 
 interface LocationState {
   from?: string;
@@ -108,8 +108,8 @@ export default function LoginPage() {
             {loading ? 'Connexion…' : 'Se connecter'}
           </button>
         </form>
-        <Link to="/forgot-password" className="mt-3 flex min-h-11 items-center justify-center text-sm font-semibold text-primary underline underline-offset-2">Mot de passe oublié ?</Link>
-        <Link to={`/inscription${signupReturn !== '/actu' ? `?returnTo=${encodeURIComponent(signupReturn)}` : ''}`} className="flex min-h-11 items-center justify-center text-center text-sm font-semibold text-primary underline underline-offset-2">Pas encore de compte ? Créer un compte</Link>
+        <Link to="/forgot-password" className="mt-3 flex min-h-11 items-center justify-center text-sm font-semibold text-primary-ink underline underline-offset-2">Mot de passe oublié ?</Link>
+        <Link to={`/inscription${signupReturn !== '/actu' ? `?returnTo=${encodeURIComponent(signupReturn)}` : ''}`} className="flex min-h-11 items-center justify-center text-center text-sm font-semibold text-primary-ink underline underline-offset-2">Pas encore de compte ? Créer un compte</Link>
       </div>
     </div>
   );

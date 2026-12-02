@@ -147,7 +147,7 @@ export default function MatchesPage() {
 
       {liveMatches.length > 0 && (
         <section className="flex flex-col gap-3">
-          <h2 className="text-sm font-semibold text-primary uppercase tracking-wide">En cours</h2>
+          <h2 className="text-sm font-semibold text-primary-ink uppercase tracking-wide">En cours</h2>
           {liveMatches.map(card)}
         </section>
       )}

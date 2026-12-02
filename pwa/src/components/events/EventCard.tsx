@@ -113,7 +113,7 @@ export default function EventCard({ event }: Props) {
       </div>
 
       <div className="flex-1 min-w-0 p-3 flex flex-col gap-1.5">
-        <p className="text-[13px] font-extrabold text-primary tracking-tight">
+        <p className="text-[13px] font-extrabold text-primary-ink tracking-tight">
           {formatDate(event)}
         </p>
         <h2 className="text-sm font-bold text-foreground leading-snug line-clamp-2">{event.titre}</h2>

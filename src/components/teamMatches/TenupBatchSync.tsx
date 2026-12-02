@@ -27,7 +27,7 @@ const STATUS_LABELS: Record<TenupBatchStatus, string> = {
 };
 const STATUS_CLASSES: Record<TenupBatchStatus, string> = {
   pending: 'text-muted-foreground',
-  running: 'text-primary',
+  running: 'text-primary-ink',
   imported: 'text-score-win-fg',
   failed: 'text-score-loss-fg',
   cancelled: 'text-muted-foreground',
@@ -188,7 +188,7 @@ export default function TenupBatchSync({
                         </span>
                         <Link
                           to={`/team-matches/rencontre/${rencontre.id}`}
-                          className="text-xs font-semibold text-primary underline"
+                          className="text-xs font-semibold text-primary-ink underline"
                         >
                           Ouvrir la rencontre
                         </Link>

@@ -202,7 +202,7 @@ export default function TeamLineupEditor({ clubId, rencontreId, lineup, onClose,
           className="mt-2 min-h-12 w-full rounded-xl border border-dashed border-border px-4 text-left text-[15px] font-semibold">{T.addGuestQuoted(typed)}</button>}
         {canAddGuest && (guestForm || partialMembers.length === 0) && (() => {
           const form = guestForm ?? blankGuest();
-          return <div className="mt-3 rounded-2xl border border-primary p-4">
+          return <div className="mt-3 rounded-2xl border border-primary-ink p-4">
             <p className="text-[17px] font-bold">{T.addGuest(fullName(form))}</p>
             <p className="mt-1 text-sm text-muted-foreground">{T.guestNote}</p>
             <p className="mt-3 text-sm font-semibold" id="guest-sex">{T.guestSex}</p>

@@ -12,6 +12,9 @@
   --card-foreground: 355 20% 15%;
   --primary: 355 81% 50%;          /* #e51828 */
   --primary-foreground: 0 0% 100%;
+  /* La principale écrite en texte / trait sur blanc, assombrie à 4,5:1 par `lib/theme.ts`.
+     Le rouge du CAC passe déjà : même valeur que `--primary`. */
+  --primary-ink: 355 81% 50%;
   --secondary: 355 80% 73%;        /* #f1818a */
   --secondary-foreground: 355 20% 15%;
   --muted: 355 16% 93%;
@@ -39,6 +42,7 @@
   --color-card-foreground: hsl(var(--card-foreground));
   --color-primary: hsl(var(--primary));
   --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-primary-ink: hsl(var(--primary-ink));
   --color-secondary: hsl(var(--secondary));
   --color-secondary-foreground: hsl(var(--secondary-foreground));
   --color-muted: hsl(var(--muted));
@@ -370,4 +374,4 @@ body.has-install-banner .pwa-content {
 .install-help .install-help__continue { color: hsl(var(--primary-foreground)); background: hsl(var(--primary)); border-color: hsl(var(--primary)); }
 
 /* « Vous » dans les ronds de profil (brief compte/profil §5.4) : anneau couleur primaire, la photo reste visible. */
-.avatar-ring { box-shadow: 0 0 0 2px hsl(var(--card)), 0 0 0 4px hsl(var(--primary)); }
+.avatar-ring { box-shadow: 0 0 0 2px hsl(var(--card)), 0 0 0 4px hsl(var(--primary-ink)); }

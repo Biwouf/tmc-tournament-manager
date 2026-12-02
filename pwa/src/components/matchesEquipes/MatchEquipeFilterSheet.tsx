@@ -60,11 +60,11 @@ export default function MatchEquipeFilterSheet({ title, options, selectedId, onS
                 }}
                 className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left active:bg-muted"
               >
-                <span className={`text-sm ${on ? 'font-bold text-primary' : 'font-medium text-foreground'}`}>
+                <span className={`text-sm ${on ? 'font-bold text-primary-ink' : 'font-medium text-foreground'}`}>
                   {opt.label}
                 </span>
                 {on && (
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="h-5 w-5 text-primary shrink-0">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="h-5 w-5 text-primary-ink shrink-0">
                     <path d="M5 12l5 5 9-11" strokeLinecap="round" strokeLinejoin="round" />
                   </svg>
                 )}

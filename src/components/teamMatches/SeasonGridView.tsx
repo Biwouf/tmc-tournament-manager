@@ -82,7 +82,7 @@ function Block({
       {block.equipes.length === 0 ? (
         <p className="rounded-xl border border-dashed border-border bg-card/50 p-5 text-center text-sm text-muted-foreground">
           Aucune équipe dans cette compétition.{' '}
-          <Link to="/team-matches/admin" className="font-semibold text-primary hover:underline">
+          <Link to="/team-matches/admin" className="font-semibold text-primary-ink hover:underline">
             Ajoutez-en une
           </Link>
           .
@@ -119,7 +119,7 @@ function Block({
                   <div className="sticky left-0 z-10 flex flex-col justify-center border-r border-border bg-card pl-2.5 pr-2">
                     <Link
                       to={`/team-matches/equipe/${row.equipe.id}`}
-                      className="text-sm font-bold hover:text-primary hover:underline"
+                      className="text-sm font-bold hover:text-primary-ink hover:underline"
                     >
                       Équipe {row.equipe.numero}
                     </Link>
@@ -164,7 +164,7 @@ export default function SeasonGridView({
     return (
       <div className="rounded-[13px] border border-dashed border-border bg-card/50 p-12 text-center text-muted-foreground">
         Aucune compétition dans cette saison.{' '}
-        <Link to="/team-matches/admin" className="font-semibold text-primary hover:underline">
+        <Link to="/team-matches/admin" className="font-semibold text-primary-ink hover:underline">
           Ajoutez vos équipes depuis Ten’Up
         </Link>
         .

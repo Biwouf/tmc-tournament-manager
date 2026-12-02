@@ -29,7 +29,7 @@
 }
 .booking-segments button[aria-pressed='true'] {
   background: hsl(var(--card));
-  color: hsl(var(--primary));
+  color: hsl(var(--primary-ink));
   box-shadow: 0 1px 5px #0000000d;
 }
 .booking-management-tab {
@@ -41,7 +41,7 @@
   width: 100%;
   font-size: 13px;
   font-weight: 700;
-  color: hsl(var(--primary));
+  color: hsl(var(--primary-ink));
   padding: 6px 10px;
   margin-top: 5px;
   border-radius: 9px;
@@ -58,7 +58,7 @@
 }
 .booking-info {
   background: hsl(var(--primary) / 0.055);
-  border: 1px solid hsl(var(--primary) / 0.12);
+  border: 1px solid hsl(var(--primary-ink) / 0.12);
   border-radius: 12px;
   padding: 12px;
   margin: 12px 0;
@@ -96,7 +96,7 @@
   min-width: 44px;
   min-height: 44px;
   font-size: 24px;
-  color: hsl(var(--primary));
+  color: hsl(var(--primary-ink));
 }
 .booking-day {
   text-transform: uppercase;
@@ -133,7 +133,7 @@
   width: 64px;
   flex-shrink: 0;
   background: hsl(var(--primary) / 0.055);
-  color: hsl(var(--primary));
+  color: hsl(var(--primary-ink));
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -163,7 +163,7 @@
 }
 .booking-card-title p {
   text-transform: uppercase;
-  color: hsl(var(--primary));
+  color: hsl(var(--primary-ink));
   font-size: 10px;
   letter-spacing: 0.04em;
   font-weight: 800;
@@ -282,7 +282,7 @@
 .booking-manage {
   width: 100%;
   min-height: 44px;
-  color: hsl(var(--primary));
+  color: hsl(var(--primary-ink));
   font-size: 12px;
   font-weight: 800;
   margin-top: 8px;
@@ -435,7 +435,7 @@
   justify-content: center;
   font-size: 11px;
   font-weight: 800;
-  color: hsl(var(--primary));
+  color: hsl(var(--primary-ink));
 }
 .booking-request label,
 .booking-profile label {

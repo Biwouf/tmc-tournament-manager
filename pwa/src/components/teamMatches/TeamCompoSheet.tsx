@@ -78,7 +78,7 @@ export default function TeamCompoSheet({ detail, clubId, slots, onClose }: {
   const team = (s: Side) => s === 0 ? 'notre équipe' : opponent;
   const steps = ['Photo de notre compo', `Photo de la compo de ${opponent}`, 'Vérification'];
   const current = side === 'review' ? 2 : side;
-  const photoInput = (s: Side, label: string, primary: boolean) => <label className={`flex min-h-12 w-full cursor-pointer items-center justify-center rounded-lg px-4 font-semibold ${primary ? 'bg-primary text-primary-foreground' : 'border border-primary text-primary'}`}>
+  const photoInput = (s: Side, label: string, primary: boolean) => <label className={`flex min-h-12 w-full cursor-pointer items-center justify-center rounded-lg px-4 font-semibold ${primary ? 'bg-primary text-primary-foreground' : 'border border-primary-ink text-primary-ink'}`}>
     {label}
     <input type="file" accept="image/*" capture="environment" className="sr-only"
       onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void scan(s, file, side === 'review' ? 'review' : undefined); }} />
@@ -121,7 +121,7 @@ export default function TeamCompoSheet({ detail, clubId, slots, onClose }: {
     <ol className="mb-5 space-y-2" aria-label="Étapes">
       {steps.map((label, index) => <li key={label} aria-current={index === current ? 'step' : undefined}
         className={`flex items-center gap-3 rounded-lg p-2 text-sm ${index === current ? 'bg-primary/10 font-semibold' : index < current ? 'text-muted-foreground' : 'text-muted-foreground opacity-60'}`}>
-        <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${index < current ? 'bg-primary text-primary-foreground' : index === current ? 'border-2 border-primary text-primary' : 'border border-border'}`}>{index < current ? '✓' : index + 1}</span>
+        <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${index < current ? 'bg-primary text-primary-foreground' : index === current ? 'border-2 border-primary-ink text-primary-ink' : 'border border-border'}`}>{index < current ? '✓' : index + 1}</span>
         <span>{label}{index < 2 && read[index] ? ` · ${read[index]}` : ''}</span>
       </li>)}
     </ol>
