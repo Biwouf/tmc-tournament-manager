@@ -89,7 +89,7 @@ export default function AppReadyStep({ club, config, state, complete, goTo, fini
           </button>
         </li>
         <li>
-          <Link className="fs-anytime-row" to="/admin/site" onClick={() => void settle()}>
+          <Link className="fs-anytime-row" to="/admin/site/verification" onClick={() => void settle()}>
             <Mark done={published} /><span>Relire votre site</span><span className="fs-anytime-time">prérempli</span>
           </Link>
         </li>

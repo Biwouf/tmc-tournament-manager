@@ -660,7 +660,7 @@ test('onboarding P2: tenup_club_id known → « Votre app est prête », read wi
   // « Quand vous voulez » : affiche, site, bureau.
   const rows = [...document.querySelectorAll('.fs-anytime-row')].map(r => r.textContent);
   assert.deepEqual(rows, ['Affiche du week-end1 min', 'Relire votre siteprérempli', 'Inviter le bureau30 s']);
-  assert.deepEqual([...document.querySelectorAll('a.fs-anytime-row')].map(a => a.getAttribute('href')), ['/admin/site', '/admin/members']);
+  assert.deepEqual([...document.querySelectorAll('a.fs-anytime-row')].map(a => a.getAttribute('href')), ['/admin/site/verification', '/admin/members']);
   assert.ok(buttonNamed('Partager l’app aux adhérents'));
   assert.ok(buttonNamed('Aller au tableau de bord'));
   await unmount();
@@ -737,7 +737,7 @@ test('PR #277: during the import, the progress is spoken politely every 15 s at 
   const unmount = await mount(page());
   try {
     for (let i = 0; i < 4; i++) await flush();
-    assert.equal(document.querySelector('a.fs-anytime-row[href="/admin/site"] .fs-anytime-mark').textContent, '✓Fait : ');
+    assert.equal(document.querySelector('a.fs-anytime-row[href="/admin/site/verification"] .fs-anytime-mark').textContent, '✓Fait : ');
     await click('Importer mes équipes');
     for (let i = 0; i < 6; i++) await flush();
     const spoken = document.querySelector('.fs-import [aria-live="polite"]');
