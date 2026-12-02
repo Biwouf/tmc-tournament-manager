@@ -3,7 +3,7 @@ import { supabase } from '../../lib/supabase';
 import type { LiveSet3Format, TeamEquipe, TeamFormat, TeamGenre, TeamSaison } from '../../types';
 import Modal from '../dashboard/Modal';
 import { FORMAT_LABELS, GENRE_LABELS, GENRES_BY_TYPE } from './teamMatchLabels';
-import { errorMessage, missingFields, seasonCompetitions, type CompetitionDraft } from './teamImport';
+import { errorMessage, missingFields, refreshOpponentLogos, seasonCompetitions, type CompetitionDraft } from './teamImport';
 import {
   groupClubTeams, importClubTeams, newClubTeams, prepareClubCompetitions,
   type ClubTeamRow, type ImportItem, type NewClubGroup, type PreparedGroup, type TeamOutcome,
@@ -134,7 +134,9 @@ function SyncDialog({ clubId, saison, otherActive, onImported, onClose }: {
     setPhase('importing');
     const ready = items.flatMap((p): ImportItem[] => (p.competition ? [{ teams: p.teams, competition: p.competition }] : p.draft ? [{ teams: p.teams, draft: p.draft }] : []));
     try {
-      await importClubTeams(supabase, clubId, saison.id, ready, (key, outcome) => setOutcomes((o) => ({ ...o, [key]: outcome })));
+      const equipeIds = await importClubTeams(supabase, clubId, saison.id, ready, (key, outcome) => setOutcomes((o) => ({ ...o, [key]: outcome })));
+      // Logos des clubs adverses (modèles vidéo), une fois le worker libéré par l'import.
+      void refreshOpponentLogos(supabase, clubId, equipeIds);
     } finally {
       setPhase('done');
       onImported();

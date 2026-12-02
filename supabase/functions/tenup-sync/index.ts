@@ -2,6 +2,7 @@ import { normalizeTenupPoolUrl, validateTenupPool } from '../../../shared/tenupP
 import { normalizeTenupCompetitionUrl } from '../../../shared/tenupCompetitionUrl.mjs';
 import { normalizeTenupClubUrl, validateTenupClub } from '../../../shared/tenupClub.mjs';
 import { validateTenupFinal } from '../../../shared/tenupFinal.mjs';
+import { opponentLinks, refreshClubLogos, validateTenupOpponentClubs } from '../../../shared/tenupOpponentLogos.mjs';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 const headers = {
   'Access-Control-Allow-Origin': '*',
@@ -99,6 +100,53 @@ Deno.serve(async req => {
       const { data: result, error: applyError } = await client.rpc('team_tenup_final_apply', { p_preview: begun.id });
       if (applyError) return json(applyError.code === '42501' ? 403 : 400, { error: applyError.message });
       return json(200, result);
+    }
+    if (body.kind === 'opponent-logos') {
+      // Logos des clubs adverses d'une équipe importée (modèles vidéo), appelé en arrière-plan par le
+      // BO après un import : hors quota Ten'Up, au plus toutes les 6 h et seulement s'il manque un
+      // club adverse ou qu'un logo a plus de 30 jours (SQL). Rien ne bloque l'import : une erreur ici
+      // n'est qu'un logo absent (repli typographique), le BO ne l'affiche pas.
+      if (!uuid.test(body.club_id) || !uuid.test(body.equipe_id)) return json(400, { error: 'Requête invalide.' });
+      const { data: begun, error } = await client.rpc('team_tenup_opponent_logos_begin', { p_club: body.club_id, p_equipe: body.equipe_id });
+      if (error) return json(error.code === '42501' ? 403 : 400, { error: error.message });
+      if (!begun?.needed) return json(200, { status: 'fresh' });
+      // Worker occupé par une autre lecture (import, profil du club) : on lui laisse la place et on
+      // réessaie toutes les 4 s, 8 fois au plus (~30 s), jamais au-delà.
+      let response: Response;
+      for (let attempt = 0; ; attempt++) {
+        response = await fetch(workerEndpoint, {
+          method: 'POST', redirect: 'error', signal: AbortSignal.timeout(50_000), headers: workerHeaders,
+          body: JSON.stringify({ kind: 'opponent-logos', url: begun.url }),
+        });
+        if (response.status !== 429 || attempt >= 7) break;
+        await new Promise((resolve) => setTimeout(resolve, 4_000));
+      }
+      if (!response.ok) { console.warn('[tenup-sync] opponent logos unavailable', { status: response.status }); return json(502, { error: 'Logos des clubs adverses indisponibles.' }); }
+      const raw = await response.text();
+      let payload;
+      try { if (raw.length > 200_000) throw new Error('too large'); payload = validateTenupOpponentClubs(JSON.parse(raw)); }
+      catch { console.warn('[tenup-sync] opponent logos unreadable'); return json(502, { error: 'Logos des clubs adverses illisibles.' }); }
+      const links = opponentLinks(payload, begun.team_id);
+      const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+      const { data: linked, error: linkError } = await admin.rpc('team_tenup_opponent_links_apply', { p_equipe: body.equipe_id, p_links: links });
+      if (linkError) return json(500, { error: 'Clubs adverses non enregistrés.' });
+      const clubIds = new Set(links.map((l: { club: string }) => l.club));
+      const { data: rows } = clubIds.size
+        ? await admin.from('tenup_clubs').select('tenup_club_id,logo_path,logo_fetched_at').in('tenup_club_id', [...clubIds])
+        : { data: [] };
+      const logos = await refreshClubLogos({
+        clubs: payload.teams.filter((t: { club_id: string | null }) => t.club_id && clubIds.has(t.club_id)),
+        current: new Map((rows ?? []).map((r: { tenup_club_id: string }) => [r.tenup_club_id, r])),
+        upload: async (path: string, bytes: Uint8Array, contentType: string) => {
+          const { error: uploadError } = await admin.storage.from('content-images').upload(path, bytes, { contentType, cacheControl: '3600', upsert: true });
+          if (uploadError) throw new Error(uploadError.message);
+        },
+        save: async (id: string, values: Record<string, unknown>) => {
+          const { error: saveError } = await admin.from('tenup_clubs').update(values).eq('tenup_club_id', id);
+          if (saveError) throw new Error(saveError.message);
+        },
+      });
+      return json(200, { status: 'ok', linked, logos });
     }
     if (body.kind === 'club') {
       // Page « Matchs par équipe » du club : la liste de ses équipes (aucune écriture ici).

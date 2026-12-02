@@ -455,7 +455,8 @@ test('one pool link: season, competition, team and encounters created; the phone
   await flush();
   assert.deepEqual(events(), [['teams_import_started', {}], ['teams_imported', { count: 1 }]]);
   assert.equal(db.team_equipes.length, 1);
-  assert.deepEqual(log.filter(l => l[0] === 'tenup').map(l => l[1]), ['competition', 'pool']);
+  // Logos des clubs adverses lus en arrière-plan, une fois l'équipe créée.
+  assert.deepEqual(log.filter(l => l[0] === 'tenup').map(l => l[1]), ['competition', 'pool', 'opponent-logos']);
   assert.match(text(), /TC ALPHA 1Hommes Seniors · Division 2 · 2 rencontres/);
   assert.match(text(), /vs US BETA 1/, 'phone shows the real encounters');
   assert.match(text(), /vs AS GAMMA 1/);
@@ -588,8 +589,9 @@ test('club link: every team listed by championship, all ticked; import creates t
   await act(async () => boxes[1].click()); await flush();
   await click('Importer 2 équipes');
   for (let i = 0; i < 10; i++) await flush();
-  assert.deepEqual(log.filter(l => l[0] === 'tenup').map(l => l[1]), ['club', 'competition', 'pool', 'pool']);
-  // S8b : une fois les poules lues (le worker est libre), le profil du club part en tâche de fond.
+  // Logos des clubs adverses de l'équipe importée, puis (S8b) le profil du club, une lecture après
+  // l'autre : le worker n'en mène qu'une à la fois.
+  assert.deepEqual(log.filter(l => l[0] === 'tenup').map(l => l[1]), ['club', 'competition', 'pool', 'pool', 'opponent-logos']);
   assert.deepEqual(log.filter(l => l[0] === 'tenup-site').map(l => l[1]), [{ club_id: 'c1', background: true }]);
   assert.ok(log.findIndex(l => l[0] === 'tenup-site') > log.findLastIndex(l => l[0] === 'tenup'), 'after the last pool read');
   assert.equal(db.team_competitions[0].genre, 'hommes', 'gender from the « Homme » badge');

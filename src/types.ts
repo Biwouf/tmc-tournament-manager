@@ -117,6 +117,8 @@ export interface TeamMatch {
   time: string;              // "HH:MM"
   /** Compo de la rencontre, pour la story « Prochaines rencontres » ; absente si non chargée. */
   compo?: TeamMatchPlayer[];
+  /** URL publique du logo du club adverse (Ten'Up) ; absente ou `null` → repli typographique. */
+  opponentLogo?: string | null;
 }
 
 export interface TeamMatchPlayer {
@@ -367,6 +369,10 @@ export interface TeamRencontre {
   photo_urls: string[];
   /** Cadrage du visuel « Esprit d'équipe » par URL de photo (migration 2026111801). */
   photo_crops?: Record<string, PhotoCrop>;
+  /** Club Ten'Up de l'adversaire, relié par la lecture des logos adverses (migration 2026120230). */
+  adverse_tenup_club_id?: string | null;
+  /** Jointure `opponent_club:tenup_clubs(logo_path)` : chemin du logo dans `content-images`. */
+  opponent_club?: { logo_path: string | null } | null;
   created_at: string;
   updated_at: string;
 }

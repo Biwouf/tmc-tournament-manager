@@ -622,6 +622,40 @@ milieu, et chaque partie, story complète, rejoue l'intro de chacun de ses jours
 joueurs, 37 s → 2 + 2). `shareableStory` (premiers pas) prend la même option ; l'étape « Vos
 affiches » ne l'active pas.
 
+### Logo du club adverse (données, 02/12/2026)
+
+`TeamMatch.opponentLogo?: string | null` : URL publique du logo du club adverse, `null` ou absente →
+repli typographique des modèles. Seul `rencontreToTeamMatch` (`poster/posterHelpers.ts`) la
+renseigne, à partir de la jointure `opponent_club:tenup_clubs(logo_path)` lue par
+`useTeamSeasonGrid` ; `logo_path` est converti en URL publique du bucket `content-images`
+(fonction injectée par `posterSelection.ts`).
+
+D'où vient le logo (Ten'Up ne donne dans une poule que des identifiants d'équipe) :
+
+1. Après un import d'équipes (lien de poule, « Synchroniser Ten'Up », premiers pas), le BO appelle
+   `tenup-sync` `{ kind: 'opponent-logos', club_id, equipe_id }`, une équipe à la fois, en
+   arrière-plan (`refreshOpponentLogos`, `teamImport.ts`). Aux premiers pas, avant la lecture du
+   profil du club (`tenup-site`), qui compterait un worker occupé comme un échec.
+2. SQL (`team_tenup_opponent_logos_begin`, admin du club) ne laisse lire que s'il manque un club
+   adverse sur une rencontre de poule de l'équipe, ou qu'un logo a plus de 30 jours ; une lecture au
+   plus toutes les 6 h par équipe (`team_equipes.tenup_logos_read_at`). Hors quota Ten'Up.
+3. Le worker (`kind: 'opponent-logos'`, lien de la poule) lit le payload Next.js de la poule
+   (toutes les rencontres), puis, par `fetch` de même origine dans la page, la page de chaque équipe
+   (`codeClub` = id du club Ten'Up) et la page `/club/<id>` (JSON-LD `logo`).
+4. L'Edge relie chaque rencontre de poule à son club adverse (`team_rencontres.adverse_tenup_club_id`,
+   `team_tenup_opponent_links_apply`, clé service), puis copie le logo de chaque club adverse dont
+   la dernière tentative a plus de 30 jours dans `content-images/_tenup-clubs/<id>/logo` (chemin
+   stable, `upsert`) et met à jour `tenup_clubs` (cache **par club**, partagé entre clubs feelike).
+
+Garde-fous (`shared/tenupOpponentLogos.mjs`) : logo `cmsclub.fft.fr` seulement, png / jpeg / webp /
+svg (sans script ni gestionnaire d'événement), 2 Mo au plus, 5 s, sans redirection. Pas de logo sur
+Ten'Up (champ `logo` absent du JSON-LD, constaté pour Castelsarrasin 60820056) ou URL hors du CMS
+des clubs (visuel générique) → `logo_path = null`. Téléchargement ou dépôt en échec → l'ancien logo
+reste, la tentative est datée (pas de nouvel essai avant 30 jours) et journalisée. Worker occupé :
+8 essais espacés de 4 s au plus, puis abandon ; jamais d'erreur visible, jamais d'import bloqué.
+Les rencontres de phase finale ne sont pas reliées (pas dans le payload de la poule) : repli
+typographique.
+
 ## État React (local, pas de persistance)
 
 | State | Type | Rôle |
