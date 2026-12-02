@@ -10,7 +10,6 @@ import { normalizeTenupClubProfileUrl } from '../../../shared/tenupSite.mjs';
 import type { ClubConfig } from '../../lib/clubConfig';
 import { saveClubConfigGroup } from '../../lib/clubConfigWrite';
 import { deleteConfigImage } from '../../lib/configImages';
-import { extraPanelPath, missingSiteExtras } from '../../lib/siteExtras';
 import { SITE_SCREENS } from '../../lib/siteScreens';
 import { supabase } from '../../lib/supabase';
 import { consumeTenupSite, loadTenupSite, readTenupSite, type TenupSiteState } from '../../lib/tenupSiteClient';
@@ -195,20 +194,6 @@ export default function TenupSiteImport({ clubId, config, onSaved }: {
                 ))}
                 .
               </p>
-              {/* S8b-bis : ce que Ten'Up ne donne pas, à ajouter à la main (facultatif). */}
-              {missingSiteExtras(config).length > 0 && (
-                <div className="mt-3">
-                  <p className="m-0 text-sm font-medium">À compléter ensuite, Ten’Up ne le donne pas :</p>
-                  <ul className="m-0 mt-1 flex list-none flex-col gap-1 p-0 text-sm">
-                    {missingSiteExtras(config).map((extra) => (
-                      <li key={extra.id}>
-                        <Link to={extraPanelPath(extra)} className="font-medium text-primary underline-offset-2 hover:underline">{extra.title}</Link>
-                        <span className="text-muted-foreground"> — {extra.detail}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
             </div>
             {rereadLink}
           </div>

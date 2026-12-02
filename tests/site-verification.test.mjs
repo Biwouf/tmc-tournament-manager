@@ -177,6 +177,10 @@ test('Ten’Up: three cards prefilled, one write per card, then open at 3/3 only
 
   assert.equal(openButton().getAttribute('aria-disabled'), 'false');
   assert.match(text(), /Relire le reste de Ten’Up/);
+  // Commit 3 : les extras que Ten'Up ne donne pas ne vivent plus qu'ici.
+  const further = document.querySelector('details').textContent;
+  assert.match(further, /Mot du président·e — Quelques lignes pour accueillir/);
+  assert.match(further, /Partenaires — Leurs logos sur le site/);
   await click(openButton());
   assert.deepEqual(calls.filter((c) => c[1] === 'club_set_site_published').map((c) => c[2].p_published), [true]);
   assert.equal(document.activeElement.textContent, 'Votre site est ouvert à Google');
