@@ -9,7 +9,7 @@ const rencontresCourt: VideoTemplate<'rencontres', CourtTimeline> = {
   domain: 'rencontres',
   label: 'Court en caméra',
   description: 'La caméra survole le court, chaque match atterrit dessus',
-  status: 'preview',
+  status: 'live',
   formats: ['story'],
   compo: false,
   buildTimeline: ({ matches }) => buildCourtTimeline(matches),

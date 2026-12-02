@@ -1,6 +1,6 @@
 # Bibliothèque de modèles vidéo
 
-> Statut : **VT0** (PR #303) et **VT1** (sélecteur, défaut du club, 3 modèles de rencontres en `preview`, 02/12/2026) livrés ; reste la validation des 3 modèles puis leur passage en `live`, et les logos adverses côté données. Module concerné : section « Visuels » du BO
+> Statut : **VT0** (PR #303) et **VT1** (sélecteur, défaut du club, 3 modèles de rencontres en `preview`, 02/12/2026) livrés ; les 3 modèles passent en `live` le 02/12/2026, avec le sélecteur dans les premiers pas (recette Chrome + Safari faite en production, pas avant). Module concerné : section « Visuels » du BO
 > (`/medias`, types Tournoi et Matchs par équipe) et premiers pas (`AffichesStep`).
 > Specs liées : `GEN_PROG.md` (affiches et stories actuelles), `MULTI_TENANT.md` §6.1 (config club).
 
@@ -164,8 +164,11 @@ demande) quand la bibliothèque grossira (repère : le worker d'export fait 86 k
 - Le **nom du fichier** MP4 contient l'id du modèle quand ce n'est pas le modèle par défaut du sujet
   (`programme-2026-12-06-neon.mp4`), pour que les noms actuels ne changent pas.
 - **Publication en story Facebook** : inchangée. Elle envoie les parties de `template.buildStoryParts`.
-- **Premiers pas (`AffichesStep`)** : pas de sélecteur. On utilise le modèle par défaut du club, ou à
-  défaut celui du sujet. L'aperçu (`StoryPlayer`) dessine avec `template.render` et fige l'image
+- **Premiers pas (`AffichesStep`)** : depuis le 02/12/2026, le même `VideoTemplatePicker` (« Style de la
+  vidéo », sous le lecteur, désactivé pendant l'encodage, absent sans rencontre cochée) et le même
+  `useTemplateChoice` : présélection sur le défaut du club, `remember()` à la création de la vidéo
+  (le fondateur est admin). Changer de modèle relance l'aperçu et invalide la vidéo déjà encodée ;
+  le fichier est suffixé par le modèle comme dans `/medias`. L'aperçu (`StoryPlayer`) dessine avec `template.render` et fige l'image
   `template.posterTime` ; la story partagée vient de `shareableStory` (`_kit/storyParts.ts`).
 
 ## 5. Ajouter un modèle (procédure)
@@ -214,7 +217,7 @@ videos: { defaults: { tournoi?: string; rencontres?: string } }
 |---|---|---|---|
 | **VT0** ✅ | Contrat (`types.ts`), `_kit/`, registre, moteur piloté par `templateId`. Les deux modèles actuels deviennent `tournoi-classique` et `rencontres-classique`, avec un **rendu identique**. `useVideoExport` porte le moteur ; `useRencontresVideo` devient l'enveloppe du sujet rencontres, `ProgrammeAnimationSection` celle du tournoi. Mise à jour de `CODEBASE.md` et `GEN_PROG.md`. | Aucun | Les tests existants passent sans modification de leurs attentes. Fait : journal de **tous les appels de dessin** (contextes 2D et OffscreenCanvas, dégradés compris) sur 1 696 images (8 cas : story, carré, sans club, partie de story, rencontres avec et sans compo et partenaires ; 2 jeux de logos ; 2 couleurs), **identique** avant et après (1,9 M d'appels). Les pixels, eux, varient d'une passe à l'autre sur le même code (Chrome bascule le canvas entre GPU et CPU) : ils ne prouvent rien. Exporter un MP4 de chaque sujet et le publier en story sur DEV. |
 | **VT1** ✅ | `VideoTemplatePicker` (vignettes), `useTemplateChoice`, groupe `config.videos` (lecture et écriture), défaut appliqué dans `/medias` et les premiers pas. Fusionné avec la première livraison de modèles : **Affiche matchday**, **Court en caméra**, **Broadcast TV** (prototype validé du 28/11/2026, porté tel quel, cf. `GEN_PROG.md` « Modèles de la story ») en `preview`. `useVideoExport` décode les images propres au sujet (`images` → `assets.images`) pour les logos adverses. | Visible du super-admin seul tant que les 3 modèles sont en `preview` | `npm run test:video-templates` (registre, défaut, `config.videos`, contrat de chaque modèle) et `test:rencontres-templates` (11 tests du prototype). Appels de dessin des deux modèles classiques identiques à la référence. Export MP4 réel des 4 modèles de rencontres, avec et sans logos (dont une URL en 404), dans le worker. Sélecteur monté seul : vignettes et sélection. **Non vérifié** : `/medias` connecté, écriture du défaut par un admin, Safari. |
-| **Suite** | Passage des 3 modèles en `live` après validation (Chrome et Safari) ; logos adverses côté données (migration `logo_path`, worker Ten'Up, données des rencontres, `posterHelpers`) dans un chantier séparé. | Choix ouvert à tous les clubs | §5 |
+| **Suite** | ✅ Passage des 3 modèles en `live` (02/12/2026, avec le sélecteur des premiers pas), sans recette Chrome + Safari préalable ; logos adverses côté données (migration `logo_path`, worker Ten'Up, données des rencontres, `posterHelpers`) dans un chantier séparé. | Choix ouvert à tous les clubs | §5 |
 
 VT0 est la plus risquée : c'est un déplacement d'environ 3 500 lignes. On n'y change **aucune**
 logique de rendu. Les renommages de fichiers et la création du kit se font dans des commits séparés

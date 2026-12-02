@@ -9,7 +9,7 @@ const rencontresBroadcast: VideoTemplate<'rencontres', BroadcastTimeline> = {
   domain: 'rencontres',
   label: 'Broadcast TV',
   description: 'Habillage télé : face-à-face, bandeaux, tableau des matchs',
-  status: 'preview',
+  status: 'live',
   formats: ['story'],
   compo: false,
   buildTimeline: ({ matches }) => buildBroadcastTimeline(matches),

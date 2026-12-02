@@ -9,7 +9,7 @@ const rencontresAffiche: VideoTemplate<'rencontres', AfficheTimeline> = {
   domain: 'rencontres',
   label: 'Affiche matchday',
   description: 'Une rencontre par écran, typo géante, coupes rythmées',
-  status: 'preview',
+  status: 'live',
   formats: ['story'],
   compo: false,
   buildTimeline: ({ matches }) => buildAfficheTimeline(matches),

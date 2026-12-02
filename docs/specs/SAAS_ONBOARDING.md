@@ -649,6 +649,11 @@ carte QR de `05d` : W1b abandonné).
   Pause/Lire (vrai bouton, clavier, WCAG 2.2.2), pastille « Aperçu », barre de lecture. Aucun
   contrôle de son (il n'y a pas de piste audio). `prefers-reduced-motion` : image fixe de l'écran
   final (`tl.end + 2,5 s` : logo, « Venez nous encourager ! ») et bouton Lire.
+- **Style de la vidéo** (02/12/2026) : sous le lecteur, les 4 modèles de rencontres de la bibliothèque
+  (`VideoTemplatePicker`, vignettes dessinées sur les rencontres cochées), présélection sur le défaut
+  du club ; le modèle retenu à la création de la vidéo devient le défaut du club (`useTemplateChoice`,
+  cf. `VIDEO_TEMPLATES.md` §4 et §6). Un changement de modèle relance l'aperçu ; `video_previewed`
+  n'est compté qu'une fois.
 - **Place** : dans l'étape jusqu'à 860 px (`05a`) ; au-delà, dans le panneau de droite (`05d`) par
   un portail vers l'emplacement que pose `AffichesPreview` (`setStorySlot` / `useStorySlot`,
   `posterSignal.ts`). Sur petit écran, « Voir l'aperçu » montre l'affiche.
