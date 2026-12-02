@@ -34,6 +34,7 @@ import SuperAdminPage from './pages/SuperAdminPage';
 import FirstStepsGate from './components/firstSteps/FirstStepsGate';
 import AdminInboxProvider from './components/layout/AdminInboxProvider';
 import AdminLayout from './components/layout/AdminLayout';
+import TenupSiteAutoApply from './components/siteConfig/TenupSiteAutoApply';
 import TeamMatchesPage from './pages/TeamMatchesPage';
 import TeamMatchesAdminPage from './pages/TeamMatchesAdminPage';
 import TeamEquipePage from './pages/TeamEquipePage';
@@ -158,6 +159,8 @@ function GuardedRoutes({ user }: { user: User | null }) {
       {isSupport && user && club && (
         <SupportBanner clubName={club.name} suspended={club.status !== 'active'} />
       )}
+      {/* Brief SITE_AUTO_TENUP : proposition Ten'Up appliquée d'office (nouveau club self-serve). */}
+      {user && <TenupSiteAutoApply />}
       <Routes>
           <Route path="/forgot-password" element={<PasswordRecoveryPage key="forgot" />} />
           <Route path="/reset-password" element={<PasswordRecoveryPage key="reset" reset />} />

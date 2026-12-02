@@ -33,9 +33,13 @@ export async function readTenupSite(client: Client, clubId: string, value: strin
   return payload;
 }
 
+/** Émis une fois la lecture en tâche de fond lancée : `TenupSiteAutoApply` reprend alors sa veille. */
+export const TENUP_SITE_STARTED = 'tenup-site:started';
+
 /** Lecture en tâche de fond : jamais bloquante, jamais une erreur visible (le bouton manuel reste). */
 export async function startTenupSiteBackground(client: Client, clubId: string): Promise<void> {
   try { await client.functions.invoke('tenup-site', { body: { club_id: clubId, background: true } }); } catch { /* rien */ }
+  if (typeof window !== 'undefined') window.dispatchEvent(new window.Event(TENUP_SITE_STARTED));
 }
 
 export async function loadTenupSite(client: Client, clubId: string): Promise<{ state: TenupSiteState; proposal: TenupSiteProposal | null; readAt: string | null }> {
