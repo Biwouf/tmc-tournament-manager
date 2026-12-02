@@ -426,8 +426,19 @@ test('/admin/site: « visible par lien », gaps as links, ⬤ only on what Googl
     // Le lien d'un manque déplie le panneau Contact.
     await act(async () => [...card.querySelectorAll('a')].find((a) => a.textContent === 'l’adresse').click());
     await flush();
-    const marked = [...document.querySelectorAll('label')].filter((l) => l.textContent.includes('⬤')).map((l) => l.textContent.replace('⬤', '').trim());
-    assert.deepEqual(marked, ['Rue', 'Code postal', 'Ville', 'Téléphone', 'E-mail public']);
+    const marked = () => [...document.querySelectorAll('label')].filter((l) => l.textContent.includes('⬤')).map((l) => l.firstChild.textContent.trim());
+    assert.deepEqual(marked(), ['Rue', 'Code postal', 'Ville', 'Téléphone', 'E-mail public']);
+    // Nom accessible : le ⬤ est masqué, un texte le remplace (revue PR #301, M4).
+    const street = [...document.querySelectorAll('label')].find((l) => l.firstChild.textContent.trim() === 'Rue');
+    assert.equal(street.querySelector('[aria-hidden]').textContent, '⬤');
+    assert.equal(street.querySelector('.sr-only').textContent, ' (attendu pour ouvrir le site à Google)');
+    assert.equal(street.querySelector('[title]'), null);
+    // Téléphone OU e-mail : l'un rempli, aucun des deux n'est plus marqué (M1).
+    const phone = document.getElementById([...document.querySelectorAll('label')].find((l) => l.firstChild.textContent.trim() === 'Téléphone').htmlFor);
+    await type(phone, '05 63 00 00 00');
+    assert.deepEqual(marked(), ['Rue', 'Code postal', 'Ville']);
+    // La légende suit le bloc de statut (M3).
+    assert.match(card.parentElement.textContent, /attendu pour ouvrir le site à Google$/);
   } finally { await unmount(); }
 });
 
@@ -450,4 +461,103 @@ test('/admin/site: open and close to Google in one click, no confirmation window
     assert.deepEqual(log.filter(([, n]) => n === 'club_set_site_published').at(-1)[2], { p_club: CLUB, p_published: false });
     assert.equal(document.querySelector('#site-publication-title').textContent, 'Visible par lien · pas encore sur Google');
   } finally { dom.window.confirm = confirm; await unmount(); }
+});
+
+// ── Revue PR #301 : bouton relais, trois états, focus, double clic, liens tapables ─────────
+const COMPLETE_SITE = {
+  brand: { name: 'TC Alpha' },
+  home: { published: true, hero_title: 'Bienvenue' },
+  pricing: { published: true, season: '2026/2027', membership: [{ name: 'Adulte', price: 180 }] },
+  contact: { published: true, address_street: '1 rue du Court', address_postal_code: '82100', address_city: 'Moissac', email: 'club@example.test' },
+};
+const statusTitle = () => document.querySelector('#site-publication-title').textContent;
+
+test('/admin/site: three honest states, and the same warning as the checklist when indexing is off', async () => {
+  // Ouvert, avec des manques : ouvert à Google, pas visible.
+  reset({ theClub: { ...self, site_published: true } });
+  let unmount = await mount();
+  try {
+    assert.equal(statusTitle(), 'Ouvert à Google · pas encore visible');
+    assert.match(text(), /Google ne le montrera pas tant qu’il manque/);
+    assert.ok(buttonNamed('Refermer à Google'));
+  } finally { await unmount(); }
+  // Ouvert, complet, référencement coupé : pas visible non plus, et l'avertissement ambre.
+  reset({ config: { ...COMPLETE_SITE, settings: { search_indexing: false } }, theClub: { ...self, site_published: true } });
+  unmount = await mount();
+  try {
+    assert.equal(statusTitle(), 'Ouvert à Google · pas encore visible');
+    assert.match(text(), /Le référencement est désactivé dans « Affichage des sections »/);
+  } finally { await unmount(); }
+  // Non ouvert, complet, référencement coupé : aucune promesse « apparaîtra dans les résultats ».
+  reset({ config: { ...COMPLETE_SITE, settings: { search_indexing: false } } });
+  unmount = await mount();
+  try {
+    assert.equal(statusTitle(), 'Visible par lien · pas encore sur Google');
+    assert.doesNotMatch(text(), /apparaîtra dans les résultats/);
+    assert.match(text(), /Le référencement est désactivé dans « Affichage des sections »/);
+  } finally { await unmount(); }
+  // Ouvert, complet, référencement actif : visible sur Google.
+  reset({ config: COMPLETE_SITE, theClub: { ...self, site_published: true } });
+  unmount = await mount();
+  try {
+    assert.equal(statusTitle(), 'Visible sur Google');
+  } finally { await unmount(); }
+});
+
+test('/admin/site: the button keeps the focus and is never disabled; a double click calls the RPC once', async () => {
+  reset({ config: COMPLETE_SITE });
+  const unmount = await mount();
+  try {
+    const open = buttonNamed('Ouvrir à Google');
+    open.focus();
+    await act(async () => { open.click(); open.click(); });
+    await flush();
+    assert.equal(log.filter(([, n]) => n === 'club_set_site_published').length, 1, 'one call for a double click');
+    assert.equal(document.activeElement, open, 'same button, now « Refermer à Google »');
+    assert.equal(open.textContent, 'Refermer à Google');
+    assert.equal(open.disabled, false);
+    assert.equal(open.getAttribute('aria-busy'), 'false');
+    // L'alerte d'erreur est hors de la région polie (pas de double annonce).
+    assert.equal(document.querySelector('#site-publication-title').closest('[aria-live]').querySelector('[role="alert"]'), null);
+  } finally { await unmount(); }
+});
+
+test('/admin/site: closing a site with gaps moves the focus to the status title', async () => {
+  reset({ theClub: { ...self, site_published: true } });
+  const unmount = await mount();
+  try {
+    const close = buttonNamed('Refermer à Google');
+    close.focus();
+    await act(async () => close.click());
+    await flush();
+    assert.equal(buttonNamed('Ouvrir à Google'), undefined, 'the button is gone (gaps)');
+    assert.equal(document.activeElement, document.getElementById('site-publication-title'));
+  } finally { await unmount(); }
+});
+
+test('gaps: a sentence from sm, a list of 44 px links below', async () => {
+  reset();
+  const unmount = await mount();
+  try {
+    const card = document.querySelector('section[aria-labelledby="site-publication-title"]');
+    assert.ok(card.querySelector('p.hidden.sm\\:block a[href="/admin/site/accueil"]'), 'inline sentence from sm');
+    const mobile = [...card.querySelectorAll('.sm\\:hidden li a')];
+    assert.deepEqual(mobile.map((a) => a.getAttribute('href')), ['/admin/site/accueil', '/admin/site/tarifs', '/admin/site#panneau-contact', '/admin/site#panneau-contact']);
+    assert.ok(mobile.every((a) => a.classList.contains('min-h-11')));
+    assert.equal(card.querySelector('p ul, p div'), null, 'no list inside a paragraph');
+  } finally { await unmount(); }
+});
+
+test('Ten’Up import done on a complete site: no relay button, the real one is in the status block', async () => {
+  reset({ withProposal: await moissac() });
+  const unmount = await mount();
+  try {
+    await click('Relire');
+    await click('Enregistrer');
+    await flush();
+    const importCard = document.querySelector('section[aria-labelledby="tenup-site-title"]');
+    assert.match(importCard.textContent, /\d+ champs remplis depuis Ten’Up/);
+    assert.equal([...importCard.querySelectorAll('button')].find((b) => b.textContent === 'Ouvrir à Google'), undefined);
+    assert.ok(importCard.querySelector('.basis-64'), 'the text column keeps 16 rem at 390 px');
+  } finally { await unmount(); }
 });

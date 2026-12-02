@@ -56,8 +56,15 @@ const INDEXING_FIELDS: Record<string, readonly string[]> = {
   pricing: ['season'],
 };
 
-export function isIndexingField(groupKey: string, fieldKey: string): boolean {
-  return INDEXING_FIELDS[groupKey]?.includes(fieldKey) ?? false;
+/** `values` : la saisie en cours du groupe. Téléphone OU e-mail suffit : dès que l'un est rempli,
+ *  aucun des deux ne porte plus le ⬤ (revue PR #301, M1). */
+export function isIndexingField(groupKey: string, fieldKey: string, values: Record<string, unknown> = {}): boolean {
+  if (!INDEXING_FIELDS[groupKey]?.includes(fieldKey)) return false;
+  if (groupKey === 'contact' && (fieldKey === 'phone' || fieldKey === 'email')) {
+    const filled = (key: string) => typeof values[key] === 'string' && (values[key] as string).trim() !== '';
+    return !filled('phone') && !filled('email');
+  }
+  return true;
 }
 
 export type SiteGapLink = { gap: string; label: string; path: string };

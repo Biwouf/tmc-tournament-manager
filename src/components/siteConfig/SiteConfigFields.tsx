@@ -19,9 +19,10 @@ function FieldLabel({ spec, htmlFor }: { spec: FieldSpec; htmlFor?: string }) {
       {/* Le ⬤ : au niveau du groupe, ce qu'exige l'ouverture du site à Google (`GroupFields`) ;
           dans une entrée de liste, un champ sans lequel l'entrée ne s'enregistre pas. */}
       {spec.required && (
-        <span className="ml-1 text-primary" title="Champ attendu">
-          ⬤
-        </span>
+        <>
+          <span aria-hidden className="ml-1 text-primary">⬤</span>
+          <span className="sr-only"> ({spec.requiredHint ?? 'obligatoire'})</span>
+        </>
       )}
       {/* PR7 — les proportions sont une CONTRAINTE (le sélecteur refuse ce qui s'en écarte),
           la taille un MINIMUM : le libellé dit les deux plutôt qu'une définition exacte. */}

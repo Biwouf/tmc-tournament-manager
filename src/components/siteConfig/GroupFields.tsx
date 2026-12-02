@@ -115,7 +115,7 @@ export default function GroupFields({
     const error = fieldErrors[item.key] ?? fieldErrors[focalKey(item.key)];
     // Au niveau du groupe, le ⬤ n'est qu'un repère (non bloquant) : on ne le montre que sur ce
     // qu'exige l'ouverture du site à Google. Dans une entrée de liste, il bloque et reste affiché.
-    const marked = { ...item, required: isIndexingField(group.key, item.key) };
+    const marked = { ...item, required: isIndexingField(group.key, item.key, value), requiredHint: 'attendu pour ouvrir le site à Google' };
     const field =
       item.type === 'bool' ? (
         <BoolField

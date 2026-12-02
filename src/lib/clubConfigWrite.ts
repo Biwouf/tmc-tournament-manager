@@ -95,6 +95,9 @@ export type FieldSpec = {
    *  cours de saisie est le cas nominal, au même titre que `config = '{}'`. Dans une ENTRÉE
    *  de liste, en revanche, il bloque — cf. `fieldSchema`. */
   required?: boolean;
+  /** Ce qu'un lecteur d'écran entend à la place du ⬤ (défaut : « obligatoire », le sens du ⬤
+   *  dans une entrée de liste). `GroupFields` le précise au niveau du groupe. */
+  requiredHint?: string;
   /** Dimensions du RENDU d'un champ `image` — PR7, les deux fonds d'affiche.
    *
    *  Le fond d'une affiche n'est pas un décor : les textes sont écrits en position absolue à

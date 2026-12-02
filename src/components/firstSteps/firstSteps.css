@@ -53,6 +53,7 @@
 /* Étape */
 .fs-layout { display: grid; grid-template-columns: minmax(0, 440px) minmax(0, 1fr); gap: 28px; align-items: start; }
 .fs-layout-single { grid-template-columns: minmax(0, 560px); justify-content: center; }
+.fs-main-final .fs-crumbs { width: 100%; max-width: 560px; margin-inline: auto; }
 .fs-card { background: #fff; border: 1px solid var(--line); border-radius: 14px; }
 .fs-step { padding: 26px; display: flex; flex-direction: column; align-items: stretch; gap: 16px; }
 .fs-step > .fs-btn { align-self: flex-start; }
@@ -94,6 +95,8 @@
 .fs-share-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1 1 170px; }
 .fs .fs-share-host { font-weight: 800; font-size: 14px; overflow-wrap: anywhere; color: var(--ink); }
 .fs-todo { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); padding-top: 14px; }
+.fs-todo-lead { font-weight: 800; font-size: 15px; }
+.fs-finish-wide { width: 100%; }
 
 /* Aperçu */
 .fs-stage { min-height: 640px; border-radius: 18px; background: #efe9e6; padding: 32px 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; overflow: hidden; }

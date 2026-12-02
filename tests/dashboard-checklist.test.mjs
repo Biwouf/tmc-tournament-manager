@@ -274,6 +274,7 @@ test('open to Google: one click, no confirmation, RPC, then the item is done; th
   await click('Ouvrir à Google');
   assert.deepEqual(log.filter(l => l[1] === 'club_set_site_published').at(-1)[2], { p_club: 'c1', p_published: true });
   assert.doesNotMatch(text(), /Pour finir/, 'only the optional password was left');
+  assert.notEqual(document.activeElement, document.body, 'the focus is not lost when the card leaves');
   assert.match(text(), /Essai · 20 jours restants/, 'the banner stays');
   await unmount();
   // Rechargement : publié lu sur `clubs`.
@@ -321,5 +322,33 @@ test('a postponed step reopens from the checklist; the page refuses a done step 
   reset({ club: cac, config: { onboarding: { completed_steps: [], postponed_at: 'x' } } });
   unmount = await mountHome('/premiers-pas?etape=actu');
   assert.equal(where(), '/');
+  await unmount();
+});
+
+// ── Revue PR #301 : focus, double clic, lien d'aperçu, référencement coupé ───────────────────
+test('open to Google from the checklist: one RPC for a double click, focus on the next action, preview link', async () => {
+  reset({ config: { ...COMPLETE, onboarding: { completed_steps: ['actu', 'equipes', 'affiches'], finished_at: 'x', app_shared_at: 'x' } } });
+  const unmount = await mountHome();
+  const preview = [...document.querySelectorAll('#checklist-items a')].find(a => a.textContent.startsWith('Voir mon site'));
+  assert.equal(preview.getAttribute('href'), 'https://tc-alpha.feelike.pro');
+  assert.equal(preview.getAttribute('target'), '_blank');
+  assert.match(preview.textContent, /\(nouvel onglet\)/);
+  const open = buttonNamed('Ouvrir à Google');
+  assert.equal(open.disabled, false);
+  open.focus();
+  await act(async () => { open.click(); open.click(); });
+  await flush();
+  assert.equal(log.filter(l => l[1] === 'club_set_site_published').length, 1, 'one call for a double click');
+  // La ligne est faite, son bouton a disparu : le focus va au bouton de la ligne suivante.
+  assert.equal(document.activeElement.textContent, 'Inviter');
+  await unmount();
+});
+
+test('checklist with indexing off: no promise, the warning instead', async () => {
+  reset({ config: { ...COMPLETE, settings: { search_indexing: false }, onboarding: { completed_steps: ['actu', 'equipes', 'affiches'], finished_at: 'x' } } });
+  const unmount = await mountHome();
+  assert.doesNotMatch(text(), /apparaîtra dans les résultats/);
+  assert.match(text(), /Le référencement est désactivé dans « Affichage des sections »/);
+  assert.ok(buttonNamed('Ouvrir à Google'), 'it can still be opened');
   await unmount();
 });

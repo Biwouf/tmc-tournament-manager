@@ -33,7 +33,7 @@ annuel, Stripe). L'humain n'intervient que pour le call de réassurance.
 | **S6** | Premiers pas : vos équipes depuis un lien de poule Ten'Up, plafond Ten'Up d'essai (§10) | livrée (#207) |
 | **S6b** | Vos équipes : toutes les équipes du club depuis la page de ses rencontres (§10.6) | en revue (migration, Edge et worker à déployer avant merge) |
 | **S7** | Premiers pas : vos affiches, fond « Aux couleurs du club » (§11) | en revue |
-| **S8** | Tableau de bord : bandeau d'essai, checklist, bouton « Publier le site » (§12) | en revue (migration avant merge) |
+| **S8** | Tableau de bord : bandeau d'essai, checklist, ouverture du site à Google (§12) | en revue (migration avant merge) |
 | S9 | Abonnement Stripe, lecture seule en fin d'essai | à faire |
 | S10 | E-mails de cycle de vie, funnel super-admin | à faire |
 
@@ -393,8 +393,9 @@ non compressés, chunk de la page uniquement ; écrire l'encodage et sa correcti
 aurait fait plus de code à maintenir pour le même résultat). « Finir l'installation » (« Aller au tableau de bord » jusqu'au 14/11/2026, jugé peu clair) pose
 `finished_at` et ouvre le tableau de bord. **Brief fin d'onboarding (01/12/2026, décision 1)** :
 l'écran final tient sur **une seule colonne** (`fs-layout-single`, ni téléphone ni grille), avec
-**un seul** bouton « Finir l'installation » et la phrase « Votre site est déjà en ligne. Relisez-le
-en 2 minutes depuis le tableau de bord. ». Les cartes « à découvrir » (`Discover`, jusque-là à la
+**un seul** bouton « Finir l'installation », pleine largeur, sous « **Votre site est déjà en ligne.**
+Relisez-le depuis le tableau de bord. » (« en 2 minutes » attend l'écran de vérification, commit 3) ;
+le fil d'étapes est centré au-dessus de la carte (`fs-main-final`). Les cartes « à découvrir » (`Discover`, jusque-là à la
 place du téléphone, avec un second « Finir l'installation ») ne sont plus rendues : elles
 descendront en bas du tableau de bord, une fois la checklist terminée (commit 4 du brief).
 
@@ -752,8 +753,19 @@ apparaîtra dans les résultats de recherche. Vous pourrez le refermer à tout m
   (en liens, `SiteGapLinks`), « Voir mon site ↗ » (`<slug>.feelike.pro`, `clubSiteHost`), et
   **Refermer à Google** ou **Ouvrir à Google** (absent tant que le site est incomplet). Les deux
   écrans relisent `clubs.site_published` à leur montage (`useSitePublication`).
+- **Trois états** (`lib/siteIndexing.ts`, partagé avec la checklist) : « Visible par lien · pas encore
+  sur Google » (non ouvert), « Visible sur Google » (ouvert, complet, référencement actif), « Ouvert à
+  Google · pas encore visible » (ouvert, mais manques ou `search_indexing` faux). Référencement
+  coupé : même avertissement (`indexingWarning`) au hub et dans la checklist, sans la promesse
+  « apparaîtra dans les résultats ». Le bouton n'est jamais désactivé (`aria-busy` + garde du double
+  clic) : il garde le focus ; dans la checklist, le focus passe à l'action suivante. Les manques sont
+  une phrase dès `sm`, une liste de liens de 44 px en dessous (`SiteGapLinks`). Le bandeau de fin
+  d'import Ten'Up n'a plus de bouton relais : le seul « Ouvrir à Google » est dans ce bloc.
 - **⬤** : dans les panneaux, il ne marque plus que ce qu'exige `siteGaps` (adresse, téléphone,
-  e-mail ; la saison sur l'écran Tarifs : `isIndexingField`), légende « attendu pour ouvrir le site
+  e-mail ; la saison sur l'écran Tarifs : `isIndexingField`). Téléphone OU e-mail : dès que l'un est
+  rempli, aucun des deux n'est marqué. Le ⬤ est masqué aux lecteurs d'écran, remplacé par « (attendu
+  pour ouvrir le site à Google) ». L'écran Accueil, sans ⬤ possible (« au moins un »), dit « Un titre
+  ou un paragraphe suffit pour ouvrir l'accueil. » tant que ce manque existe. Légende « attendu pour ouvrir le site
   à Google ». Dans une entrée de liste, où il bloque, il reste affiché.
 - **Règle partagée** : `shared/siteReadiness.mjs` (`hasContent`, `siteGaps`,
   `isReadyForIndexing`), extrait de `web/src/lib/site.ts` sans changer la règle ; la vitrine la

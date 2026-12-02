@@ -177,13 +177,12 @@ export default function TenupSiteImport({ clubId, config, onSaved }: {
         )}
         {phase === 'saved' && (
           <div className="flex flex-wrap items-center gap-4">
-            <div className="min-w-0 flex-1">
+            {/* Base de 16 rem : à 390 px, le texte passe au-dessus du lien au lieu de fondre à ≈ 70 px. */}
+            <div className="min-w-0 flex-1 basis-64">
               <h2 id="tenup-site-title" className="m-0 text-base font-semibold">{filled} champ{filled > 1 ? 's' : ''} rempli{filled > 1 ? 's' : ''} depuis Ten’Up</h2>
-              <p className="m-0 mt-0.5 text-sm text-muted-foreground">
-                {siteGaps(config).length
-                  ? <>Pour ouvrir votre site à Google, il manque encore <SiteGapLinks gaps={siteGaps(config)} />.</>
-                  : 'Votre site est complet : vous pouvez l’ouvrir à Google.'}
-              </p>
+              {siteGaps(config).length
+                ? <SiteGapLinks gaps={siteGaps(config)} lead="Pour ouvrir votre site à Google, il manque encore" className="mt-0.5 text-sm text-muted-foreground" />
+                : <p className="m-0 mt-0.5 text-sm text-muted-foreground">Votre site est complet : vous pouvez l’ouvrir à Google.</p>}
               {/* Brief admin du site, PR1 : l'accueil, les tarifs et les partenaires ont quitté
                   cette page ; l'import remplit les deux premiers. */}
               <p className="m-0 mt-1 text-sm text-muted-foreground">
@@ -211,9 +210,6 @@ export default function TenupSiteImport({ clubId, config, onSaved }: {
                 </div>
               )}
             </div>
-            {!siteGaps(config).length && (
-              <button type="button" className={primary} onClick={() => document.getElementById('site-publication-title')?.scrollIntoView({ block: 'center' })}>Ouvrir à Google</button>
-            )}
             {rereadLink}
           </div>
         )}

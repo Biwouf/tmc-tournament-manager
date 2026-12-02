@@ -120,7 +120,7 @@ export default function FirstStepsFlow({ club, config, steps, initialStepId }: {
         </div>
       </header>
 
-      <main className="fs-shell fs-main">
+      <main className={step.final ? 'fs-shell fs-main fs-main-final' : 'fs-shell fs-main'}>
         <nav aria-label="Fil d'Ariane" className="fs-crumbs">
           <ol>
             {steps.map((item, i) => (
@@ -162,12 +162,12 @@ export default function FirstStepsFlow({ club, config, steps, initialStepId }: {
           </section>
 
           {!step.final && (
-              <section className={`fs-stage${previewOpen ? ' open' : ''}`} aria-label="Aperçu de l'app">
-                <button type="button" className="fs-btn fs-btn-o fs-preview-toggle" aria-expanded={previewOpen} aria-controls="fs-preview" onClick={() => setPreviewOpen((open) => !open)}>
-                  {previewOpen ? 'Masquer l’aperçu' : 'Voir l’aperçu'}
-                </button>
-                <div id="fs-preview" className="fs-phone"><Preview club={club} data={data} version={version} /></div>
-              </section>
+            <section className={`fs-stage${previewOpen ? ' open' : ''}`} aria-label="Aperçu de l'app">
+              <button type="button" className="fs-btn fs-btn-o fs-preview-toggle" aria-expanded={previewOpen} aria-controls="fs-preview" onClick={() => setPreviewOpen((open) => !open)}>
+                {previewOpen ? 'Masquer l’aperçu' : 'Voir l’aperçu'}
+              </button>
+              <div id="fs-preview" className="fs-phone"><Preview club={club} data={data} version={version} /></div>
+            </section>
           )}
         </div>
       </main>

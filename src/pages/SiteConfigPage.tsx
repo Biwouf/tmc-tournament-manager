@@ -96,9 +96,9 @@ function SiteConfigPanels() {
       <PageHeader
         title="Site et identité"
         description={<p className="max-w-3xl">
-          Ce que le site vitrine de{' '}
+          Les informations que le site vitrine de{' '}
           <span className="font-medium text-foreground">{club?.name ?? 'ce club'}</span> affiche
-          sur le club ; chaque panneau s’enregistre séparément.
+          sur le club. Chaque panneau s’enregistre séparément.
         </p>}
       />
 
@@ -112,12 +112,14 @@ function SiteConfigPanels() {
           <p className="text-sm text-muted-foreground">Chargement…</p>
         ) : (
           <>
-            <p className="text-sm text-muted-foreground">
-              <span className="text-primary">⬤</span> attendu pour ouvrir le site à Google
-            </p>
-
-            {/* SaaS S8 — publication du site d'un club self-serve (le CAC n'est pas concerné). */}
-            {club?.created_via === 'self_serve' && <SitePublication club={club} config={config} />}
+            {/* SaaS S8 — ouverture à Google du site d'un club self-serve (le CAC n'est pas concerné).
+                La légende du ⬤ juste dessous : c'est ce qui manque pour l'ouvrir. */}
+            <div className="flex flex-col gap-2">
+              {club?.created_via === 'self_serve' && <SitePublication club={club} config={config} />}
+              <p className="m-0 text-sm text-muted-foreground">
+                <span aria-hidden className="text-primary">⬤</span> attendu pour ouvrir le site à Google
+              </p>
+            </div>
 
             {PANEL_GROUPS.map((group, index) => (
               <SiteConfigPanel

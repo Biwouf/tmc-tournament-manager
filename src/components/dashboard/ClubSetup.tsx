@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import { useClub, type Club } from '../../contexts/ClubContext';
@@ -6,7 +6,7 @@ import { useClubRole } from '../../contexts/ClubRoleContext';
 import { useSitePublication } from '../../hooks/useSitePublication';
 import type { ClubConfig } from '../../lib/clubConfig';
 import { listClubMembers } from '../../lib/clubMembers';
-import { clubAppHost, markAppShared } from '../../lib/firstSteps';
+import { clubAppHost, clubSiteHost, markAppShared } from '../../lib/firstSteps';
 import { extraPanelPath, missingSiteExtras } from '../../lib/siteExtras';
 import {
   checklistComplete, checklistItems, checklistProgress, eligibleForChecklist, firstStepPath,
@@ -14,6 +14,7 @@ import {
 } from '../../lib/dashboardChecklist';
 import PasswordDialog from './PasswordDialog';
 import SiteGapLinks from '../siteConfig/SiteGapLinks';
+import { indexingWarning } from '../../lib/siteIndexing';
 
 const AppShareDialog = lazy(() => import('./AppShareDialog'));
 
@@ -54,6 +55,9 @@ function Eligible({ club, config, reloadConfig }: { club: Club; config: ClubConf
   const [dialog, setDialog] = useState<'password' | 'share' | null>(null);
   const [collapsed, setCollapsed] = useState(() => readCollapsed(club.id));
   const [busy, setBusy] = useState(false);
+  // Garde du double clic (l'état `busy` d'un rendu ne la fait pas) ; focus à replacer après l'ouverture.
+  const pending = useRef(false);
+  const focusAfter = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -84,10 +88,26 @@ function Eligible({ club, config, reloadConfig }: { club: Club; config: ClubConf
     try { localStorage.setItem(collapseKey(club.id), next ? '1' : '0'); } catch { /* préférence locale, facultative */ }
   };
   const publish = async () => {
+    if (pending.current) return;
+    pending.current = true;
     setBusy(true);
-    setError(await setSitePublished(true));
+    const problem = await setSitePublished(true);
+    focusAfter.current = !problem;
+    setError(problem);
     setBusy(false);
+    pending.current = false;
   };
+  // La ligne faite perd son bouton : le focus passe à l'action suivante, sinon au titre de la
+  // carte, sinon (carte retirée) au titre de la page — jamais perdu sur `body`.
+  useEffect(() => {
+    if (!focusAfter.current) return;
+    focusAfter.current = false;
+    const target = document.querySelector<HTMLElement>('#checklist-items li[data-current] a, #checklist-items li[data-current] button')
+      ?? document.getElementById('checklist-title')
+      ?? document.querySelector<HTMLElement>('h1');
+    if (target && !target.matches('a, button')) target.tabIndex = -1;
+    target?.focus();
+  });
   const share = () => {
     setDialog('share');
     // Le QR code s'affiche : l'élément est fait. Échec d'écriture : il le sera au prochain partage.
@@ -104,7 +124,13 @@ function Eligible({ club, config, reloadConfig }: { club: Club; config: ClubConf
     // Réversible (« Refermer à Google » dans Site et identité) : pas de fenêtre de confirmation.
     // Tant que le site est incomplet, c'est la ligne « Compléter » qui porte l'action.
     if (item.id === 'publish') {
-      return siteReady && <button type="button" className={style} disabled={busy} onClick={publish}>{busy ? 'Ouverture…' : 'Ouvrir à Google'}</button>;
+      // Jamais désactivé (il perdrait le focus) : `aria-busy` et une garde dans `publish`.
+      return <>
+        {siteReady && <button type="button" className={style} aria-busy={busy} onClick={() => void publish()}>{busy ? 'Ouverture…' : 'Ouvrir à Google'}</button>}
+        <a href={`https://${clubSiteHost(club.slug)}`} target="_blank" rel="noopener noreferrer" className={secondary}>
+          Voir mon site<span className="sr-only"> (nouvel onglet)</span><span aria-hidden> ↗</span>
+        </a>
+      </>;
     }
     if (item.id === 'team') return <Link to="/admin/members" className={style}>Inviter</Link>;
     if (item.id === 'share') return <button type="button" className={style} onClick={share}>Partager</button>;
@@ -137,7 +163,7 @@ function Eligible({ club, config, reloadConfig }: { club: Club; config: ClubConf
           <div id="checklist-items" hidden={collapsed}>
             <ol className="m-0 mt-2 list-none p-0">
               {items.map((item, index) => (
-                <li key={item.id} className="grid grid-cols-[2rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2 border-t py-4 first:border-t-0 sm:grid-cols-[2rem_minmax(0,1fr)_auto]">
+                <li key={item.id} data-current={item.id === current ? '' : undefined} className="grid grid-cols-[2rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2 border-t py-4 first:border-t-0 sm:grid-cols-[2rem_minmax(0,1fr)_auto]">
                   {item.done
                     ? <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground"><span aria-hidden>✓</span><span className="sr-only">Fait :</span></span>
                     : <span className={`flex h-8 w-8 items-center justify-center rounded-full border-2 text-xs font-semibold ${item.id === current ? 'border-primary text-primary' : 'border-border text-muted-foreground'}`}>
@@ -147,17 +173,15 @@ function Eligible({ club, config, reloadConfig }: { club: Club; config: ClubConf
                     <p className={`m-0 font-semibold ${item.done ? 'text-muted-foreground line-through decoration-1' : 'text-card-foreground'}`}>
                       {item.title}{item.optional && <span className="ml-2 text-xs font-normal text-muted-foreground">facultatif</span>}
                     </p>
-                    <p className="m-0 mt-0.5 text-sm text-muted-foreground">
-                      {item.gaps?.length ? <>Il manque <SiteGapLinks gaps={item.gaps} />.</> : item.detail}
-                    </p>
-                    {item.id === 'publish' && !item.done && siteReady && !config.settings.search_indexing && (
-                      <p className="m-0 mt-0.5 text-sm text-amber-800">
-                        Le référencement est désactivé dans « Affichage des sections » : Google ne le montrera pas tant que vous ne l’autorisez pas.
-                      </p>
+                    {item.gaps?.length
+                      ? <SiteGapLinks gaps={item.gaps} lead="Il manque" className="mt-0.5 text-sm text-muted-foreground" />
+                      : <p className="m-0 mt-0.5 text-sm text-muted-foreground">{item.detail}</p>}
+                    {item.id === 'publish' && !item.done && siteReady && indexingWarning(config) && (
+                      <p className="m-0 mt-0.5 text-sm text-amber-800">{indexingWarning(config)}</p>
                     )}
                     {item.id === 'publish' && error && <p role="alert" className="m-0 mt-0.5 text-sm text-destructive">{error}</p>}
                   </div>
-                  {!item.done && <div className="col-start-2 sm:col-start-3">{action(item)}</div>}
+                  {!item.done && <div className="col-start-2 flex flex-wrap gap-2 sm:col-start-3 sm:justify-end">{action(item)}</div>}
                 </li>
               ))}
             </ol>

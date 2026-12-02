@@ -87,7 +87,10 @@ export function checklistItems({ config, sitePublished, team, passwordSet }: Che
         ? 'Votre site est visible sur Google.'
         : gaps.length
           ? 'Il est déjà en ligne pour qui a le lien. Complétez-le d’abord pour l’ouvrir à Google.'
-          : 'Votre site apparaîtra dans les résultats de recherche. Vous pourrez le refermer à tout moment.',
+          // Référencement coupé : l'écran ajoute l'avertissement (`indexingWarning`), pas de promesse.
+          : config.settings.search_indexing
+            ? 'Votre site apparaîtra dans les résultats de recherche. Vous pourrez le refermer à tout moment.'
+            : 'Il est déjà en ligne pour qui a le lien.',
     },
     {
       id: 'team', title: 'Inviter votre bureau', done: team === true,

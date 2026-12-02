@@ -34,8 +34,10 @@ export default function FinalStep({ club, state, steps, finish }: StepProps) {
         {copy === 'failed' && <span role="alert" className="fs-error">Copie impossible : sélectionnez l’adresse ci-dessus.</span>}
       </div>
     </div>
+    {/* « en 2 minutes » reviendra avec l'écran de vérification (commit 3 du brief). */}
     <div className="fs-todo">
-      <span className="fs-note">Votre site est déjà en ligne. Relisez-le en 2 minutes depuis le tableau de bord.</span>
+      <strong className="fs-todo-lead">Votre site est déjà en ligne.</strong>
+      <span className="fs-note">Relisez-le depuis le tableau de bord.</span>
     </div>
     <FinishButton finish={finish} />
   </>;
@@ -53,7 +55,7 @@ function FinishButton({ finish }: Pick<StepProps, 'finish'>) {
   };
   return <>
     {error && <p role="alert" className="fs-error">{error}</p>}
-    <button type="button" className="fs-btn fs-btn-p fs-finish" disabled={busy} onClick={go}>Finir l’installation</button>
+    <button type="button" className="fs-btn fs-btn-p fs-finish fs-finish-wide" disabled={busy} onClick={go}>Finir l’installation</button>
   </>;
 }
 
