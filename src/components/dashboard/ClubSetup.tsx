@@ -117,7 +117,7 @@ function Eligible({ club, config, reloadConfig }: { club: Club; config: ClubConf
         <section aria-labelledby="checklist-title" className="rounded-2xl border bg-card/90 p-5 shadow-sm sm:p-6">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <h2 id="checklist-title" className="m-0 flex-1 text-lg font-semibold text-card-foreground">Pour finir d’installer le club</h2>
-            <span aria-live="polite" className="text-sm font-semibold tabular-nums text-primary">
+            <span aria-live="polite" className="text-sm font-semibold tabular-nums text-primary-ink">
               {progress.done} / {progress.total}<span className="sr-only"> éléments faits</span>
             </span>
             <button type="button" onClick={toggle} aria-expanded={!collapsed} aria-controls="checklist-items" className="min-h-11 rounded-lg px-3 text-sm font-medium text-muted-foreground transition hover:bg-muted">
@@ -133,7 +133,7 @@ function Eligible({ club, config, reloadConfig }: { club: Club; config: ClubConf
                 <li key={item.id} data-current={item.id === current ? '' : undefined} className="grid grid-cols-[2rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2 border-t py-4 first:border-t-0 sm:grid-cols-[2rem_minmax(0,1fr)_auto]">
                   {item.done
                     ? <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground"><span aria-hidden>✓</span><span className="sr-only">Fait :</span></span>
-                    : <span className={`flex h-8 w-8 items-center justify-center rounded-full border-2 text-xs font-semibold ${item.id === current ? 'border-primary text-primary' : 'border-border text-muted-foreground'}`}>
+                    : <span className={`flex h-8 w-8 items-center justify-center rounded-full border-2 text-xs font-semibold ${item.id === current ? 'border-primary-ink text-primary-ink' : 'border-border text-muted-foreground'}`}>
                         <span aria-hidden>{item.optional ? '·' : index + 1}</span><span className="sr-only">À faire :</span>
                       </span>}
                   <div className="min-w-0">

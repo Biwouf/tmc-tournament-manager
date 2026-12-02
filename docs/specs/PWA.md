@@ -163,7 +163,8 @@ Copier `src/index.css` du BO dans `pwa/src/index.css` (tokens CSS identiques). P
 
 | Token CSS | Valeur hex | Usage |
 |---|---|---|
-| `--primary` | `#e51828` | Couleur principale, CTA, badges |
+| `--primary` | `#e51828` | Couleur principale : fonds des CTA, badges |
+| `--primary-ink` | `#e51828` (CAC) | La principale écrite en texte / trait sur blanc, assombrie à 4,5:1 par `lib/theme.ts` pour un club en couleur claire |
 | `--secondary` | `#f1818a` | Accents, hovers |
 | `--accent` | `#f9c9cd` | Fonds légers |
 | `--background` | `~#ffffff` | Fond principal |

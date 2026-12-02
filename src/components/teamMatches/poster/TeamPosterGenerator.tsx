@@ -39,7 +39,7 @@ export default function TeamPosterGenerator({ mode }: { mode: TeamMediaMode }) {
       ) : saisons.length === 0 ? (
         <div className="rounded-xl border border-dashed border-border p-8 text-center text-muted-foreground">
           Aucune saison.{' '}
-          <Link to="/team-matches/admin" className="font-semibold text-primary hover:underline">
+          <Link to="/team-matches/admin" className="font-semibold text-primary-ink hover:underline">
             Créez-en une dans le référentiel
           </Link>
           .

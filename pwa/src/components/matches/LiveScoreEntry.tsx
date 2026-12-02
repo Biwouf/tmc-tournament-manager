@@ -56,7 +56,7 @@ function PlusMinusCell({
         type="button"
         onClick={onInc}
         disabled={!canInc}
-        className="h-11 w-11 rounded-lg border border-primary/30 bg-primary/10 text-xl font-bold text-primary transition hover:bg-primary/20 disabled:opacity-30"
+        className="h-11 w-11 rounded-lg border border-primary-ink/30 bg-primary/10 text-xl font-bold text-primary-ink transition hover:bg-primary/20 disabled:opacity-30"
       >
         +
       </button>

@@ -216,7 +216,7 @@ function PartnerRow({
           aria-invalid={logoError ? true : undefined}
           aria-describedby={[describedBy('logo'), pickError ? `${id}-pick` : undefined].filter(Boolean).join(' ') || undefined}
           className={`row-span-2 flex h-14 w-full items-center justify-center overflow-hidden rounded-lg border bg-background p-1 text-xs font-medium text-muted-foreground transition hover:bg-muted sm:row-span-1 sm:h-11 ${
-            shown ? 'border-border' : 'border-2 border-dashed border-primary/60'
+            shown ? 'border-border' : 'border-2 border-dashed border-primary-ink/60'
           } ${logoError ? 'border-destructive' : ''}`}
         >
           {shown ? <img src={shown} alt="" className="max-h-full max-w-full object-contain" /> : <span aria-hidden>+ Logo</span>}

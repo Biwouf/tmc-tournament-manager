@@ -19,7 +19,7 @@ import { loadTenupSite } from '../lib/tenupSiteClient';
 const button = 'inline-flex min-h-11 items-center justify-center rounded-lg px-4 text-sm font-semibold transition';
 const primary = `${button} bg-primary text-primary-foreground hover:brightness-95`;
 const secondary = `${button} border border-border bg-card text-card-foreground hover:bg-muted`;
-const link = 'font-medium text-primary underline-offset-2 hover:underline';
+const link = 'font-medium text-primary-ink underline-offset-2 hover:underline';
 
 export default function SiteVerificationPage() {
   const { clubId, club } = useClub();

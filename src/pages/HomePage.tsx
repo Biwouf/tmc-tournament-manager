@@ -99,7 +99,7 @@ export default function HomePage({ user }: Props) {
             {tournaments.map((entry) => (
               <div
                 key={entry.id}
-                className="flex flex-col rounded-2xl border bg-card/90 p-6 shadow-sm transition hover:border-primary/30 hover:shadow-md"
+                className="flex flex-col rounded-2xl border bg-card/90 p-6 shadow-sm transition hover:border-primary-ink/30 hover:shadow-md"
               >
                 <Link to={`/tmc-planning/${entry.id}`} className="block">
                   <h3 className="text-base font-semibold text-card-foreground">{entry.config.name}</h3>

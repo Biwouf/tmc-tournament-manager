@@ -64,7 +64,7 @@ function PersonTag({ p, sections }: { p: Participant; sections: EventSection[] }
       {p.is_guest && (
         <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">Sans compte</span>
       )}
-      {partial && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">{partial}</span>}
+      {partial && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary-ink">{partial}</span>}
     </>
   );
 }

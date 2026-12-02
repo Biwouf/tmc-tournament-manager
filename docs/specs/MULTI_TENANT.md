@@ -687,7 +687,9 @@ aux couleurs de CAC**. Inventaire du dur, par difficulté :
 > et la PWA (`AppShell`). Seule la principale est structurante : les deux autres, laissées
 > vides, en sont dérivées, ainsi que TOUS les neutres teintés (`--foreground`, `--muted`,
 > `--border`, `--input`, `--ring`, bas du dégradé de `body`). Avec `#e51828` seul, la sortie
-> reproduit exactement les valeurs historiques de `index.css`.
+> reproduit exactement les valeurs historiques de `index.css`. `--primary-ink` (03/12/2026)
+> est la principale assombrie (même teinte) jusqu'à 4,5:1 sur blanc, pour tout usage en texte
+> ou trait : un club en jaune pâle reste lisible, le rouge du CAC est inchangé.
 >
 > **Hors périmètre, et volontairement :** les couleurs de SENS ne suivent pas le club —
 > `--destructive`, les ~180 classes `red-*` de Tailwind (erreurs de saisie, boutons Supprimer,

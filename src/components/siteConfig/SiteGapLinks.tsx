@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { siteGapLink } from '../../lib/siteScreens';
 import { withReturn as returnPath } from '../../lib/siteCompletion';
 
-const link = 'font-medium text-primary underline-offset-2 hover:underline';
+const link = 'font-medium text-primary-ink underline-offset-2 hover:underline';
 
 /**
  * « {lead} la page d'accueil, les tarifs et l'adresse. », chaque manque menant à l'écran qui le

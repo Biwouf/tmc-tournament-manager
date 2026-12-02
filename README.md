@@ -192,6 +192,7 @@ Trois champs dans *Identité du club › Couleurs*, qui repeignent **le back-off
 Le **logo principal** sert aussi d'**icône d'onglet** (favicon) au back-office et à l'application, et d'icône d'écran d'accueil sur iOS et Android. Une image **carrée** rend donc mieux qu'un logo large, que le navigateur déformera.
 
 - La couleur du texte posé sur la principale et la secondaire (blanc ou foncé) est **choisie automatiquement** selon le contraste — une couleur claire ne donne pas du blanc sur blanc.
+- Quand la principale sert de **couleur de texte** ou de trait sur fond blanc (liens, dates, onglet actif, bordures de sélection), elle est **assombrie automatiquement**, même teinte, jusqu'à être lisible (contraste 4,5:1). Les fonds gardent la vraie couleur. Un jaune pâle s'écrit ainsi en olive foncé ; le rouge du CAC, déjà lisible, ne change pas.
 - Les couleurs de **sens** ne changent jamais : rouge d'erreur et bouton *Supprimer*, vert/rouge/jaune des résultats gagné / perdu / nul.
 - L'effet est **immédiat** sur cet écran après enregistrement ; les autres écrans le prennent au prochain chargement.
 - Les **affiches générées** (Programmation Image, rencontres à venir et résultats des Matches par équipe) suivent la **couleur principale** ; sans couleur principale lisible, elles retombent sur le rouge historique de l'affiche.

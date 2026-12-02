@@ -168,7 +168,7 @@ export default function TeamRencontrePage() {
       <h1 className="mt-2 text-2xl font-bold">{title}</h1>
       <p className="mt-2 text-sm text-muted-foreground">{new Date(rencontre.date_heure).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' })} · {rencontre.domicile ? 'Au club' : 'À l’extérieur'}</p>
       {/* Une rencontre confirmée ne se replanifie plus par ce raccourci. */}
-      {canReschedule.data && !rencontre.confirmed_at && <button onClick={() => { setDateError(''); setDateDraft(toLocalInput(rencontre.date_heure)); }} className="-ml-1 mt-1 min-h-11 px-1 text-sm font-semibold text-primary underline underline-offset-2 active:opacity-60">Changer la date</button>}
+      {canReschedule.data && !rencontre.confirmed_at && <button onClick={() => { setDateError(''); setDateDraft(toLocalInput(rencontre.date_heure)); }} className="-ml-1 mt-1 min-h-11 px-1 text-sm font-semibold text-primary-ink underline underline-offset-2 active:opacity-60">Changer la date</button>}
       {/* Pas de « – – – » tant que rien n'est joué : seul « En attente » s'affiche. */}
       {(rencontre.wo || heroClub != null) && <div className="mt-4 text-center text-[40px] font-bold leading-none tracking-tight tabular-nums">
         {rencontre.wo ? 'WO' : <><span className={usMuted}>{heroClub}</span> – <span className={themMuted}>{heroAdverse ?? '–'}</span></>}
@@ -206,7 +206,7 @@ export default function TeamRencontrePage() {
       // Un simple ou un double n'a pas de nul : l'issue d'une ligne est V ou D.
       const issue: ResultIssue | null = winner ? winner === 'club' ? 'win' : 'lose' : null;
       const note = issue && !line.confirmed_at ? live?.status === 'finished' ? 'À valider' : 'Provisoire' : null;
-      return <article key={line.id} className={`rounded-xl border bg-card p-4 ${onAir ? 'border-primary' : 'border-border'}`}>
+      return <article key={line.id} className={`rounded-xl border bg-card p-4 ${onAir ? 'border-primary-ink' : 'border-border'}`}>
         <div className="mb-3 flex items-center justify-between gap-2"><h3 className="font-semibold">{lineLabel(line)}</h3>
           <span className="flex items-center gap-2">
             {onAir ? <span className="me-res live">En direct</span>
@@ -227,7 +227,7 @@ export default function TeamRencontrePage() {
       {manualButton}
       {!rencontre.confirmed_at && ready && <p className="text-sm font-medium">Tous les résultats sont saisis. Vérifiez les scores puis confirmez la rencontre.</p>}
       {!rencontre.confirmed_at && <button disabled={!ready} onClick={() => setRecap({ revision: rencontre.revision, lines })}
-        className={`min-h-12 w-full rounded-xl border border-primary p-3 font-semibold disabled:opacity-40 ${ready ? 'bg-primary text-primary-foreground' : 'text-primary'}`}>Vérifier et confirmer la rencontre</button>}
+        className={`min-h-12 w-full rounded-xl border p-3 font-semibold disabled:opacity-40 ${ready ? 'border-primary bg-primary text-primary-foreground' : 'border-primary-ink text-primary-ink'}`}>Vérifier et confirmer la rencontre</button>}
       {rencontre.confirmed_at && <p className="text-sm text-muted-foreground">Chaque membre peut corriger un résultat. La rencontre sera alors à confirmer à nouveau.</p>}
     </>}
     {/* Une fois la rencontre commencée, la compo passe sous les matchs : la feuille de match prime. */}

@@ -349,7 +349,7 @@ export default function ScheduleView({ schedule, config, onConfigUpdate, onMoveM
                         className={`border-l-4 pl-4 rounded transition ${
                           dragOverSlot?.date === date && dragOverSlot?.time === timeSlot
                             ? 'border-blue-400 bg-blue-50/40'
-                            : 'border-primary/70'
+                            : 'border-primary-ink/70'
                         }`}
                         onDragOver={(e) => {
                           if (!draggingMatchId || !onMoveMatch) return;

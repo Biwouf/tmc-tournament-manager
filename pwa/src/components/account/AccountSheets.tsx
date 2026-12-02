@@ -193,7 +193,7 @@ export function PasswordSheet({ email, onSave, onForgot, onReauth, onClose }: {
             <label className={labelClass} htmlFor="account-current-password">{T.currentPassword}</label>
             <PasswordInput id="account-current-password" className={inputClass} autoComplete="current-password" required
               value={current} onChange={e => setCurrent(e.target.value)} />
-            <button type="button" onClick={() => void forgot()} className="-ml-1 min-h-11 px-1 text-sm font-semibold text-primary underline underline-offset-2">{T.passwordForgot}</button>
+            <button type="button" onClick={() => void forgot()} className="-ml-1 min-h-11 px-1 text-sm font-semibold text-primary-ink underline underline-offset-2">{T.passwordForgot}</button>
             <p role="status" className="text-sm">{sent && T.passwordResetSent(email)}</p>
           </div>
           <div>

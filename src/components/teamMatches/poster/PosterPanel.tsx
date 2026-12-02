@@ -125,7 +125,7 @@ export default function PosterPanel({
         <a
           href={dataUrl}
           download={fileName}
-          className="mt-2 rounded-lg border border-border bg-card px-5 py-2.5 text-center text-sm font-semibold text-primary transition hover:bg-muted"
+          className="mt-2 rounded-lg border border-border bg-card px-5 py-2.5 text-center text-sm font-semibold text-primary-ink transition hover:bg-muted"
         >
           Télécharger l'affiche JPEG
         </a>
@@ -146,7 +146,7 @@ export default function PosterPanel({
                 <button
                   type="button"
                   onClick={() => takeAll(groupe)}
-                  className="text-[11px] font-semibold text-primary hover:underline"
+                  className="text-[11px] font-semibold text-primary-ink hover:underline"
                 >
                   Tout prendre
                 </button>

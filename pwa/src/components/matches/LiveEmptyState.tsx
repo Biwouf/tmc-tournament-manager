@@ -83,7 +83,7 @@ export default function LiveEmptyState({ clubId }: { clubId: string | null }) {
       )}
 
       <Link to="/matches-equipes" state={fromHere(location)}
-        className="mx-auto flex min-h-11 items-center px-3 text-sm font-semibold text-primary underline underline-offset-2">
+        className="mx-auto flex min-h-11 items-center px-3 text-sm font-semibold text-primary-ink underline underline-offset-2">
         {items.length > 0 ? 'Voir toutes les rencontres' : 'Voir les rencontres à venir'}
       </Link>
     </div>

@@ -57,7 +57,7 @@ function ActionButton({ action }: { action: HeaderAction }) {
     <button
       type="button"
       onClick={action.onClick}
-      className="h-9 px-3 text-sm font-bold text-primary active:opacity-70"
+      className="h-9 px-3 text-sm font-bold text-primary-ink active:opacity-70"
     >
       {action.label}
     </button>
@@ -132,7 +132,7 @@ export default function AppHeader() {
     >
       {cfg.mode === 'root' ? (
         <>
-          {!config.brand.logo ? <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary font-bold" aria-hidden="true">{clubName[0]}</span> : <img
+          {!config.brand.logo ? <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary-ink font-bold" aria-hidden="true">{clubName[0]}</span> : <img
             src={config.brand.logo}
             alt={clubName}
             className="h-8 w-8 rounded-full object-contain shrink-0"
@@ -150,7 +150,7 @@ export default function AppHeader() {
             type="button"
             onClick={handleBack}
             aria-label={`Retour à ${backLabel ?? 'précédent'}`}
-            className="flex min-h-11 min-w-11 items-center gap-1 -ml-2 px-2 text-primary active:opacity-70"
+            className="flex min-h-11 min-w-11 items-center gap-1 -ml-2 px-2 text-primary-ink active:opacity-70"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"

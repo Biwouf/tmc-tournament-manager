@@ -101,14 +101,14 @@ export default function PasswordRecoveryPage({ reset = false }: { reset?: boolea
         <h1 className="mb-3 text-2xl font-semibold text-foreground">{reset ? 'Nouveau mot de passe' : 'Mot de passe oublié'}</h1>
         {done ? <div role="status" className="space-y-4">
           <p>Votre mot de passe a été modifié.</p>
-          <Link className="block text-primary underline" to="/actu">Continuer vers mon espace</Link>
+          <Link className="block text-primary-ink underline" to="/actu">Continuer vers mon espace</Link>
         </div> : sent ? <div role="status" className="space-y-4">
           <p>Si un compte correspond à cette adresse, vous recevrez un email pour choisir un nouveau mot de passe.</p>
           <p className="text-sm text-muted-foreground">Pensez à vérifier vos spams. Ouvrez le lien dans votre navigateur pour poursuivre.</p>
         </div> : status === 'checking' ? <p role="status">Vérification du lien…</p>
           : status === 'invalid' ? <div className="space-y-4">
             <p role="alert">Ce lien est invalide ou a expiré. Demandez un nouvel email de récupération.</p>
-            <Link className="block text-primary underline" to="/forgot-password">Demander un nouveau lien</Link>
+            <Link className="block text-primary-ink underline" to="/forgot-password">Demander un nouveau lien</Link>
           </div> : <form onSubmit={submit} aria-busy={loading} className="space-y-4">
             {!reset && <p className="text-sm text-muted-foreground">Indiquez l’adresse email de votre compte.</p>}
             {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
@@ -123,7 +123,7 @@ export default function PasswordRecoveryPage({ reset = false }: { reset?: boolea
             {loading && slow && <p role="status" className="text-sm text-muted-foreground">Le service met plus de temps que prévu à répondre. Votre demande est toujours en cours.</p>}
             <button className={buttonClass} type="submit" disabled={loading}>{loading ? 'Veuillez patienter…' : reset ? 'Enregistrer le mot de passe' : 'Recevoir un lien'}</button>
           </form>}
-        {!done && <Link className="mt-6 block text-center text-sm text-primary underline" to="/login">Retour à la connexion</Link>}
+        {!done && <Link className="mt-6 block text-center text-sm text-primary-ink underline" to="/login">Retour à la connexion</Link>}
       </div>
     </div>
   );

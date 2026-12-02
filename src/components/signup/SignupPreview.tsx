@@ -143,14 +143,14 @@ export function PhoneFrame({ data, title, tab, children }: { data: PreviewData; 
           <div className="flex h-14 items-center gap-2 border-b border-border/60 bg-card" style={{ paddingLeft: 12, paddingRight: 8 }}>
             {data.logo
               ? <img src={data.logo} alt="" className="h-8 w-8 shrink-0 rounded-full object-contain" />
-              : <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 font-bold text-primary">{name[0]}</span>}
+              : <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 font-bold text-primary-ink">{name[0]}</span>}
             <span className="flex-1 truncate tracking-tight text-foreground" style={{ fontSize: 17, fontWeight: 800 }}>{title}</span>
-            <span className="h-9 px-3 text-sm leading-9 font-bold text-primary">Connexion</span>
+            <span className="h-9 px-3 text-sm leading-9 font-bold text-primary-ink">Connexion</span>
           </div>
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden">{children}</div>
           <div className="flex border-t border-border bg-card">
             {TABS.map(item => (
-              <span key={item.label} className={`flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium ${item.label === tab ? 'text-primary' : 'text-muted-foreground'}`}>
+              <span key={item.label} className={`flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium ${item.label === tab ? 'text-primary-ink' : 'text-muted-foreground'}`}>
                 {item.icon}<span>{item.label}</span>
               </span>
             ))}
@@ -193,20 +193,20 @@ export function MatchesScreen({ data, season, matches, past = 0, empty }: { data
             {matches.map(m => (
               <div key={m.key} className="grid overflow-hidden rounded-xl border border-border bg-card" style={{ gridTemplateColumns: '72px 1fr 58px', minHeight: 116 }}>
                 <div className="flex flex-col items-center justify-center gap-0.5 bg-muted px-1 py-3">
-                  <span className="text-[11px] font-bold tracking-wide text-primary">{JOURS[m.date.getDay()]}</span>
+                  <span className="text-[11px] font-bold tracking-wide text-primary-ink">{JOURS[m.date.getDay()]}</span>
                   <span className="text-[30px] leading-none font-extrabold text-foreground">{m.date.getDate()}</span>
                   <span className="text-[11px] font-semibold text-foreground/70">{MOIS[m.date.getMonth()]}</span>
-                  <span className="mt-1 rounded-full border border-accent px-1.5 py-0.5 text-[11px] font-bold text-primary">{m.date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>
+                  <span className="mt-1 rounded-full border border-accent px-1.5 py-0.5 text-[11px] font-bold text-primary-ink">{m.date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>
                 </div>
                 <div className="flex min-w-0 flex-col justify-center gap-1.5 px-3 py-3">
-                  <span className="truncate text-[11px] font-bold tracking-wide text-primary uppercase">{m.comp}</span>
+                  <span className="truncate text-[11px] font-bold tracking-wide text-primary-ink uppercase">{m.comp}</span>
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap text-muted-foreground">ÉQUIPE {m.equipe}</span>
                     <span className="rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap text-muted-foreground uppercase">JOURNÉE {m.journee}</span>
                   </div>
                   <span className="text-base leading-tight font-extrabold text-foreground">vs {m.vs}</span>
                 </div>
-                <div className={`flex flex-col items-center justify-center gap-1 ${m.home ? 'bg-primary' : 'bg-foreground'} text-white`}>
+                <div className={`flex flex-col items-center justify-center gap-1 ${m.home ? 'bg-primary text-primary-foreground' : 'bg-foreground text-white'}`}>
                   <span className="text-2xl leading-none">{m.home ? '🏠' : '✈️'}</span>
                   <span className="text-[9px] font-bold tracking-widest">{m.home ? 'AU CLUB' : 'EXT.'}</span>
                 </div>

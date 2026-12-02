@@ -30,7 +30,7 @@ export default function MediaGeneratorPage() {
               aria-pressed={type === key}
               onClick={() => setParams(key === 'tournoi' ? {} : { type: key })}
               className={`rounded-xl border bg-card p-4 text-left transition ${
-                type === key ? 'border-primary ring-2 ring-primary' : 'border-border hover:bg-muted'
+                type === key ? 'border-primary-ink ring-2 ring-primary-ink' : 'border-border hover:bg-muted'
               }`}
             >
               <span className="block font-semibold">{label}</span>

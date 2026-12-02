@@ -104,7 +104,7 @@ export default function CreateTeamMatch({ detail, clubId, onClose }: { detail: T
         const used = detail.lines.some(l => l.match_type === type && l.slot === i + 1);
         const missingRule = type === 'simple' && !detail.competition.singles_set3_format;
         return <button type="button" key={`${type}${i}`} disabled={used || missingRule} aria-pressed={place?.type === type && place.slot === i + 1}
-          onClick={() => choose(type, i + 1)} className={`min-h-12 w-full rounded-xl border p-3 text-left disabled:opacity-40 ${place?.type === type && place.slot === i + 1 ? 'border-primary bg-primary/10' : 'border-border'}`}>
+          onClick={() => choose(type, i + 1)} className={`min-h-12 w-full rounded-xl border p-3 text-left disabled:opacity-40 ${place?.type === type && place.slot === i + 1 ? 'border-primary-ink bg-primary/10' : 'border-border'}`}>
           {type === 'simple' ? 'Simple' : 'Double'} {i + 1}{used ? ' · Déjà créé' : missingRule ? ' · Règle à configurer' : ''}
         </button>;
       }))}
@@ -123,7 +123,7 @@ export default function CreateTeamMatch({ detail, clubId, onClose }: { detail: T
       {players.map((p, index) => picked(index)
         ? <div key={`${step}-${index}`} className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border px-3 text-sm">
           <span><span className="font-semibold">Joueur {index + 1}</span> · {`${p.prenom} ${p.nom ?? ''}`.trim()} · {p.classement}</span>
-          <button type="button" onClick={() => togglePick(p)} className="min-h-11 px-2 text-primary">Retirer</button>
+          <button type="button" onClick={() => togglePick(p)} className="min-h-11 px-2 text-primary-ink">Retirer</button>
         </div>
         : <PlayerFields key={`${step}-${index}`} index={index} value={p} clubId={step === 1 ? clubId : undefined}
           onChange={value => setPlayers(previous => previous.map((old, i) => i === index ? value : old))} />)}

@@ -234,7 +234,7 @@ function Generator({ played }: { played: RencontreEntry[] }) {
             const { rencontre, etape, equipe, competition } = entry;
             const checked = selected.has(rencontre.id);
             return (
-              <li key={rencontre.id} className={`rounded-xl border px-3 py-2.5 ${checked ? 'border-primary bg-primary/5' : 'border-border'}`}>
+              <li key={rencontre.id} className={`rounded-xl border px-3 py-2.5 ${checked ? 'border-primary-ink bg-primary/5' : 'border-border'}`}>
                 <label className="flex cursor-pointer items-center gap-3">
                   <input type="checkbox" checked={checked} onChange={() => toggle(rencontre.id)} className="h-4 w-4 shrink-0 accent-primary" />
                   <span className="min-w-0 flex-1">

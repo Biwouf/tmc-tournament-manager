@@ -16,7 +16,7 @@ export default function AppShareDialog({ host, clubName, onClose }: { host: stri
         <div className="flex flex-wrap items-center gap-4">
           <QrCode value={`https://${host}`} className="h-36 w-36 shrink-0 rounded-lg border" />
           <div className="flex min-w-0 flex-1 flex-col gap-2">
-            <a href={`https://${host}`} target="_blank" rel="noopener noreferrer" className="break-all font-semibold text-primary underline-offset-2 hover:underline">{host}</a>
+            <a href={`https://${host}`} target="_blank" rel="noopener noreferrer" className="break-all font-semibold text-primary-ink underline-offset-2 hover:underline">{host}</a>
             <span className="text-sm text-muted-foreground">À scanner en réunion, ou à afficher au club.</span>
             <button type="button" className={button} onClick={() => link.copy(`https://${host}`)}>
               {link.state === 'copied' ? 'Lien copié ✓' : 'Copier le lien'}

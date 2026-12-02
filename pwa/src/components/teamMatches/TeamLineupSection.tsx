@@ -146,7 +146,7 @@ export default function TeamLineupSection({ clubId, rencontreId, signedIn, start
         {/* Connexion et inscription ramènent toutes deux ici (state.from, ?returnTo=). */}
         <Link to="/login" state={{ ...fromHere(location), compoContext: contextLabel }} aria-describedby="compo-login-return" className="flex min-h-12 w-full items-center justify-center rounded-xl bg-primary px-4 font-semibold text-primary-foreground">{T.login}</Link>
         <p id="compo-login-return" className="-mt-1 text-xs text-muted-foreground">{T.loginReturn}</p>
-        <Link to={`/inscription?returnTo=${encodeURIComponent(location.pathname)}`} aria-describedby="compo-login-return" className="flex min-h-11 items-center justify-center text-sm font-semibold text-primary underline underline-offset-2">{T.signup}</Link>
+        <Link to={`/inscription?returnTo=${encodeURIComponent(location.pathname)}`} aria-describedby="compo-login-return" className="flex min-h-11 items-center justify-center text-sm font-semibold text-primary-ink underline underline-offset-2">{T.signup}</Link>
       </div>
     </section>;
   }
@@ -179,7 +179,7 @@ export default function TeamLineupSection({ clubId, rencontreId, signedIn, start
   const truncated = players.length > INLINE_MAX;
 
   return <section aria-labelledby="compo-title" className="space-y-3">
-    {nudge && mine && <div className="flex items-start gap-3 rounded-2xl border border-primary/40 bg-primary/5 p-4">
+    {nudge && mine && <div className="flex items-start gap-3 rounded-2xl border border-primary-ink/40 bg-primary/5 p-4">
       <Avatar size={40} person={{ id: mine.id, prenom: mine.prenom, nom: mine.nom }} tone={mine.tone} />
       <div className="min-w-0 flex-1">
         <p className="font-bold">{T.youPlayTitle}</p>
@@ -188,11 +188,11 @@ export default function TeamLineupSection({ clubId, rencontreId, signedIn, start
           {/* La feuille photo de Mon compte : envoi, échec et « Annuler » au même endroit ; Retour ramène ici. */}
           <Link to={`/profil?photo=1&returnTo=${encodeURIComponent(location.pathname)}`}
             className="flex min-h-11 items-center rounded-xl bg-primary px-4 font-bold text-primary-foreground">{ACCOUNT_COPY.photoNudgeCompoCta}</Link>
-          <button type="button" onClick={postpone} className="min-h-11 px-3 font-bold text-primary">{ACCOUNT_COPY.photoNudgeLater}</button>
+          <button type="button" onClick={postpone} className="min-h-11 px-3 font-bold text-primary-ink">{ACCOUNT_COPY.photoNudgeLater}</button>
         </div>
       </div>
     </div>}
-    {me && !nudge && <div className="flex items-center gap-3 rounded-2xl border border-primary/40 bg-primary/5 p-4">
+    {me && !nudge && <div className="flex items-center gap-3 rounded-2xl border border-primary-ink/40 bg-primary/5 p-4">
       <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary"><TennisBall className="h-6 w-6" /></span>
       <span><span className="block font-bold">{T.youPlayTitle}</span><span className="block text-sm text-muted-foreground">{when}</span></span>
     </div>}
@@ -200,7 +200,7 @@ export default function TeamLineupSection({ clubId, rencontreId, signedIn, start
       <h2 id="compo-title" ref={titleRef} tabIndex={-1} className="text-lg font-bold outline-none">{T.title}</h2>
       {players.length > 0 && <span className="flex items-center gap-1 text-sm text-muted-foreground">
         {playersLabel(players.length)}
-        {lineup.can_edit && <>{' · '}<button ref={editRef} onClick={openEditor} className="-mr-2 min-h-11 px-2 font-semibold text-primary underline underline-offset-2">{T.edit}</button></>}
+        {lineup.can_edit && <>{' · '}<button ref={editRef} onClick={openEditor} className="-mr-2 min-h-11 px-2 font-semibold text-primary-ink underline underline-offset-2">{T.edit}</button></>}
       </span>}
     </div>
     {freshness && players.length > 0 && <p className="-mt-2 text-sm text-muted-foreground">{freshness}</p>}

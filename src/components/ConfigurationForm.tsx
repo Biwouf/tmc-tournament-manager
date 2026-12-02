@@ -327,7 +327,7 @@ export default function ConfigurationForm({ onSubmit, initialConfig }: Props) {
                         onChange={(e) => setEditSlotLast(e.target.value)}
                         className="rounded border border-input bg-background px-2 py-1 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       />
-                      <button type="button" onClick={() => saveSlot(index)} className="text-sm font-medium text-primary transition hover:opacity-80">Valider</button>
+                      <button type="button" onClick={() => saveSlot(index)} className="text-sm font-medium text-primary-ink transition hover:opacity-80">Valider</button>
                       <button type="button" onClick={() => setEditingSlotIndex(null)} className="text-sm font-medium text-muted-foreground transition hover:opacity-80">Annuler</button>
                     </div>
                   ) : (
@@ -336,7 +336,7 @@ export default function ConfigurationForm({ onSubmit, initialConfig }: Props) {
                         {slot.date}: {slot.firstMatchStart} - {slot.lastMatchStart}
                       </span>
                       <div className="flex gap-3">
-                        <button type="button" onClick={() => startEditSlot(index)} className="text-sm font-medium text-primary transition hover:opacity-80">Modifier</button>
+                        <button type="button" onClick={() => startEditSlot(index)} className="text-sm font-medium text-primary-ink transition hover:opacity-80">Modifier</button>
                         <button type="button" onClick={() => removeDailyTimeSlot(index)} className="text-sm font-medium text-destructive transition hover:opacity-80">Supprimer</button>
                       </div>
                     </div>
@@ -475,7 +475,7 @@ export default function ConfigurationForm({ onSubmit, initialConfig }: Props) {
                       >
                         {TENNIS_RANKINGS.map((r) => <option key={r} value={r}>{r}</option>)}
                       </select>
-                      <button type="button" onClick={() => saveTournament(index)} className="text-sm font-medium text-primary transition hover:opacity-80">Valider</button>
+                      <button type="button" onClick={() => saveTournament(index)} className="text-sm font-medium text-primary-ink transition hover:opacity-80">Valider</button>
                       <button type="button" onClick={() => setEditingTournamentIndex(null)} className="text-sm font-medium text-muted-foreground transition hover:opacity-80">Annuler</button>
                     </div>
                   ) : (
@@ -486,7 +486,7 @@ export default function ConfigurationForm({ onSubmit, initialConfig }: Props) {
                         {tournament.minRanking} à {tournament.maxRanking}
                       </span>
                       <div className="flex gap-3">
-                        <button type="button" onClick={() => startEditTournament(index)} className="text-sm font-medium text-primary transition hover:opacity-80">Modifier</button>
+                        <button type="button" onClick={() => startEditTournament(index)} className="text-sm font-medium text-primary-ink transition hover:opacity-80">Modifier</button>
                         <button type="button" onClick={() => removeTournament(index)} className="text-sm font-medium text-destructive transition hover:opacity-80">Supprimer</button>
                       </div>
                     </div>

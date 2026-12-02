@@ -144,7 +144,7 @@ export default function CourseFormPage() {
             </select>
           </label>
           {!types.some((t) => !t.archived_at) && (
-            <Link className="text-primary" to="/courses/types">
+            <Link className="text-primary-ink" to="/courses/types">
               Créer un type de cours
             </Link>
           )}

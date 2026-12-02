@@ -32,7 +32,7 @@ export default function TeamCompoSummary({ compo }: { compo: CardCompo }) {
       {extra > 0 && <span className="-ml-1 flex h-[26px] min-w-[26px] items-center justify-center rounded-full bg-muted px-1 text-[10px] font-bold text-muted-foreground ring-2 ring-card">+{extra}</span>}
     </span>
     {compo.is_me
-      ? <><span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-bold text-primary">{T.youPlay}</span><span className="whitespace-nowrap text-muted-foreground">{playersLabel(compo.count)}</span></>
+      ? <><span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-bold text-primary-ink">{T.youPlay}</span><span className="whitespace-nowrap text-muted-foreground">{playersLabel(compo.count)}</span></>
       : <span className="truncate text-muted-foreground">{previewNames(compo.preview.map(p => p.prenom), compo.count)}</span>}
   </span>;
 }

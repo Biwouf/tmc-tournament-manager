@@ -497,7 +497,7 @@ function CompetitionsSection({
               {competitions.map((c) => (
                 <tr key={c.id}>
                   <td className="px-4 py-2.5 font-medium">{c.nom}
-                    {c.tenup_url && <a href={c.tenup_url} target="_blank" rel="noopener noreferrer" className="mt-1 block text-xs text-primary underline">Voir sur Ten’Up</a>}
+                    {c.tenup_url && <a href={c.tenup_url} target="_blank" rel="noopener noreferrer" className="mt-1 block text-xs text-primary-ink underline">Voir sur Ten’Up</a>}
                   </td>
                   <td className="px-4 py-2.5">{TYPE_LABELS[c.type]}</td>
                   <td className="px-4 py-2.5">{GENRE_LABELS[c.genre]}</td>
@@ -561,7 +561,7 @@ function CompetitionsSection({
                   className="mt-3 rounded-lg border border-border px-3 py-2 text-sm font-medium disabled:opacity-50">
                   {prefilling ? 'Lecture de Ten’Up…' : 'Préremplir depuis Ten’Up'}
                 </button>
-                {prefilled && <p role="status" className="mt-2 text-xs text-primary">Fiche lue. Complétez le genre, vérifiez la catégorie (déduite du nom) et les règles ci-dessous.</p>}
+                {prefilled && <p role="status" className="mt-2 text-xs text-primary-ink">Fiche lue. Complétez le genre, vérifiez la catégorie (déduite du nom) et les règles ci-dessous.</p>}
                 {warnings.map((warning, i) => <p key={i} className="mt-2 text-xs text-amber-700">{warning}</p>)}
               </div>
               <div>

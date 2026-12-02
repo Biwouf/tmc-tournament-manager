@@ -18,7 +18,7 @@
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.08em;
-  color: hsl(var(--primary));
+  color: hsl(var(--primary-ink));
 }
 .interview-hero h1 {
   margin: 6px 0 4px;
@@ -45,7 +45,7 @@
 }
 .interview-state a {
   font-weight: 700;
-  color: hsl(var(--primary));
+  color: hsl(var(--primary-ink));
 }
 .interview-state .booking-button {
   margin-top: 12px;
@@ -130,7 +130,7 @@
 .interview-invite-arrow {
   margin-left: auto;
   font-weight: 800;
-  color: hsl(var(--primary));
+  color: hsl(var(--primary-ink));
 }
 
 /* Zone mixte, sous le récap d'un live terminé. */

@@ -86,7 +86,7 @@ export default function FileDrop({
           className={`flex min-w-0 max-w-full flex-1 items-center gap-3 rounded-lg border border-dashed px-3 ${
             compact ? 'py-1.5' : 'py-2.5'
           } ${text} transition focus-within:ring-2 focus-within:ring-ring ${
-            dragging ? 'border-primary bg-muted/60' : 'border-border bg-card hover:bg-muted/40'
+            dragging ? 'border-primary-ink bg-muted/60' : 'border-border bg-card hover:bg-muted/40'
           } ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
         >
           <input

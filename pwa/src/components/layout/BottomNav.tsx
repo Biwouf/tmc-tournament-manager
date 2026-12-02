@@ -31,10 +31,10 @@ export default function BottomNav() {
           to={to}
           aria-current={isActive ? 'page' : undefined}
           className={`flex-1 flex flex-col items-center justify-center h-14 gap-0.5 text-xs font-medium transition-colors ${
-            isActive ? 'text-primary' : 'text-muted-foreground'
+            isActive ? 'text-primary-ink' : 'text-muted-foreground'
           }`}
         >
-          <Icon size={24} className={isActive ? 'text-primary' : 'text-muted-foreground'} />
+          <Icon size={24} className={isActive ? 'text-primary-ink' : 'text-muted-foreground'} />
           <span>{label}</span>
         </Link>
         );

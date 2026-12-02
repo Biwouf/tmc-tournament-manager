@@ -28,7 +28,7 @@ export default function DayResultsShare({ items, dayLabel }: { items: EnrichedRe
   return <>
     <div className="flex justify-end px-4 pt-2">
       <button type="button" onClick={() => setOpen(true)}
-        className="flex min-h-11 items-center gap-2 px-1 text-sm font-semibold text-primary active:opacity-60">
+        className="flex min-h-11 items-center gap-2 px-1 text-sm font-semibold text-primary-ink active:opacity-60">
         <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" />
         </svg>
@@ -175,7 +175,7 @@ function Sheet({ items, dayLabel, onClose }: { items: EnrichedRencontre[]; dayLa
         <div role="alert" className="space-y-2 text-center text-sm">
           <p>Les visuels n’ont pas pu être préparés. Vérifiez la connexion.</p>
           <button type="button" onClick={() => { setRender(null); setLines(null); setRetry((n) => n + 1); void brand.refetch(); }}
-            className="min-h-11 font-semibold text-primary underline underline-offset-2">Réessayer</button>
+            className="min-h-11 font-semibold text-primary-ink underline underline-offset-2">Réessayer</button>
         </div>
       ) : jobs.length === 0 ? (
         <p className="text-center text-sm text-muted-foreground">Choisissez au moins un modèle.</p>
@@ -192,7 +192,7 @@ function Sheet({ items, dayLabel, onClose }: { items: EnrichedRencontre[]; dayLa
                 <img src={m.poster.url} alt={`Visuel ${index + 1} sur ${render.made.length} : ${m.label}`}
                   className={`${frame} h-[46dvh] w-auto rounded-lg border border-border`} />
                 {m.model === 'photo' && count > 1 && <button type="button" disabled={cycling === m.id} onClick={() => void nextPhoto(m)}
-                  className="mt-1 min-h-11 w-full text-sm font-semibold text-primary disabled:opacity-50">
+                  className="mt-1 min-h-11 w-full text-sm font-semibold text-primary-ink disabled:opacity-50">
                   {cycling === m.id ? 'Changement…' : `Autre photo (${m.photo + 1}/${count})`}
                 </button>}
               </li>;
@@ -206,7 +206,7 @@ function Sheet({ items, dayLabel, onClose }: { items: EnrichedRencontre[]; dayLa
         </>
       ) : (
         <div role="status" className="space-y-3 py-6 text-center">
-          <span className="mx-auto block h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" aria-hidden="true" />
+          <span className="mx-auto block h-8 w-8 animate-spin rounded-full border-2 border-primary-ink border-t-transparent" aria-hidden="true" />
           <p className="text-sm">Préparation{render?.step === 'loading' ? ` ${render.done}/${render.total}` : ''}…</p>
         </div>
       )}

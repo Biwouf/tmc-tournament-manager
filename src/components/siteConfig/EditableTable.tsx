@@ -31,7 +31,7 @@ export type TableRow = Record<string, string | undefined>;
 const CELL =
   'min-h-11 w-full rounded-md border border-transparent bg-transparent px-2.5 text-sm text-foreground outline-none transition placeholder:text-muted-foreground/60 hover:border-input focus-visible:border-input focus-visible:bg-background focus-visible:ring-2 focus-visible:ring-ring aria-[invalid=true]:border-destructive aria-[invalid=true]:bg-destructive/5 lg:min-h-10';
 /** Cellule modifiée et non publiée (maquette 02) — la barre dit combien. */
-const MODIFIED = 'border-primary/40 bg-primary/5';
+const MODIFIED = 'border-primary-ink/40 bg-primary/5';
 
 /** Cartes affichées avant « … N autres » (téléphone). */
 const VISIBLE_CARDS = 4;

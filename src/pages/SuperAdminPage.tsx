@@ -309,12 +309,12 @@ export default function SuperAdminPage() {
                             </span>
                           )}
                           {c.plan === 'trial' && c.trial_ends_at && (
-                            <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
+                            <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary-ink">
                               Essai jusqu’au {formatDate(c.trial_ends_at)}
                             </span>
                           )}
                           {c.id === currentClubId && (
-                            <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
+                            <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary-ink">
                               Club courant
                             </span>
                           )}

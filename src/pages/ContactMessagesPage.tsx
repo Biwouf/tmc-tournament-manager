@@ -142,7 +142,7 @@ function MessageCard({
           <p className="mt-1.5 text-sm">
             <a
               href={`mailto:${message.email}?subject=${subject}`}
-              className="font-medium text-primary underline-offset-2 hover:underline"
+              className="font-medium text-primary-ink underline-offset-2 hover:underline"
             >
               {message.email}
             </a>

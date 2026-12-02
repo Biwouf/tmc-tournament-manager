@@ -59,7 +59,7 @@ export default function SitePublication({ club, config }: { club: Club; config: 
         {error && <p role="alert" className="m-0 mt-1 text-sm text-destructive">{error}</p>}
         {/* Fin d'onboarding, commit 2 : le parcours guidé, tant que le site n'est pas ouvert à Google. */}
         {!published && club.created_via === 'self_serve' && (
-          <Link to="/admin/site/verification" className="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-2 hover:underline">
+          <Link to="/admin/site/verification" className="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-primary-ink underline-offset-2 hover:underline">
             Vérifier votre site en 3 points
           </Link>
         )}

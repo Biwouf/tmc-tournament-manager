@@ -179,7 +179,7 @@ export default function TeamMatchesPage() {
           ) : saisons.length === 0 ? (
             <div className="rounded-[13px] border border-dashed border-border bg-card/50 p-12 text-center text-muted-foreground">
               Aucune saison.{' '}
-              <Link to="/team-matches/admin" className="font-semibold text-primary hover:underline">
+              <Link to="/team-matches/admin" className="font-semibold text-primary-ink hover:underline">
                 Créez-en une dans le référentiel
               </Link>
               .

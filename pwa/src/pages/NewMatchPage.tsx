@@ -28,7 +28,7 @@ function formatEventLabel(ev: Pick<ClubEvent, 'titre' | 'date_debut'>): string {
 }
 
 const inputClass =
-  'block w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20';
+  'block w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm text-foreground outline-none transition focus:border-primary-ink focus:ring-2 focus:ring-primary-ink/20';
 
 export default function NewMatchPage() {
   const navigate = useNavigate();

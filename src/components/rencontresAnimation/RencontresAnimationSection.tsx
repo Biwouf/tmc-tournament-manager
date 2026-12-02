@@ -187,7 +187,7 @@ export default function RencontresAnimationSection({ ready, fileName, exportRequ
           </button>
           {canPublishStory && (
             <button type="button" onClick={handlePublishStory} disabled={!canExport}
-              className="rounded-lg border border-primary px-5 py-2 text-sm font-semibold text-primary transition hover:bg-primary/10 disabled:opacity-40">
+              className="rounded-lg border border-primary-ink px-5 py-2 text-sm font-semibold text-primary-ink transition hover:bg-primary/10 disabled:opacity-40">
               {storyStep ? 'Publication en cours…' : publishLabel(storyParts.length)}
             </button>
           )}

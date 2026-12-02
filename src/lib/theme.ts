@@ -89,6 +89,27 @@ function readableOn(background: Hsl, ink: Hsl): Hsl {
   return ratio(bg, luminance(WHITE)) >= ratio(bg, luminance(ink)) ? WHITE : ink;
 }
 
+/** WCAG AA, texte normal. */
+const AA = 4.5;
+
+/**
+ * La couleur principale écrite COMME TEXTE — ou trait, bordure, anneau — sur fond blanc :
+ * même teinte, même saturation, luminosité baissée point par point jusqu'à 4,5:1 sur blanc.
+ * Le pas le plus fin possible garde la couleur la plus proche de celle du club. Même méthode
+ * que `--brand-text` de la vitrine (`shared/brandTokens.mjs`).
+ *
+ * Sans ce calcul, un club en jaune pâle (#ebeb66) écrit ses textes en jaune sur blanc, à
+ * 1,3:1. Mesuré sur les valeurs arrondies, celles que `format` écrit réellement. Le rouge du
+ * CAC passe déjà : le token vaut alors `--primary`, rendu inchangé.
+ */
+function inkOn(color: Hsl, background: Hsl): Hsl {
+  let current: Hsl = { h: Math.round(color.h), s: Math.round(color.s), l: Math.round(color.l) };
+  while (current.l > 0 && ratio(luminance(current), luminance(background)) < AA) {
+    current = { ...current, l: current.l - 1 };
+  }
+  return current;
+}
+
 /**
  * Les neutres du thème ne sont PAS gris : ils portent une pointe de la couleur principale —
  * c'est ce que fait la teinte 355 répétée dans les deux `index.css`. On ne remplace donc que
@@ -119,6 +140,7 @@ const INK: Hsl = { h: 354, s: 14, l: 15 };
 export const THEMED_TOKENS = [
   '--primary',
   '--primary-foreground',
+  '--primary-ink',
   '--secondary',
   '--secondary-foreground',
   '--accent',
@@ -171,6 +193,8 @@ export function clubThemeTokens(colors: ClubColors): Record<string, string> {
   const tokens: Record<string, string> = {
     '--primary': format(primary),
     '--primary-foreground': format(readableOn(primary, ink)),
+    // Les FONDS gardent la vraie couleur ; textes et traits sur blanc prennent celle-ci.
+    '--primary-ink': format(inkOn(primary, WHITE)),
     '--secondary': format(secondary),
     '--secondary-foreground': format(readableOn(secondary, ink)),
     '--accent': format(accent),

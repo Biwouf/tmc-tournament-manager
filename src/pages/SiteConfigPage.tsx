@@ -119,7 +119,7 @@ function SiteConfigPanels() {
             <div className="flex flex-col gap-2">
               {club?.created_via === 'self_serve' && <SitePublication club={club} config={config} />}
               <p className="m-0 text-sm text-muted-foreground">
-                <span aria-hidden className="text-primary">⬤</span> attendu pour ouvrir le site à Google
+                <span aria-hidden className="text-primary-ink">⬤</span> attendu pour ouvrir le site à Google
               </p>
             </div>
 

@@ -109,7 +109,7 @@ export default function ActuGenerateImages({ chosen, lines, onChange }: {
           // Pendant le rendu d'un nouveau cadrage, la vignette précédente reste affichée, estompée.
           const shown = item.src ?? (item.kind === 'visuel' && !item.failed ? lastRendered[item.entry.rencontre.id] : undefined);
           return (
-            <div key={item.key} className={`space-y-2 rounded-xl border p-2 ${isKept ? 'border-primary ring-1 ring-primary' : 'border-border'}`}>
+            <div key={item.key} className={`space-y-2 rounded-xl border p-2 ${isKept ? 'border-primary-ink ring-1 ring-primary-ink' : 'border-border'}`}>
               <div className="relative">
                 {shown
                   ? <img src={shown} alt="" className={`aspect-[4/5] w-full rounded-lg object-cover ${isKept && item.src ? '' : isKept ? 'opacity-60' : 'opacity-30'}`} />

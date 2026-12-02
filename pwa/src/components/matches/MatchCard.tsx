@@ -233,13 +233,13 @@ export default function MatchCard({
 
   return (
     <article
-      className={`relative bg-card rounded-xl p-4 shadow-sm hover:shadow-md transition-shadow border flex flex-col gap-3 ${isLive ? 'border-primary' : 'border-border'}`}
+      className={`relative bg-card rounded-xl p-4 shadow-sm hover:shadow-md transition-shadow border flex flex-col gap-3 ${isLive ? 'border-primary-ink' : 'border-border'}`}
     >
       <Link
         to={`/matches/${match.id}`}
         state={fromHere(location)}
         aria-label={`${actionLabel} : ${playerLabel(match, 'j1')} contre ${playerLabel(match, 'j2')}`}
-        className="absolute inset-0 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        className="absolute inset-0 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-ink"
       >
         <span className="sr-only">{actionLabel}</span>
       </Link>
@@ -301,7 +301,7 @@ export default function MatchCard({
       </div>
 
       <div className="flex items-center justify-between gap-2">
-        <span aria-hidden="true" className="text-xs font-semibold text-primary">
+        <span aria-hidden="true" className="text-xs font-semibold text-primary-ink">
           {actionLabel} →
         </span>
         {!isFinished && canManage && userId && clubId && (
@@ -327,10 +327,10 @@ export default function MatchCard({
         <Link
           to={`/matches-equipes/${match.team_rencontre_id}`}
           state={fromHere(location)}
-          className="relative z-10 -mx-4 -mb-4 mt-1 flex min-h-14 items-center justify-between gap-3 rounded-b-xl border-t border-border bg-muted/30 px-4 py-3 transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          className="relative z-10 -mx-4 -mb-4 mt-1 flex min-h-14 items-center justify-between gap-3 rounded-b-xl border-t border-border bg-muted/30 px-4 py-3 transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-ink"
         >
           <span className="min-w-0">
-            <span className="block text-sm font-semibold text-primary">
+            <span className="block text-sm font-semibold text-primary-ink">
               Voir la rencontre →
             </span>
             {encounter && (

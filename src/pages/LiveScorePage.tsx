@@ -310,7 +310,7 @@ export default function LiveScorePage() {
                 onChange={(e) => setCourtDialog({ ...courtDialog, value: e.target.value })}
                 onKeyDown={(e) => e.key === 'Enter' && confirmStart()}
                 placeholder="ex: Court 1, Court central"
-                className="mt-1.5 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm font-normal text-foreground outline-none focus:border-primary"
+                className="mt-1.5 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm font-normal text-foreground outline-none focus:border-primary-ink"
               />
             </label>
             {(() => {
@@ -321,7 +321,7 @@ export default function LiveScorePage() {
                   <select
                     value={courtDialog.firstServer ?? ''}
                     onChange={(e) => setCourtDialog({ ...courtDialog, firstServer: (e.target.value || null) as LiveMatchWinner | null })}
-                    className="mt-1.5 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm font-normal text-foreground outline-none focus:border-primary"
+                    className="mt-1.5 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm font-normal text-foreground outline-none focus:border-primary-ink"
                   >
                     <option value="">Déjà commencé — à indiquer plus tard</option>
                     <option value="j1">{getTeamLabel(m, 1)}</option>
