@@ -161,4 +161,7 @@ test('BO: logo_path becomes the public URL of opponentLogo, otherwise null', () 
   assert.equal(rencontreToTeamMatch(rencontre({ opponent_club: { logo_path: null } }), equipe, competition, publicUrl).opponentLogo, null);
   assert.equal(rencontreToTeamMatch(rencontre({ opponent_club: null }), equipe, competition, publicUrl).opponentLogo, null);
   assert.equal(rencontreToTeamMatch(rencontre({}), equipe, competition, publicUrl).opponentLogo, null);
+  // Le stade de phase finale suit la rencontre jusqu'à l'affiche et à la story.
+  assert.equal(rencontreToTeamMatch(rencontre({}), equipe, competition, publicUrl, { phase: 'finale', stade_finale: '1/4' }).stage, '1/4 de finale');
+  assert.equal(rencontreToTeamMatch(rencontre({}), equipe, competition, publicUrl, { phase: 'poule', stade_finale: null }).stage, null);
 });

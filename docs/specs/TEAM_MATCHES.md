@@ -659,7 +659,26 @@ pour son bouton « Télécharger la vidéo (story) ».
 - **Conversion** : `rencontreToTeamMatch()` (dans `components/teamMatches/poster/posterHelpers.ts`)
   mappe chaque rencontre en `TeamMatch` — genre déduit de `competition.genre`, type de
   `competition.categorie` (affichée via `formatCategorie`), `teamNumber = numero` (sans plafond),
-  `location` selon `domicile`, date/heure locales.
+  `location` selon `domicile`, date/heure locales, et `stage` (stade de phase finale, `null` en
+  poule) via `finalStageLabel(etape)` (5ᵉ argument `etape`, après `publicUrl`).
+- **Phase finale sur les visuels** (02/12/2026) : depuis la synchro Ten'Up de la phase finale
+  (#296), ses rencontres arrivent sur l'affiche, la story et les visuels de résultat. Une
+  qualification en phase finale reste exceptionnelle : elle s'y distingue par une **pastille dorée
+  du stade** (« 1/4 de finale », « Demi-finale », « Finale » ; « Phase finale » si le stade manque),
+  or `FINALE_GOLD` et texte encre, **quel que soit le stade**. `finalStageLabel` et `FINALE_GOLD`
+  vivent dans `shared/resultPoster.ts` (partagé BO / PWA). Les rencontres de poule ne changent pas.
+  - *Affiche* : carte cerclée d'or et pastille 🏆 du stade sur la ligne « Équipe n ».
+  - *Story* (modèle Classique ; les modèles en aperçu ne l'affichent pas encore) : liseré doré
+    autour de la carte, pastille après l'horaire, devant « compétition · catégorie » au récap et à
+    droite de « ÉQUIPE n » sur l'écran compo.
+  - *Visuel de résultat* (page rencontre, `/medias`, images de l'actu générée, PWA) : le stade
+    quitte la 2ᵉ ligne d'en-tête (« Équipe n » seul) pour une pastille dorée au-dessus du score ;
+    une **victoire** dit la qualification (« QUALIFIÉS POUR LA DEMI-FINALE », « … POUR LES 1/4 DE
+    FINALE ») ou le titre (« CHAMPIONS »), au féminin pour les compétitions `femmes` / `filles`
+    (« QUALIFIÉES », « CHAMPIONNES »), dans un bandeau doré élargi au texte. Défaite, nul et WO
+    gardent leur verdict. `resultPosterTitles` rend `phase` et `winVerdict` en plus de `heading`
+    et `stage` : les appelants qui l'étalent dans l'entrée du rendu n'ont rien à changer.
+  - *Actu générée* : inchangée, les faits envoyés à Claude portent déjà le stade (`journee`).
 - **Libellé de compétition** (S7b, 14/11/2026) : `posterCompetitionLabel(nom, genre, categorie)`
   (`teamMatchLabels.ts`) écrit « nom - genre - catégorie » **sans répéter ce que le nom Ten'Up dit
   déjà** : casse, accents et pluriel ignorés, synonymes de `GENRE_WORDS` (Dames = Femmes, Messieurs =

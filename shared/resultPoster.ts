@@ -67,6 +67,20 @@ const CATEGORIES: Record<string, string> = {
   '17_18': '17/18 ans', '15_16': '15/16 ans', '13_14': '13/14 ans', '11_12': '11/12 ans',
 };
 const STADES: Record<string, string> = { '1/16': '1/16 de finale', '1/8': '1/8 de finale', '1/4': '1/4 de finale', '1/2': 'Demi-finale', finale: 'Finale' };
+/** Tour suivant, pour le verdict d'une victoire en phase finale. */
+const NEXT_STAGE: Record<string, string> = { '1/16': 'LES 1/8 DE FINALE', '1/8': 'LES 1/4 DE FINALE', '1/4': 'LA DEMI-FINALE', '1/2': 'LA FINALE' };
+
+/** Or de la phase finale (pastilles de l'affiche, de la story et du visuel de résultat), lu avec un texte encre. */
+export const FINALE_GOLD = '#e0b83a';
+
+/**
+ * Stade d'une rencontre de phase finale (« 1/4 de finale », « Demi-finale », « Finale », « Phase
+ * finale » sans stade connu), mis en avant sur tous les visuels ; `null` en poule.
+ */
+export function finalStageLabel(etape: { phase: 'poule' | 'finale'; stade_finale: string | null }): string | null {
+  if (etape.phase !== 'finale') return null;
+  return etape.stade_finale ? STADES[etape.stade_finale] ?? 'Phase finale' : 'Phase finale';
+}
 // Même règle que l'affiche des rencontres du BO (`posterCompetitionLabel`) : Dames = Femmes, Messieurs = Hommes.
 const GENRE_WORDS: Record<string, string[]> = {
   hommes: ['messieurs', 'hommes', 'masculin', 'masculins'],
@@ -88,7 +102,9 @@ function nameSaysCategorie(nom: string, label: string) {
 }
 
 /**
- * « Interclubs — Hommes Seniors » et « Équipe 1 · J3 ». Genre et catégorie ne sont ajoutés que si
+ * « Interclubs — Hommes Seniors » et « Équipe 1 · J3 » ; en phase finale, « Équipe 1 », le stade en
+ * `phase` (pastille) et, pour une victoire, `winVerdict` (« QUALIFIÉS POUR LA DEMI-FINALE »,
+ * « CHAMPIONS », accordé au féminin pour les dames et les filles). Genre et catégorie ne sont ajoutés que si
  * le nom ne les dit pas déjà (« Challenge d'hiver - Seniors Dames » reste tel quel).
  */
 export function resultPosterTitles(
@@ -96,7 +112,12 @@ export function resultPosterTitles(
   equipeNumero: number,
   etape: { phase: 'poule' | 'finale'; numero_journee: number | null; stade_finale: string | null },
 ) {
-  const stage = etape.phase === 'poule' ? `J${etape.numero_journee}` : etape.stade_finale ? STADES[etape.stade_finale] : 'Phase finale';
+  const phase = finalStageLabel(etape);
+  const feminine = competition.genre === 'femmes' || competition.genre === 'filles';
+  const next = etape.stade_finale ? NEXT_STAGE[etape.stade_finale] : undefined;
+  const winVerdict = !phase || !etape.stade_finale ? null
+    : etape.stade_finale === 'finale' ? (feminine ? 'CHAMPIONNES' : 'CHAMPIONS')
+    : next ? `${feminine ? 'QUALIFIÉES' : 'QUALIFIÉS'} POUR ${next}` : null;
   const categorie = (CATEGORIES[competition.categorie] ?? competition.categorie ?? '').trim();
   const extra = [
     nameSaysGenre(competition.nom, competition.genre) ? '' : GENRES[competition.genre] ?? '',
@@ -104,7 +125,10 @@ export function resultPosterTitles(
   ].filter(Boolean).join(' ');
   return {
     heading: extra ? `${competition.nom} — ${extra}` : competition.nom,
-    stage: `Équipe ${equipeNumero} · ${stage}`,
+    // En phase finale, le stade quitte le bandeau pour la pastille dorée.
+    stage: phase ? `Équipe ${equipeNumero}` : `Équipe ${equipeNumero} · J${etape.numero_journee}`,
+    phase,
+    winVerdict,
   };
 }
 

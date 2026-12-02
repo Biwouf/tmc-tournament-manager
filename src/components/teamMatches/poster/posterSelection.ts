@@ -103,7 +103,7 @@ export function usePosterSelection(entries: RencontreEntry[]) {
       entries
         .filter((e) => selected.has(e.rencontre.id))
         .sort((a, b) => a.rencontre.date_heure.localeCompare(b.rencontre.date_heure))
-        .map((e) => rencontreToTeamMatch(e.rencontre, e.equipe, e.competition, contentImageUrl)),
+        .map((e) => rencontreToTeamMatch(e.rencontre, e.equipe, e.competition, contentImageUrl, e.etape)),
     [entries, selected]
   );
 
