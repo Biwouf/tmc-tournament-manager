@@ -13,7 +13,10 @@ const html = `<main><h1>Challenge Féminin Max Espiaut de Valence d'Agen</h1><h2
 <h2>Points par match</h2><p><span>Nombre de points pour un simple : </span>1 point</p>
 <p><span>Nombre de points pour un double : </span>2 points</p>
 <p><span>Point de bonus pour les deux doubles gagnés : </span>Non</p></main>`;
-const parse = value => extractTenupCompetition(new JSDOM(value).window.document);
+// The worker serializes the parser into the page (`page.evaluate`): parse through its source
+// text only, so a helper left outside the function fails here as it does on Ten'Up.
+const evaluated = new Function('document', `return (${extractTenupCompetition.toString()})(document)`);
+const parse = value => evaluated(new JSDOM(value).window.document);
 test('championship links normalize query ordering and reject unsafe or incomplete links', () => {
  const base='https://tenup.fft.fr/championnat/82678463';
  assert.equal(normalizeTenupCompetitionUrl(base),base);

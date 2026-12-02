@@ -1,13 +1,15 @@
 // Rendered championship DOM observed on Ten'Up in October 2026 (redesign). A championship
 // exposes name and scoring rules publicly; genre/category still require review.
 
-// Short sets of youth championships (FFT n°5 and n°6, e.g. 8/10 ans Orange, December 2026):
-// "6 - 2 sets à 4 jeux ; pt décisif ; JD à 3/3 ; 3ème set = SJD à 10 pts". Games per set, or null.
-const shortSetGames = rule => {
-  const m = /^\d+ - 2 sets à ([34]) jeux ; pt décisif ; JD à ([23])\/\2 ; 3ème set = SJD à 10 (?:pts|points)$/.exec(rule);
-  return m && Number(m[2]) === Number(m[1]) - 1 ? Number(m[1]) : null;
-};
+// The worker runs this function inside the Ten'Up page (`page.evaluate(fn.toString())`): it must
+// stay self-contained, with no reference to anything else in this module.
 export function extractTenupCompetition(document) {
+  // Short sets of youth championships (FFT n°5 and n°6, e.g. 8/10 ans Orange, December 2026):
+  // "6 - 2 sets à 4 jeux ; pt décisif ; JD à 3/3 ; 3ème set = SJD à 10 pts". Games per set, or null.
+  const shortSetGames = rule => {
+    const m = /^\d+ - 2 sets à ([34]) jeux ; pt décisif ; JD à ([23])\/\2 ; 3ème set = SJD à 10 (?:pts|points)$/.exec(rule);
+    return m && Number(m[2]) === Number(m[1]) - 1 ? Number(m[1]) : null;
+  };
   const text = el => el?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
   const main = document.querySelector('main');
   const nom = text(main?.querySelector('h1'));
