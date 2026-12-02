@@ -693,7 +693,11 @@ function playerCard(g: Ctx2D, p: AnimPlayer, i: number, st: number, x: number, y
   clipRR(g, x, y, cw, ch, 28);
   const photo = photoOf(p, assets);
   if (photo) {
+    // coupée à sa zone : une photo en portrait déborderait sous le bandeau du nom
+    g.save();
+    clipRect(g, x, y, cw, photoH);
     drawCover(g, photo, x, y, cw, photoH);
+    g.restore();
     // voile blanc en haut : le numéro reste lisible sur la photo
     const veil = g.createLinearGradient(0, y, 0, y + 110);
     veil.addColorStop(0, 'rgba(255,255,255,0.85)');
