@@ -625,7 +625,37 @@ milieu, et chaque partie, story complète, rejoue l'intro de chacun de ses jours
 joueurs, 37 s → 2 + 2). `shareableStory` (premiers pas) prend la même option ; l'étape « Vos
 affiches » ne l'active pas.
 
-<<<<<<< HEAD
+### Modèles de la story (VT1, 02/12/2026)
+
+Sélecteur « Modèle de la vidéo » au-dessus du lecteur, une vignette par modèle (l'image `posterTime`
+dessinée avec les rencontres du club) : **Classique** (la story ci-dessus, seul modèle avec la
+compo), **Affiche matchday**, **Court en caméra**, **Broadcast TV**. Les trois derniers sont en statut
+`preview` : visibles du seul super-admin tant qu'ils n'ont pas été validés en production (Safari
+compris). Le choix d'un admin devient le défaut du club (`config.videos.defaults.rencontres`) ; cf.
+`VIDEO_TEMPLATES.md`. Mêmes données (`TeamMatch[]`, palette, textes, logos, partenaires), même export
+et même découpe en stories de 30 s (coupure entre deux rencontres). Code :
+`src/videoTemplates/rencontres-{affiche,court,broadcast}/`, données communes `_kit/rencontres.ts`,
+effets communs `_kit/fx.ts`. Direction artistique validée le 28/11/2026 : ne pas la retoucher.
+
+- Catégorie affichée une seule fois, en court (« Seniors H », « +35 ans F »).
+- Noms jamais tronqués : `fitText` cherche la plus grande taille sur 1 à 3 lignes équilibrées.
+- Rien d'essentiel au-dessus de 220 px ni sous 1540 px (interfaces Instagram / TikTok).
+- Rythme varié (premier et dernier écrans plus longs), ressorts et courbes expo, traînées de mouvement.
+- Durées pour 4 rencontres un même jour : affiche 17 s, court 19,9 s, broadcast 19 s.
+- Polices ajoutées au jeu embarqué (`_kit/fonts.ts`) : Big Shoulders Display 800/900, Instrument Sans
+  600/700, IBM Plex Mono 500/700.
+- Broadcast TV : pastille d'angle « PROGRAMME · DIM 29 NOV », un face-à-face par rencontre (club à
+  gauche, adversaire à droite, barre centrale horaire + lieu), récap en grille horaire, clôture avec
+  bilan AU CLUB / EN DÉPLACEMENT et partenaires en bandeau défilant. Le verre dépoli est le fond
+  redessiné en basse définition (aucun filtre canvas, donc identique dans le worker et sur Safari).
+- **Logo adverse** (`TeamMatch.opponentLogo`, URL publique ; donnée fournie par le worker Ten'Up,
+  cf. § « Logo du club adverse » ci-dessous) : décodé une fois par URL par
+  `useVideoExport` (`assets.images`), posé sur une pastille claire (Affiche : 250 px à droite du nom ;
+  Court : 100 px à gauche de la ligne adverse ; Broadcast : 180 px dans le panneau adverse et petite
+  pastille dans le récap). Sans logo, ou si le chargement échoue, composition typographique : nom du
+  club adverse en grand, auto-ajusté sur 1 à 3 lignes, ligne secondaire (ville / numéro d'équipe) ; en
+  Broadcast, nom répété en contour dégradé en écho. Jamais d'initiales pour l'adversaire.
+
 ### Logo du club adverse (données, 02/12/2026)
 
 `TeamMatch.opponentLogo?: string | null` : URL publique du logo du club adverse, `null` ou absente →
@@ -659,38 +689,6 @@ reste, la tentative est datée (pas de nouvel essai avant 30 jours) et journalis
 8 essais espacés de 4 s au plus, puis abandon ; jamais d'erreur visible, jamais d'import bloqué.
 Les rencontres de phase finale ne sont pas reliées (pas dans le payload de la poule) : repli
 typographique.
-=======
-### Modèles de la story (VT1, 02/12/2026)
-
-Sélecteur « Modèle de la vidéo » au-dessus du lecteur, une vignette par modèle (l'image `posterTime`
-dessinée avec les rencontres du club) : **Classique** (la story ci-dessus, seul modèle avec la
-compo), **Affiche matchday**, **Court en caméra**, **Broadcast TV**. Les trois derniers sont en statut
-`preview` : visibles du seul super-admin tant qu'ils n'ont pas été validés en production (Safari
-compris). Le choix d'un admin devient le défaut du club (`config.videos.defaults.rencontres`) ; cf.
-`VIDEO_TEMPLATES.md`. Mêmes données (`TeamMatch[]`, palette, textes, logos, partenaires), même export
-et même découpe en stories de 30 s (coupure entre deux rencontres). Code :
-`src/videoTemplates/rencontres-{affiche,court,broadcast}/`, données communes `_kit/rencontres.ts`,
-effets communs `_kit/fx.ts`. Direction artistique validée le 28/11/2026 : ne pas la retoucher.
-
-- Catégorie affichée une seule fois, en court (« Seniors H », « +35 ans F »).
-- Noms jamais tronqués : `fitText` cherche la plus grande taille sur 1 à 3 lignes équilibrées.
-- Rien d'essentiel au-dessus de 220 px ni sous 1540 px (interfaces Instagram / TikTok).
-- Rythme varié (premier et dernier écrans plus longs), ressorts et courbes expo, traînées de mouvement.
-- Durées pour 4 rencontres un même jour : affiche 17 s, court 19,9 s, broadcast 19 s.
-- Polices ajoutées au jeu embarqué (`_kit/fonts.ts`) : Big Shoulders Display 800/900, Instrument Sans
-  600/700, IBM Plex Mono 500/700.
-- Broadcast TV : pastille d'angle « PROGRAMME · DIM 29 NOV », un face-à-face par rencontre (club à
-  gauche, adversaire à droite, barre centrale horaire + lieu), récap en grille horaire, clôture avec
-  bilan AU CLUB / EN DÉPLACEMENT et partenaires en bandeau défilant. Le verre dépoli est le fond
-  redessiné en basse définition (aucun filtre canvas, donc identique dans le worker et sur Safari).
-- **Logo adverse** (`TeamMatch.opponentLogo`, URL publique ; donnée fournie par le chantier « logos
-  des clubs adverses » du worker Ten'Up, pas encore livré) : décodé une fois par URL par
-  `useVideoExport` (`assets.images`), posé sur une pastille claire (Affiche : 250 px à droite du nom ;
-  Court : 100 px à gauche de la ligne adverse ; Broadcast : 180 px dans le panneau adverse et petite
-  pastille dans le récap). Sans logo, ou si le chargement échoue, composition typographique : nom du
-  club adverse en grand, auto-ajusté sur 1 à 3 lignes, ligne secondaire (ville / numéro d'équipe) ; en
-  Broadcast, nom répété en contour dégradé en écho. Jamais d'initiales pour l'adversaire.
->>>>>>> origin/main
 
 ## État React (local, pas de persistance)
 
