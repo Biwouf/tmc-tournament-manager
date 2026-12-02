@@ -399,6 +399,8 @@ const onboardingSchema = z.object({
   app_shared_at: optionalText,
   /** Cartes confirmées sur « Votre site en 3 vérifications » (contact, home, pricing). */
   site_reviewed: z.array(z.string()).catch([]),
+  /** Proposition Ten'Up appliquée d'office (brief SITE_AUTO_TENUP) : une seule fois par club. */
+  tenup_applied_at: optionalText,
 });
 export type OnboardingState = z.infer<typeof onboardingSchema>;
 
