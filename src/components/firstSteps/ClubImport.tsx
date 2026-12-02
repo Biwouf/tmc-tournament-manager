@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import type { Club } from '../../contexts/ClubContext';
 import type { TeamEquipe } from '../../types';
-import { ensureSeason, errorMessage, missingFields, seasonCompetitions, type CompetitionDraft } from '../teamMatches/teamImport';
+import { ensureSeason, errorMessage, missingFields, refreshOpponentLogos, seasonCompetitions, type CompetitionDraft } from '../teamMatches/teamImport';
 import {
   groupClubTeams, importClubTeams, prepareClubCompetitions,
   type ClubGroup, type ClubTeamRow, type ImportItem, type PreparedGroup, type TeamOutcome,
@@ -110,7 +110,7 @@ export default function ClubImport({ club, tenupClubId = null, autoRead = false,
     for (const p of items) if (p.error) p.teams.forEach((t) => setOutcomes((o) => ({ ...o, [t.key]: { status: 'failed', message: p.error! } })));
     void logOnboardingEvent(supabase, club.id, 'teams_import_started');
     let count = 0;
-    await importClubTeams(supabase, club.id, saisonId, ready, (key, outcome) => {
+    const equipeIds = await importClubTeams(supabase, club.id, saisonId, ready, (key, outcome) => {
       setOutcomes((o) => ({ ...o, [key]: outcome }));
       if (outcome.status === 'done') { count++; onImported(); }
     });
@@ -119,7 +119,12 @@ export default function ClubImport({ club, tenupClubId = null, autoRead = false,
     setPhase('done');
     // SaaS S8b : le worker est libre, le profil du club est lu en tâche de fond pour préremplir son
     // site (`/admin/site`). Pas avant : il ne lit qu'une page à la fois et l'import aurait échoué.
-    if (club.plan !== 'internal') void startTenupSiteBackground(supabase, club.id);
+    // Logos des clubs adverses (modèles vidéo) d'abord, une équipe à la fois, puis le profil : deux
+    // lectures en même temps se refuseraient le worker.
+    void (async () => {
+      await refreshOpponentLogos(supabase, club.id, equipeIds);
+      if (club.plan !== 'internal') await startTenupSiteBackground(supabase, club.id);
+    })();
   };
 
   const start = async () => {

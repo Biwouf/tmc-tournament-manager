@@ -25,11 +25,17 @@ export function formatRencontreDate(iso: string): string {
   return `${datePart}, ${d.getHours()}h${pad(d.getMinutes())}`;
 }
 
+/**
+ * `publicUrl` convertit un chemin du bucket `content-images` en URL publique (injecté : ce module
+ * reste sans client Supabase). Sans `logo_path` (club sans logo, jamais lu) → `null`.
+ */
 export function rencontreToTeamMatch(
   rencontre: TeamRencontre,
   equipe: TeamEquipe,
   competition: TeamCompetition,
+  publicUrl: (path: string) => string = () => '',
 ): TeamMatch {
+  const logoPath = rencontre.opponent_club?.logo_path;
   const dt = new Date(rencontre.date_heure);
   const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -47,6 +53,7 @@ export function rencontreToTeamMatch(
     ageCategory: competition.categorie,
     teamNumber,
     opponent: rencontre.club_adverse,
+    opponentLogo: logoPath ? publicUrl(logoPath) || null : null,
     location: rencontre.domicile ? 'home' : 'away',
     date,
     time,

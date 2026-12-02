@@ -4,7 +4,7 @@ import type { Club } from '../../contexts/ClubContext';
 import type { ClubConfig } from '../../lib/clubConfig';
 import type { TeamCompetition } from '../../types';
 import {
-  createCompetition, createTeamFromPool, encounterCount, ensureSeason, errorMessage, missingFields, prepareCompetition, readPool,
+  createCompetition, createTeamFromPool, encounterCount, refreshOpponentLogos, ensureSeason, errorMessage, missingFields, prepareCompetition, readPool,
   type CompetitionDraft, type PoolReading,
 } from '../teamMatches/teamImport';
 import { normalizeTenupPoolUrl } from '../../../shared/tenupPool.mjs';
@@ -129,7 +129,8 @@ export default function PoolImport({ club, config, onAdded, onBusy }: {
     const name = reading.preview.teams.find((t) => t.id === teamId)?.name ?? 'L’équipe';
     void logOnboardingEvent(supabase, club.id, 'teams_import_started');
     try {
-      await createTeamFromPool(supabase, club.id, competition.id, reading, teamId);
+      const equipeId = await createTeamFromPool(supabase, club.id, competition.id, reading, teamId);
+      void refreshOpponentLogos(supabase, club.id, [equipeId]);
       void logOnboardingEvent(supabase, club.id, 'teams_imported', { count: 1 });
       setNotice(null);
       setUrl(''); setReading(null); setTeamId('');
