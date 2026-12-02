@@ -3,23 +3,16 @@
 // comme l'animation du programme de tournoi (`programmeAnimation/renderFrame.ts`, dont on reprend
 // les primitives : calques d'opacité, texte, ombres, court, grain). Fonction pure de `T`, sans
 // DOM : elle tourne telle quelle dans le worker d'export et dans le lecteur.
-import type { AnimPalette } from '../programmeAnimation/palette';
-import { MANROPE, PROMPT } from '../programmeAnimation/fonts';
-import { Easing, M, clamp, decay } from '../programmeAnimation/timeline';
+import type { AnimPalette } from '../_kit/palette';
+import { MANROPE, PROMPT } from '../_kit/fonts';
+import { Easing, M, clamp, decay } from '../_kit/motion';
 import {
   COURTS, INK, RAD, around, baseline, clipRR, clipRect, drawContain, ellipseGradient, ellipsize, fillRR, fillRun,
   font, grain, measure, rr, shadow, shine, textLine, withAlpha,
   type Ctx2D, type FrameAssets,
-} from '../programmeAnimation/renderFrame';
+} from '../_kit/draw';
+import type { RencontresTexts } from '../types';
 import { BEAT, partnersPanelH, partnersPanelTop, type AnimDay, type AnimPlayer, type LineupScreen, type RencontreCard, type RencontresTimeline } from './timeline';
-
-export type RencontresTexts = {
-  /** Surtitre : nom du club en majuscules. */
-  kicker: string;
-  title: string;
-  /** Nom posé dans le bloc du club sur chaque carte : la ville, en majuscules. */
-  homeName: string;
-};
 
 const MUTED = '#6b6164';
 const HOUSE = 'M3 10.6 12 3l9 7.6V21a1 1 0 0 1-1 1h-5.5v-6.5h-5V22H4a1 1 0 0 1-1-1z';

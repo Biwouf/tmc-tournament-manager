@@ -34,16 +34,17 @@ export default function FinalStep({ club, state, steps, finish }: StepProps) {
         {copy === 'failed' && <span role="alert" className="fs-error">Copie impossible : sélectionnez l’adresse ci-dessus.</span>}
       </div>
     </div>
+    {/* « en 2 minutes » reviendra avec l'écran de vérification (commit 3 du brief). */}
     <div className="fs-todo">
-      <span className="fs-label">Pour finir d’installer le club</span>
-      <span className="fs-note">Prochaine étape : l’aperçu de votre site, à relire avant de le publier, puis votre bureau. Tout est dans la checklist du tableau de bord.</span>
+      <strong className="fs-todo-lead">Votre site est déjà en ligne.</strong>
+      <span className="fs-note">Relisez-le depuis le tableau de bord.</span>
     </div>
     <FinishButton finish={finish} />
   </>;
 }
 
 /** « Finir l'installation » : clôt les premiers pas (`finished_at`) et ouvre le tableau de bord,
- *  où la checklist attend. Présent sous l'étape et dans la carte « Et plus encore ». */
+ *  où la checklist attend. Le seul bouton de l'écran final. */
 function FinishButton({ finish }: Pick<StepProps, 'finish'>) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -54,11 +55,13 @@ function FinishButton({ finish }: Pick<StepProps, 'finish'>) {
   };
   return <>
     {error && <p role="alert" className="fs-error">{error}</p>}
-    <button type="button" className="fs-btn fs-btn-p fs-finish" disabled={busy} onClick={go}>Finir l’installation</button>
+    <button type="button" className="fs-btn fs-btn-p fs-finish fs-finish-wide" disabled={busy} onClick={go}>Finir l’installation</button>
   </>;
 }
 
-/** « Et ce n'est que l'échauffement » : des liens vers les pages du BO. */
+/** « Et ce n'est que l'échauffement » : des liens vers les pages du BO. Retiré de l'écran final
+ *  (brief fin d'onboarding, D1) ; rendu nulle part en attendant son déplacement en bas du tableau
+ *  de bord, une fois la checklist terminée (commit 4 du brief). */
 export function Discover({ finish }: Pick<StepProps, 'finish'>) {
   return (
     <section className="fs-discover" aria-labelledby="fs-discover-title">

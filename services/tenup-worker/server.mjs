@@ -7,6 +7,7 @@ import { extractTenupClub } from './parse-club.mjs';
 import { poolDayButton, readTenupPool } from './read-pool.mjs';
 import { readTenupClubProfile } from './read-club-profile.mjs';
 import { readTenupFinal } from './read-final.mjs';
+import { extractTenupOpponentClubs } from './read-opponent-logos.mjs';
 import { pimpLogoFromUrl, validLogoUrl } from './pimp-logo.mjs';
 export const validPoolUrl = value => typeof value === 'string' && /^https:\/\/tenup\.fft\.fr\/championnat\/\d+\?division=\d+&phase=\d+&poule=\d+$/.test(value);
 /** SaaS S8b — racine de la page du club ; `/equipe`, `/offres` et l'installation en sont dérivées. */
@@ -14,8 +15,9 @@ export const validClubProfileUrl = value => typeof value === 'string' && /^https
 export const validClubUrl = value => typeof value === 'string' && /^https:\/\/tenup\.fft\.fr\/club\/\d+\/competitions\/rencontres$/.test(value);
 // `club-identity` (onboarding Ten'Up d'abord) : la seule page « Le club », budget de 8 s.
 // `final` : la phase finale (tableau) de la division d'une poule, lue depuis le lien de la poule.
-const KINDS = ['rencontre', 'competition', 'pool', 'final', 'club', 'club-profile', 'club-identity'];
-const validKindUrl = (kind, url) => kind === 'pool' || kind === 'final' ? validPoolUrl(url) : kind === 'competition' ? validCompetitionUrl(url) : kind === 'club' ? validClubUrl(url) : (kind === 'club-profile' || kind === 'club-identity') ? validClubProfileUrl(url) : validUrl(url);
+// `opponent-logos` : club Ten'Up et URL du logo de chaque équipe de la poule (rencontres par équipe).
+const KINDS = ['rencontre', 'competition', 'pool', 'final', 'club', 'club-profile', 'club-identity', 'opponent-logos'];
+const validKindUrl = (kind, url) => kind === 'pool' || kind === 'final' || kind === 'opponent-logos' ? validPoolUrl(url) : kind === 'competition' ? validCompetitionUrl(url) : kind === 'club' ? validClubUrl(url) : (kind === 'club-profile' || kind === 'club-identity') ? validClubProfileUrl(url) : validUrl(url);
 /** Club inconnu de Ten'Up (404) ou page sans JSON-LD : « introuvable », pas « indisponible ». */
 const NOT_FOUND = /^HTTP 404$|^Club profile not found$/;
 export const validCompetitionUrl = value => typeof value === 'string' && /^https:\/\/tenup\.fft\.fr\/championnat\/[0-9]+$/.test(value);
@@ -99,6 +101,7 @@ export function createHandler({ token, extract, pimp = pimpLogoFromUrl, deadline
           ? 'La fiche du championnat Ten’Up est indisponible. Réessayez plus tard ou saisissez la compétition manuellement.'
           : kind === 'pool' ? 'Le calendrier de la poule Ten’Up est indisponible. Réessayez plus tard ou créez l’équipe manuellement.'
           : kind === 'final' ? 'La phase finale Ten’Up est indisponible. Réessayez plus tard.'
+          : kind === 'opponent-logos' ? 'Les logos des clubs adverses sont indisponibles.'
           : kind === 'club-profile' || kind === 'club-identity' ? 'Le profil du club Ten’Up est indisponible. Réessayez plus tard ou remplissez le site à la main.'
           : kind === 'club' ? 'La page du club Ten’Up est indisponible. Réessayez plus tard ou ajoutez vos équipes avec le lien de leur poule.'
           : 'Ten’Up ne fournit pas de feuille complète lisible pour le moment. Réessayez plus tard ou saisissez les résultats manuellement.' });
@@ -138,6 +141,14 @@ export async function extract(url, launchOptions = {}, kind = 'rencontre') {
     // Plusieurs pages dans la même session : la lecture gère ses propres attentes (S8b).
     if (kind === 'club-profile') return await readTenupClubProfile(page, url);
     if (kind === 'club-identity') return await readTenupClubProfile(page, url, { pages: ['club'] });
+    if (kind === 'opponent-logos') {
+      // Payload Next.js de la poule (rendu serveur), puis pages équipe et club lues par `fetch` de même
+      // origine dans la page : une session Chromium pour toute la poule, ~1 s par équipe en parallèle.
+      await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30_000 });
+      if (page.url() !== url) throw new Error('Unexpected destination');
+      const fetchText = "(path) => fetch(path, { credentials: 'same-origin', redirect: 'error', signal: AbortSignal.timeout(8000) }).then((r) => (r.ok ? r.text() : ''))";
+      return await page.evaluate(`(${extractTenupOpponentClubs.toString()})(document, location.href, ${fetchText})`);
+    }
     if (kind === 'final') {
       await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30_000 });
       if (page.url() !== url) throw new Error('Unexpected destination');

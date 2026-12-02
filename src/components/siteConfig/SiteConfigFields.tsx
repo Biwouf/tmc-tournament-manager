@@ -16,12 +16,13 @@ function FieldLabel({ spec, htmlFor }: { spec: FieldSpec; htmlFor?: string }) {
   return (
     <label htmlFor={htmlFor} className="mb-1.5 block text-sm font-medium text-foreground">
       {spec.label}
-      {/* Le ⬤ du brief §5 est un repère, pas un verrou : un groupe incomplet s'enregistre
-          (cf. `fieldSchema`). Le title le dit, pour ne pas promettre un blocage inexistant. */}
+      {/* Le ⬤ : au niveau du groupe, ce qu'exige l'ouverture du site à Google (`GroupFields`) ;
+          dans une entrée de liste, un champ sans lequel l'entrée ne s'enregistre pas. */}
       {spec.required && (
-        <span className="ml-1 text-primary" title="Attendu par le site vitrine — vous pouvez enregistrer sans.">
-          ⬤
-        </span>
+        <>
+          <span aria-hidden className="ml-1 text-primary">⬤</span>
+          <span className="sr-only"> ({spec.requiredHint ?? 'obligatoire'})</span>
+        </>
       )}
       {/* PR7 — les proportions sont une CONTRAINTE (le sélecteur refuse ce qui s'en écarte),
           la taille un MINIMUM : le libellé dit les deux plutôt qu'une définition exacte. */}

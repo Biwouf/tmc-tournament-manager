@@ -3,27 +3,18 @@
 // `tournoi-animation-facebook` (template.html, v2 du 11/10/2026) : mêmes séquences, mêmes durées.
 // Aucune dépendance au DOM ni à React — testé par `npm run test:programme-animation`.
 
-export type AnimationFormat = 'story' | 'carre';
+import type { ProgrammeMatch, VideoFormat } from '../types.ts';
+import { formatHeure } from '../_kit/format.ts';
+import { M } from '../_kit/motion.ts';
+import { STORY_MAX_SECONDS, splitStoryParts } from '../_kit/storyParts.ts';
+
+export type AnimationFormat = VideoFormat;
 
 export type AnimPlayer = { first: string; last: string; rank: string; club: string; home: boolean };
 export type AnimMatch = { time: string; cat: string; a: AnimPlayer; b: AnimPlayer; derby: boolean; banner: string | null };
 export type AnimSlot = { /** Horaires de l'écran, sans doublon. */ times: string[]; matches: AnimMatch[]; derby: boolean; cue: string };
 export type AnimCard = { key: string; m: AnimMatch; time: string; s: number; e: number; top: number; impact: number };
 export type AnimImpact = { t: number; x: number; y: number; big: boolean };
-
-/** Sous-ensemble du `Match` de `/medias` dont l'animation a besoin. */
-export type ProgrammeMatch = {
-  heure: string;
-  type_tournoi: string;
-  j1_prenom: string;
-  j1_nom: string;
-  j1_classement: string;
-  j1_club: string;
-  j2_prenom: string;
-  j2_nom: string;
-  j2_classement: string;
-  j2_club: string;
-};
 
 export type Timeline = {
   format: AnimationFormat;
@@ -59,37 +50,6 @@ const CLOSE_MINUTES = 30;
 // Même règle que le cartouche de l'affiche (`FEMININE_RE` de ProgrammationImagePage) :
 // simple/double dames ou libellé CSV « Femmes » / « Dames ».
 const FEMININE_RE = /\b(SD|DD|SF|dames?|femmes?|f[ée]minin\w*)\b/i;
-
-export const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
-export const Easing = {
-  easeOutCubic: (t: number) => 1 - Math.pow(1 - t, 3),
-  easeInOutCubic: (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2),
-  easeOutBack: (t: number) => {
-    const c1 = 1.70158, c3 = c1 + 1;
-    return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
-  },
-  easeInQuad: (t: number) => t * t,
-};
-export const M = {
-  enter: (T: number, s: number, d = 0.6) => Easing.easeOutCubic(clamp((T - s) / d, 0, 1)),
-  pop: (T: number, s: number, d = 0.5) => Easing.easeOutBack(clamp((T - s) / d, 0, 1)),
-  draw: (T: number, s: number, d = 0.6) => Easing.easeInOutCubic(clamp((T - s) / d, 0, 1)),
-};
-export const decay = (T: number, t0: number, rate: number) => (T < t0 ? 0 : Math.exp(-(T - t0) * rate));
-
-/** « 18:00 » → « 18h », « 19:30 » → « 19h30 » (même rendu que l'affiche). */
-export function formatHeure(heure: string): string {
-  const [h, m] = heure.split(':');
-  return m === '00' || !m ? `${parseInt(h)}h` : `${parseInt(h)}h${m}`;
-}
-
-/** « 2026-10-13 » → « mardi 13 octobre » (même rendu que l'affiche). */
-export function formatDateLabel(dateStr: string): string {
-  const date = new Date(dateStr + 'T12:00:00'); // évite les décalages UTC
-  const jours = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
-  const mois = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
-  return `${jours[date.getDay()]} ${date.getDate()} ${mois[date.getMonth()]}`;
-}
 
 function player(first: string, last: string, rank: string, club: string, homeClub: string | null): AnimPlayer {
   const home = !!homeClub && club.trim().toLowerCase() === homeClub.trim().toLowerCase();
@@ -156,39 +116,6 @@ function buildScreens(matches: ProgrammeMatch[], homeClub: string | null, format
     else groups.push({ matches: [am] });
   });
   return splitScreens(groups, format === 'story' ? 3 : 2).map((sl) => sl.matches);
-}
-
-/** Durée max d'une story Facebook : Meta Business Suite bloque à 30 s (l'API en accepte plus). */
-export const STORY_MAX_SECONDS = 30;
-
-/**
- * Coupe `n` écrans consécutifs en parties de `maxSeconds` au plus (`duration(i, j)` : durée de
- * la partie faite des écrans [i, j)) : aussi peu de parties que possible, puis la plus longue aussi
- * courte que possible. Rend les bornes [début, fin) de chaque partie, dans l'ordre. Un écran seul
- * qui ne tiendrait pas fait une partie à lui seul. Partagé par les stories tournoi et rencontres.
- */
-export function splitStoryParts(n: number, duration: (i: number, j: number) => number, maxSeconds = STORY_MAX_SECONDS): [number, number][] {
-  if (n === 0) return [];
-  // best[j] : plus longue partie, au mieux, pour couvrir les écrans [0, j) en k parties ;
-  // cut[k][j] : premier écran de la dernière de ces k parties.
-  let best = Array.from({ length: n + 1 }, (_, j) => (j === 0 ? 0 : Infinity));
-  const cut: number[][] = [];
-  for (let k = 1; ; k++) {
-    const next = Array<number>(n + 1).fill(Infinity);
-    cut[k] = Array<number>(n + 1).fill(0);
-    for (let j = 1; j <= n; j++) {
-      for (let i = k - 1; i < j; i++) {
-        const v = Math.max(best[i], duration(i, j));
-        if (v < next[j]) [next[j], cut[k][j]] = [v, i];
-      }
-    }
-    best = next;
-    if (best[n] <= maxSeconds || k === n) {
-      const bounds = [n];
-      for (let kk = k, j = n; kk > 0; kk--) bounds.unshift((j = cut[kk][j]));
-      return bounds.slice(1).map((e, p): [number, number] => [bounds[p], e]);
-    }
-  }
 }
 
 /**

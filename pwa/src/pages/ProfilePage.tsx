@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ACCOUNT_COPY as T, SEX_LABEL, captainTeamLabel, dayMonth, rankLabel } from '../../../shared/accountCopy.mjs';
 import { useClub } from '../contexts/ClubContext';
 import { courseContextKey, useCourseContext } from '../hooks/useCourses';
@@ -23,6 +23,8 @@ import { NameSexSheet, PasswordSheet, RankSheet } from '../components/account/Ac
 import CoursePushSettings from '../components/courses/CoursePushSettings';
 import { LivePushSettings } from '../components/live/LivePush';
 import NewsPushSettings from '../components/actu/NewsPushSettings';
+import InterviewPushSettings from '../components/interviews/InterviewPushSettings';
+import { readMyInterviews } from '../lib/interviews';
 
 type Sheet = 'name' | 'rank' | 'password' | null;
 
@@ -83,6 +85,37 @@ function Row({ label, hint, value, icon, leading, onClick }: { label: string; hi
           className={`${className} active:bg-muted`}>{body}</button>
       : <div className={className}>{body}</div>}
   </li>;
+}
+
+const shortDay = (iso: string) =>
+  new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', timeZone: 'Europe/Paris' }).format(new Date(iso));
+
+/**
+ * Section « Mes interviews » (docs/specs/INTERVIEWS.md) : demandes en attente, marquées d'une
+ * pastille, puis les 5 dernières publiées. Rien quand le joueur n'en a aucune.
+ */
+function InterviewsSection({ clubId, userId }: { clubId: string; userId: string }) {
+  const navigate = useNavigate();
+  const list = useQuery({
+    queryKey: ['interviews-pending', 'list', clubId, userId],
+    queryFn: () => readMyInterviews(clubId),
+  });
+  if (!list.data?.length) return null;
+  return <>
+    <h2 className={sectionTitleClass}>Mes interviews</h2>
+    <ul className={cardClass}>
+      {list.data.map((i) => {
+        const published = i.status === 'published';
+        const hours = Math.max(1, Math.ceil((new Date(i.expires_at).getTime() - Date.now()) / 3_600_000));
+        return <Row key={i.id}
+          label={`${i.result === 'win' ? 'Victoire' : i.result === 'loss' ? 'Défaite' : 'Match'} contre ${i.opponent}`}
+          hint={published && i.published_at ? `Publiée le ${shortDay(i.published_at)}` : `À répondre · encore ${hours} h`}
+          leading={<span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 rounded-full ${published ? '' : 'bg-primary'}`} />}
+          value={published ? 'Voir' : 'Répondre'}
+          onClick={() => navigate(published ? `/matches/${i.live_match_id}` : `/interviews/${i.id}`)} />;
+      })}
+    </ul>
+  </>;
 }
 
 function Pill({ tone, icon, children }: { tone: 'member' | 'pending' | 'neutral'; icon?: string; children: ReactNode }) {
@@ -418,6 +451,8 @@ export default function ProfilePage() {
           </ul>
           <p className="mt-2 px-1 text-sm text-muted-foreground">{T.allClubsNote}</p>
 
+          {data.is_member && user && clubId && <InterviewsSection clubId={clubId} userId={user.id} />}
+
           <h2 className={sectionTitleClass}>{T.notificationsSection}</h2>
           {!data.is_member ? (
             <ul className={cardClass}><Row label={data.signup_status === 'pending' ? T.notificationsLater : T.notificationsMembersOnly} hint={T.notificationsLaterHint} /></ul>
@@ -428,6 +463,7 @@ export default function ProfilePage() {
               <CoursePushSettings clubId={clubId} userId={user.id} />
               <LivePushSettings clubId={clubId} userId={user.id} />
               <NewsPushSettings clubId={clubId} userId={user.id} />
+              <InterviewPushSettings clubId={clubId} userId={user.id} />
             </ul>
           )}
         </>

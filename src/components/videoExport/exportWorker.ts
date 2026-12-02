@@ -3,7 +3,7 @@
 // son propre `FontFaceSet`, puis rend et encode la vidéo (`encodeAnimation`). Répond
 // `unsupported` si OffscreenCanvas, VideoEncoder ou les polices manquent : la page refait alors
 // l'export sur son thread.
-import { addAnimationFonts } from './fonts';
+import { addAnimationFonts } from '../../videoTemplates/_kit/fonts';
 import { encodeAnimation, pickEncoderConfig, type ExportJob, type WorkerReply } from './encodeAnimation';
 
 const scope = self as unknown as {

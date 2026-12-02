@@ -225,7 +225,7 @@ export function useTeamSeasonGrid(saisonId: string): TeamSeasonGrid {
     let cancelled = false;
     supabase
       .from('team_competitions')
-      .select('*, team_equipes(*, team_etapes(*, team_rencontres(*)))')
+      .select('*, team_equipes(*, team_etapes(*, team_rencontres(*, opponent_club:tenup_clubs(logo_path))))')
       // club_id est dénormalisé sur les 6 tables du module (D11) : un seul
       // filtre sur la table racine suffit.
       .eq('club_id', clubId)

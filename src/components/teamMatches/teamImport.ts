@@ -195,6 +195,21 @@ export function encounterCount(preview: TenupPoolPreview, teamId: string): numbe
   return teamCalendar(preview, teamId).filter((r) => !r.exempt).length;
 }
 
+/**
+ * Logos des clubs adverses des équipes importées (modèles vidéo « Prochaines rencontres ») : une
+ * équipe à la fois (le worker ne lit qu'une page à la fois), en arrière-plan, sans jamais lever.
+ * L'Edge ne lit Ten'Up que si un club adverse manque ou qu'un logo a plus de 30 jours.
+ * Jamais en même temps qu'une autre lecture : l'appelant l'enchaîne après l'import, et avant la
+ * lecture du profil du club (`tenup-site`), qui compterait un worker occupé comme un échec.
+ */
+export async function refreshOpponentLogos(client: Client, clubId: string, equipeIds: string[]): Promise<void> {
+  for (const id of equipeIds) {
+    try {
+      await client.functions.invoke('tenup-sync', { body: { kind: 'opponent-logos', club_id: clubId, equipe_id: id } });
+    } catch { /* logo absent : repli typographique */ }
+  }
+}
+
 /** Crée l'équipe, ses journées et ses rencontres depuis l'aperçu serveur. */
 export async function createTeamFromPool(
   client: Client, clubId: string, competitionId: string, reading: PoolReading, teamId: string,

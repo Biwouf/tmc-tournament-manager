@@ -404,7 +404,9 @@ Les téléchargements sont déclenchés séquentiellement.
 
 Portage dans le BO de la skill Claude `tournoi-animation-facebook` (v2 du 11/10/2026, avec l'extension
 `tournoi-animation-facebook-multi-matchs`) : mêmes séquences, mêmes durées, rendu fonction pure du temps `T`.
-Code : `src/components/programmeAnimation/`.
+Code : modèle `src/videoTemplates/tournoi-classique/` (timeline, rendu), section
+`src/components/programmeAnimation/`, moteur `src/components/videoExport/` — cf. `VIDEO_TEMPLATES.md`
+(bibliothèque de modèles, VT0 du 01/12/2026).
 
 ### Disponibilité
 
@@ -489,7 +491,7 @@ Hors périmètre : mode Résultats, musique.
 En format **story**, un bouton **« Publier en story Facebook »** (admin, manager ou super-admin du club ; masqué pour
 un `member`) publie l'animation sur la page Facebook connectée dans *Admin → Comptes sociaux*. Même bouton sur la story
 des rencontres par équipes (§ suivant), avec la même logique ; seuls le découpage en écrans et l'emplacement du numéro
-de partie changent. Logique d'envoi partagée : `programmeAnimation/storyPublish.ts`. Facebook seulement (pas
+de partie changent. Logique d'envoi partagée : `videoExport/storyPublish.ts`. Facebook seulement (pas
 d'Instagram), vidéo seulement (pas l'affiche en story photo).
 
 - **Durée** : `STORY_MAX_SECONDS = 30` (`timeline.ts`). Meta Business Suite bloque à 30 s ; l'API en accepte 60 à 90
@@ -517,9 +519,10 @@ d'Instagram), vidéo seulement (pas l'affiche en story photo).
 Portage dans le BO de la skill Claude `rencontres-equipes-animation` (v1 du 07/11/2026) : mêmes
 séquences et mêmes durées que son gabarit, rendu Canvas fonction pure du temps `T`, export par le
 **même pipeline** que l'animation du programme (worker, `VideoEncoder`, `mp4-muxer`, repli thread
-principal). Code : `src/components/rencontresAnimation/` (timeline, rendu, section) ; les
-primitives de dessin (calques d'opacité, texte, ombres, court, grain) sont importées de
-`programmeAnimation/renderFrame.ts`, et `ExportJob` porte un `kind` (`programme` | `rencontres`).
+principal). Code : modèle `src/videoTemplates/rencontres-classique/` (timeline, rendu), section et
+hook dans `src/components/rencontresAnimation/` ; les primitives de dessin (calques d'opacité,
+texte, ombres, court, grain) viennent de `videoTemplates/_kit/draw.ts`, et `ExportJob` porte le
+`templateId` du modèle (cf. `VIDEO_TEMPLATES.md`).
 
 ### Disponibilité
 
@@ -621,6 +624,74 @@ Avec la compo, chaque rencontre est un écran : la coupure tombe entre deux renc
 milieu, et chaque partie, story complète, rejoue l'intro de chacun de ses jours (4 rencontres de 4
 joueurs, 37 s → 2 + 2). `shareableStory` (premiers pas) prend la même option ; l'étape « Vos
 affiches » ne l'active pas.
+
+### Modèles de la story (VT1, 02/12/2026)
+
+Sélecteur « Modèle de la vidéo » au-dessus du lecteur, une vignette par modèle (l'image `posterTime`
+dessinée avec les rencontres du club) : **Classique** (la story ci-dessus, seul modèle avec la
+compo), **Affiche matchday**, **Court en caméra**, **Broadcast TV**. Les trois derniers sont en statut
+`preview` : visibles du seul super-admin tant qu'ils n'ont pas été validés en production (Safari
+compris). Le choix d'un admin devient le défaut du club (`config.videos.defaults.rencontres`) ; cf.
+`VIDEO_TEMPLATES.md`. Mêmes données (`TeamMatch[]`, palette, textes, logos, partenaires), même export
+et même découpe en stories de 30 s (coupure entre deux rencontres). Code :
+`src/videoTemplates/rencontres-{affiche,court,broadcast}/`, données communes `_kit/rencontres.ts`,
+effets communs `_kit/fx.ts`. Direction artistique validée le 28/11/2026 : ne pas la retoucher.
+
+- Catégorie affichée une seule fois, en court (« Seniors H », « +35 ans F »).
+- Noms jamais tronqués : `fitText` cherche la plus grande taille sur 1 à 3 lignes équilibrées.
+- Rien d'essentiel au-dessus de 220 px ni sous 1540 px (interfaces Instagram / TikTok).
+- Rythme varié (premier et dernier écrans plus longs), ressorts et courbes expo, traînées de mouvement.
+- Durées pour 4 rencontres un même jour : affiche 17 s, court 19,9 s, broadcast 19 s.
+- Polices ajoutées au jeu embarqué (`_kit/fonts.ts`) : Big Shoulders Display 800/900, Instrument Sans
+  600/700, IBM Plex Mono 500/700.
+- Broadcast TV : pastille d'angle « PROGRAMME · DIM 29 NOV », un face-à-face par rencontre (club à
+  gauche, adversaire à droite, barre centrale horaire + lieu), récap en grille horaire, clôture avec
+  bilan AU CLUB / EN DÉPLACEMENT et partenaires en bandeau défilant. Le verre dépoli est le fond
+  redessiné en basse définition (aucun filtre canvas, donc identique dans le worker et sur Safari).
+- **Logo adverse** (`TeamMatch.opponentLogo`, URL publique ; donnée fournie par le worker Ten'Up,
+  cf. § « Logo du club adverse » ci-dessous) : décodé une fois par URL par
+  `useVideoExport` (`assets.images`), posé sur une pastille claire (Affiche : 250 px à droite du nom ;
+  Court : 100 px à gauche de la ligne adverse ; Broadcast : 180 px dans le panneau adverse et petite
+  pastille dans le récap). Sans logo, ou si le chargement échoue, composition typographique : nom du
+  club adverse en grand, auto-ajusté sur 1 à 3 lignes, ligne secondaire (ville / numéro d'équipe) ; en
+  Broadcast, nom répété en contour dégradé en écho. Jamais d'initiales pour l'adversaire.
+
+### Logo du club adverse (données, 02/12/2026)
+
+`TeamMatch.opponentLogo?: string | null` : URL publique du logo du club adverse, `null` ou absente →
+repli typographique des modèles. Seul `rencontreToTeamMatch` (`poster/posterHelpers.ts`) la
+renseigne, à partir de la jointure `opponent_club:tenup_clubs(logo_path)` lue par
+`useTeamSeasonGrid` ; `logo_path` est converti en URL publique du bucket `content-images`
+(fonction injectée par `posterSelection.ts`).
+
+D'où vient le logo (Ten'Up ne donne dans une poule que des identifiants d'équipe) :
+
+1. Après un import d'équipes (lien de poule, « Synchroniser Ten'Up » de l'admin des rencontres,
+   premiers pas), et à la fin de la synchro groupée des résultats (« Matches par équipe » ›
+   « Autres actions » › « Synchroniser Ten'Up », pour toutes les équipes Ten'Up de la saison
+   affichée, `tenupLogoTeams` — seul chemin pour les équipes déjà importées), le BO appelle
+   `tenup-sync` `{ kind: 'opponent-logos', club_id, equipe_id }`, une équipe à la fois, en
+   arrière-plan (`refreshOpponentLogos`, `teamImport.ts`). Aux premiers pas, avant la lecture du
+   profil du club (`tenup-site`), qui compterait un worker occupé comme un échec.
+2. SQL (`team_tenup_opponent_logos_begin`, admin du club) ne laisse lire que s'il manque un club
+   adverse sur une rencontre de poule de l'équipe, ou qu'un logo a plus de 30 jours ; une lecture au
+   plus toutes les 6 h par équipe (`team_equipes.tenup_logos_read_at`). Hors quota Ten'Up.
+3. Le worker (`kind: 'opponent-logos'`, lien de la poule) lit le payload Next.js de la poule
+   (toutes les rencontres), puis, par `fetch` de même origine dans la page, la page de chaque équipe
+   (`codeClub` = id du club Ten'Up) et la page `/club/<id>` (JSON-LD `logo`).
+4. L'Edge relie chaque rencontre de poule à son club adverse (`team_rencontres.adverse_tenup_club_id`,
+   `team_tenup_opponent_links_apply`, clé service), puis copie le logo de chaque club adverse dont
+   la dernière tentative a plus de 30 jours dans `content-images/_tenup-clubs/<id>/logo` (chemin
+   stable, `upsert`) et met à jour `tenup_clubs` (cache **par club**, partagé entre clubs feelike).
+
+Garde-fous (`shared/tenupOpponentLogos.mjs`) : logo `cmsclub.fft.fr` seulement, png / jpeg / webp /
+svg (sans script ni gestionnaire d'événement), 2 Mo au plus, 5 s, sans redirection. Pas de logo sur
+Ten'Up (champ `logo` absent du JSON-LD, constaté pour Castelsarrasin 60820056) ou URL hors du CMS
+des clubs (visuel générique) → `logo_path = null`. Téléchargement ou dépôt en échec → l'ancien logo
+reste, la tentative est datée (pas de nouvel essai avant 30 jours) et journalisée. Worker occupé :
+8 essais espacés de 4 s au plus, puis abandon ; jamais d'erreur visible, jamais d'import bloqué.
+Les rencontres de phase finale ne sont pas reliées (pas dans le payload de la poule) : repli
+typographique.
 
 ## État React (local, pas de persistance)
 

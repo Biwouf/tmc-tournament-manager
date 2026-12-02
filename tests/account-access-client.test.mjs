@@ -297,7 +297,7 @@ test('classement : enregistré au toucher, toast avec Annuler qui remet l’anci
   } finally { await screen.close(); }
 });
 
-test('notifications : une seule ligne quand le push est indisponible, les trois interrupteurs sinon', async () => {
+test('notifications : une seule ligne quand le push est indisponible, les quatre interrupteurs sinon', async () => {
   let screen = await mountHub(api());
   try {
     assert.match(document.body.textContent, /Notifications indisponibles ici/);
@@ -305,7 +305,7 @@ test('notifications : une seule ligne quand le push est indisponible, les trois 
   } finally { await screen.close(); }
   screen = await mountHub(api(), { pushSupported: true });
   try {
-    assert.equal(document.querySelectorAll('[role=switch]').length, 3);
+    assert.equal(document.querySelectorAll('[role=switch]').length, 4);
   } finally { await screen.close(); }
 });
 

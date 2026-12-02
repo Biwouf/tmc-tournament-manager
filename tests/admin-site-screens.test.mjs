@@ -742,3 +742,14 @@ test('Aperçu : image en attente envoyée sous config/preview/, réutilisée tel
     Object.assign(URL, { createObjectURL, revokeObjectURL });
   }
 });
+
+test('écran Accueil : « un titre ou un paragraphe suffit » tant que l’accueil manque pour ouvrir le site à Google', async () => {
+  let view = await mount(['/admin/site/accueil'], {});
+  try {
+    assert.match(text(), /Un titre ou un paragraphe suffit pour ouvrir l’accueil\./);
+  } finally { await view.unmount(); }
+  view = await mount(['/admin/site/accueil'], { home: { ...HOME.home, published: true } });
+  try {
+    assert.doesNotMatch(text(), /Un titre ou un paragraphe suffit/);
+  } finally { await view.unmount(); }
+});

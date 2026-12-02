@@ -4,6 +4,10 @@ import type { TeamMatch } from '../../../types';
 import type { RencontreEntry } from '../gridTypes';
 import { currentWeekendRange, formatWeekLabel, isInRange, weekRange, weekendFileDate } from '../weekend';
 import { MAX_POSTER_MATCHES, rencontreToTeamMatch } from './posterHelpers';
+import { supabase } from '../../../lib/supabase';
+import { STORAGE_BUCKETS } from '../../../lib/storage';
+
+const contentImageUrl = (path: string) => supabase.storage.from(STORAGE_BUCKETS.contentImages).getPublicUrl(path).data.publicUrl;
 
 // Sélection des rencontres et export de l'affiche des rencontres, extraits de `PosterPanel` (SaaS
 // S7) pour que l'étape « Vos affiches » des premiers pas présélectionne et exporte exactement
@@ -99,7 +103,7 @@ export function usePosterSelection(entries: RencontreEntry[]) {
       entries
         .filter((e) => selected.has(e.rencontre.id))
         .sort((a, b) => a.rencontre.date_heure.localeCompare(b.rencontre.date_heure))
-        .map((e) => rencontreToTeamMatch(e.rencontre, e.equipe, e.competition)),
+        .map((e) => rencontreToTeamMatch(e.rencontre, e.equipe, e.competition, contentImageUrl)),
     [entries, selected]
   );
 

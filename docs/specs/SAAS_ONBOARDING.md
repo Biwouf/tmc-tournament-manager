@@ -33,7 +33,7 @@ annuel, Stripe). L'humain n'intervient que pour le call de réassurance.
 | **S6** | Premiers pas : vos équipes depuis un lien de poule Ten'Up, plafond Ten'Up d'essai (§10) | livrée (#207) |
 | **S6b** | Vos équipes : toutes les équipes du club depuis la page de ses rencontres (§10.6) | en revue (migration, Edge et worker à déployer avant merge) |
 | **S7** | Premiers pas : vos affiches, fond « Aux couleurs du club » (§11) | en revue |
-| **S8** | Tableau de bord : bandeau d'essai, checklist, bouton « Publier le site » (§12) | en revue (migration avant merge) |
+| **S8** | Tableau de bord : bandeau d'essai, checklist, ouverture du site à Google (§12) | en revue (migration avant merge) |
 | S9 | Abonnement Stripe, lecture seule en fin d'essai | à faire |
 | S10 | E-mails de cycle de vie, funnel super-admin | à faire |
 
@@ -391,11 +391,13 @@ club : actu sans image.
 `app-<slug>.feelike.pro`, « Copier le lien », QR code réel en SVG (`uqr` : aucune dépendance, 27 Ko
 non compressés, chunk de la page uniquement ; écrire l'encodage et sa correction d'erreurs ici
 aurait fait plus de code à maintenir pour le même résultat). « Finir l'installation » (« Aller au tableau de bord » jusqu'au 14/11/2026, jugé peu clair) pose
-`finished_at` et ouvre le tableau de bord ; le bouton est répété dans la carte « Et plus encore ». Les cartes « à découvrir »
-(`Discover`, entrée `Side` de l'étape) **remplacent le téléphone** à droite de l'étape, en 2 × 2,
-comme sur la maquette. Jusqu'au 14/11/2026 elles étaient en pleine largeur sous l'étape et le
-téléphone, comme le demandait le brief : on ne les voyait qu'en défilant. Le QR code montre déjà
-l'app. Sous 860 px, elles passent sous l'étape.
+`finished_at` et ouvre le tableau de bord. **Brief fin d'onboarding (01/12/2026, décision 1)** :
+l'écran final tient sur **une seule colonne** (`fs-layout-single`, ni téléphone ni grille), avec
+**un seul** bouton « Finir l'installation », pleine largeur, sous « **Votre site est déjà en ligne.**
+Relisez-le depuis le tableau de bord. » (« en 2 minutes » attend l'écran de vérification, commit 3) ;
+le fil d'étapes est centré au-dessus de la carte (`fs-main-final`). Les cartes « à découvrir » (`Discover`, jusque-là à la
+place du téléphone, avec un second « Finir l'installation ») ne sont plus rendues : elles
+descendront en bas du tableau de bord, une fois la checklist terminée (commit 4 du brief).
 
 ### 9.6 Tests et recette
 
@@ -637,7 +639,7 @@ ses policies (`20260822_config_storage_tenant.sql`) servent déjà aux fonds.
 Recette du 19/11/2026 : la vidéo d'abord, l'affiche ensuite. Maquettes `wow/05a` à `05d` (sans la
 carte QR de `05d` : W1b abandonné).
 
-- **Aperçu animé** (`StoryPlayer`) : `renderRencontresFrame` en temps réel dans un canvas, la
+- **Aperçu animé** (`StoryPlayer`) : `template.render` (modèle des rencontres) en temps réel dans un canvas, la
   fonction de l'export (ce qu'on voit est ce qu'on publie), **sans aucun encodage**. Démarre seul,
   muet, en boucle, avec la sélection de `posterSelection.ts` déjà faite (semaine courante). Bouton
   Pause/Lire (vrai bouton, clavier, WCAG 2.2.2), pastille « Aperçu », barre de lecture. Aucun
@@ -705,8 +707,8 @@ ensuite. Pas de bouton tant que S9 n'existe pas (décision 5). La pastille des p
 
 | Élément | Fait quand… | Action |
 |---|---|---|
-| Compléter votre site | `siteGaps(config)` vide (même règle que la vitrine, hors `search_indexing`) ; sinon « Il manque : … » | → `/admin/site` (prérempli depuis Ten'Up depuis S8b, §13) |
-| Publier le site | `clubs.site_published` | Bouton désactivé tant que le site n'est pas complet ; fenêtre de confirmation ; RPC `club_set_site_published` |
+| Compléter votre site | `siteGaps(config)` vide (même règle que la vitrine, hors `search_indexing`) ; sinon « Il manque … », **chaque manque en lien** vers l'écran qui le comble (`siteGapLink` : accueil → `/admin/site/accueil`, tarifs → `/admin/site/tarifs`, adresse et « un moyen de vous joindre » → panneau Contact) | → `/admin/site` (prérempli depuis Ten'Up depuis S8b, §13) |
+| Ouvrir votre site à Google | `clubs.site_published` | Pas de bouton tant que le site est incomplet ; ensuite « Ouvrir à Google », **sans fenêtre de confirmation** (réversible), RPC `club_set_site_published` |
 | Inviter votre bureau | un **autre admin**, ou une invitation pas encore acceptée (`club-members`, statut `pending`) | → `/admin/members` |
 | Partager l'app aux adhérents | `onboarding.app_shared_at` | Fenêtre (chunk à part) : QR code et copie de l'écran final (`QrCode`, `useCopy`), message prêt à coller ; l'ouvrir pose la date |
 | Votre première actu / Vos équipes / Votre affiche | étape dans `completed_steps` | « Reprendre » → `/premiers-pas?etape=<id>` |
@@ -734,25 +736,41 @@ ensuite. Pas de bouton tant que S9 n'existe pas (décision 5). La pastille des p
 Groupe `onboarding` (additif, `.catch`, copie de la vitrine synchronisée) : `resumed_steps`,
 `app_shared_at` en plus de §9.2.
 
-### 12.4 Publier / dépublier
+### 12.4 Ouvrir / refermer à Google
+
+Le site d'un club self-serve est **en ligne dès l'inscription**, en `noindex` : « publier » n'ouvre
+que l'indexation. Depuis le brief fin d'onboarding (01/12/2026), l'écran le dit : « Ouvrir à
+Google » / « Refermer à Google », statuts « Visible par lien · pas encore sur Google » / « Visible
+sur Google ». Aucune `window.confirm` ni fenêtre : l'action est réversible, la phrase « Votre site
+apparaîtra dans les résultats de recherche. Vous pourrez le refermer à tout moment. » suffit.
 
 - **RPC** `club_set_site_published(p_club, p_published)` (migration
   `2026111401_club_site_publish.sql`), `SECURITY DEFINER` : admin d'un club `active` ou
   super-admin, `42501` sinon, `P0002` si le club n'existe pas ; `EXECUTE` à `authenticated`
   seulement ; ne touche ni `plan` ni `status` ; pas de SQLSTATE 40001. `authenticated` ne peut
   toujours pas écrire la colonne directement.
-- **`/admin/site`** (`SitePublication`, clubs self-serve seulement) : « Site publié » / « Site
-  non publié — invisible des moteurs de recherche », ce qui manque, et le bouton **Dépublier** ou
-  **Publier le site** (actif quand le site est complet). Les deux écrans relisent
-  `clubs.site_published` à leur montage (`useSitePublication`).
-- **Aperçu avant publication** : le site non publié est déjà en ligne (en `noindex`) sur
-  `<slug>.feelike.pro` (`clubSiteHost`). Le bloc `SitePublication` porte un lien « Aperçu du
-  site » (« Voir le site » une fois publié) et la fenêtre « Publier le site ? » du tableau de bord
-  un lien « Voir le site avant de le publier », tous deux en nouvel onglet.
+- **`/admin/site`** (`SitePublication`, clubs self-serve seulement) : le statut, ce qui manque
+  (en liens, `SiteGapLinks`), « Voir mon site ↗ » (`<slug>.feelike.pro`, `clubSiteHost`), et
+  **Refermer à Google** ou **Ouvrir à Google** (absent tant que le site est incomplet). Les deux
+  écrans relisent `clubs.site_published` à leur montage (`useSitePublication`).
+- **Trois états** (`lib/siteIndexing.ts`, partagé avec la checklist) : « Visible par lien · pas encore
+  sur Google » (non ouvert), « Visible sur Google » (ouvert, complet, référencement actif), « Ouvert à
+  Google · pas encore visible » (ouvert, mais manques ou `search_indexing` faux). Référencement
+  coupé : même avertissement (`indexingWarning`) au hub et dans la checklist, sans la promesse
+  « apparaîtra dans les résultats ». Le bouton n'est jamais désactivé (`aria-busy` + garde du double
+  clic) : il garde le focus ; dans la checklist, le focus passe à l'action suivante. Les manques sont
+  une phrase dès `sm`, une liste de liens de 44 px en dessous (`SiteGapLinks`). Le bandeau de fin
+  d'import Ten'Up n'a plus de bouton relais : le seul « Ouvrir à Google » est dans ce bloc.
+- **⬤** : dans les panneaux, il ne marque plus que ce qu'exige `siteGaps` (adresse, téléphone,
+  e-mail ; la saison sur l'écran Tarifs : `isIndexingField`). Téléphone OU e-mail : dès que l'un est
+  rempli, aucun des deux n'est marqué. Le ⬤ est masqué aux lecteurs d'écran, remplacé par « (attendu
+  pour ouvrir le site à Google) ». L'écran Accueil, sans ⬤ possible (« au moins un »), dit « Un titre
+  ou un paragraphe suffit pour ouvrir l'accueil. » tant que ce manque existe. Légende « attendu pour ouvrir le site
+  à Google ». Dans une entrée de liste, où il bloque, il reste affiché.
 - **Règle partagée** : `shared/siteReadiness.mjs` (`hasContent`, `siteGaps`,
   `isReadyForIndexing`), extrait de `web/src/lib/site.ts` sans changer la règle ; la vitrine la
   réexporte. Publier un site incomplet reste sans effet (double condition de `render.tsx`), et
-  `settings.search_indexing = false` le garde hors index : la fenêtre de publication le signale.
+  `settings.search_indexing = false` le garde hors index : la checklist le signale sous « Ouvrir à Google ».
 - **Vitrine** : rien à changer. En-tête `X-Robots-Tag`, balise `robots`, `sitemap.xml` et
   `robots.txt` suivent `ready = isReadyForIndexing && site_published` (réponses `no-store` :
   effet immédiat). Couvert par `web/tests/seo.test.mjs` (publié / non publié).
@@ -857,7 +875,7 @@ Jamais de SQLSTATE 40001 (exceptions par défaut, `42501` pour les droits).
   `UPDATE` d'une clé racine), puis suppression des images remplacées et des images de la
   proposition non retenues, `club_tenup_site_consume`, relecture de la config et remontage des
   panneaux. Message « N champs remplis depuis Ten'Up », et si `siteGaps` est vide, renvoi vers
-  « Publier le site ». Un groupe refusé est listé, les autres restent écrits. « Plus tard » garde
+  « Ouvrir à Google ». Un groupe refusé est listé, les autres restent écrits. « Plus tard » garde
   la proposition.
 
 ### 13.4 Tests et recette
@@ -962,7 +980,7 @@ actu → », l'actu « Terminer → » ; sans rencontre cochée, l'aperçu des a
 « Matchs équipes ».
 
 **Checklist** (§12.3), même fond, nouvel ordre : Partager l'app · Vos équipes · Votre affiche ·
-Compléter votre site · Publier le site · Inviter votre bureau · Votre première actu · (rappels
+Compléter votre site · Ouvrir votre site à Google · Inviter votre bureau · Votre première actu · (rappels
 facultatifs du site) · Choisir un mot de passe. Les étapes des premiers pas n'y figurent que
 reportées, comme avant.
 

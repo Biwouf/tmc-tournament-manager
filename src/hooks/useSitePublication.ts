@@ -1,4 +1,4 @@
-// SaaS S8 — « Site publié » d'un club self-serve : lu sur `clubs`, écrit par la RPC
+// SaaS S8 — site ouvert à Google (`site_published`) d'un club self-serve : lu sur `clubs`, écrit par la RPC
 // `club_set_site_published` (la colonne n'est pas modifiable par `authenticated`).
 // Le club du contexte est lu une fois au chargement du BO : la valeur est relue à chaque montage
 // pour qu'une publication depuis le tableau de bord se voie dans `/admin/site`, et inversement.

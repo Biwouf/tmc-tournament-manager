@@ -104,13 +104,14 @@ export type ImportItem = { teams: ClubTeamRow[] } & ({ competition: TeamCompetit
 
 /** Crée les compétitions manquantes puis, poule par poule (une à la fois : le worker n'extrait
  *  qu'une page à la fois), lit le calendrier et crée l'équipe. Quota par minute atteint ou worker
- *  occupé : réessayé après une pause. */
+ *  occupé : réessayé après une pause. Renvoie les équipes importées ou déjà présentes, dont
+ *  l'appelant lit ensuite les logos adverses (`refreshOpponentLogos`). */
 export async function importClubTeams(
   client: Client, clubId: string, saisonId: string,
   prepared: ImportItem[],
   onUpdate: (key: string, outcome: TeamOutcome) => void,
   options: { concurrency?: number; pause?: (ms: number) => Promise<void> } = {},
-): Promise<void> {
+): Promise<string[]> {
   const pause = options.pause ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   const tasks: { team: ClubTeamRow; competition: TeamCompetition }[] = [];
   for (const item of prepared) {
@@ -125,6 +126,7 @@ export async function importClubTeams(
     item.teams.forEach((team) => { tasks.push({ team, competition }); onUpdate(team.key, { status: 'waiting' }); });
   }
 
+  const imported: string[] = [];
   const run = async ({ team, competition }: (typeof tasks)[number]) => {
     onUpdate(team.key, { status: 'reading' });
     for (let attempt = 0; ; attempt++) {
@@ -133,8 +135,9 @@ export async function importClubTeams(
         const id = poolTeamId(preview, team.team);
         if (!id) return onUpdate(team.key, { status: 'failed', message: 'Équipe introuvable dans la poule : ajoutez-la avec le lien de sa poule.' });
         const equipes = await competitionTeams(client, clubId, competition.id);
-        if (equipes.some((e) => e.tenup_team_id === id)) return onUpdate(team.key, { status: 'already' });
-        await createTeamFromPool(client, clubId, competition.id, { preview, equipes, candidates: [], alreadyImported: [] }, id);
+        const existing = equipes.find((e) => e.tenup_team_id === id);
+        if (existing) { imported.push(existing.id); return onUpdate(team.key, { status: 'already' }); }
+        imported.push(await createTeamFromPool(client, clubId, competition.id, { preview, equipes, candidates: [], alreadyImported: [] }, id));
         return onUpdate(team.key, { status: 'done', count: encounterCount(preview, id) });
       } catch (err) {
         const message = errorMessage(err, 'Import impossible.');
@@ -148,4 +151,5 @@ export async function importClubTeams(
   let next = 0;
   const worker = async () => { while (next < tasks.length) await run(tasks[next++]); };
   await Promise.all(Array.from({ length: Math.min(options.concurrency ?? 1, tasks.length) }, worker));
+  return imported;
 }

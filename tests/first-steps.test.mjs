@@ -122,6 +122,7 @@ function load(relative) {
     // W1 : la story vidéo (polices, encodeur, worker) n'existe pas sous jsdom ; l'aperçu, l'encodage
     // demandé (timeline, suffixe, débit) et le partage sont testés.
     if (file.endsWith('/rencontresAnimation/useRencontresVideo.ts')) return { ExportCancelled, useRencontresVideo: (input) => ({
+      template: read(resolve(dirname(file), '../../videoTemplates/rencontres-classique/index.ts')).default,
       texts: { kicker: 'TC ALPHA', title: 'Prochaines rencontres', homeName: 'TC ALPHA' }, palette: { dark: '#111' },
       assets: { logo: null, logoOnDark: null, partners: [] }, fontsReady: true,
       encoderOk: video.encoderOk ?? true, canExport: video.encoderOk ?? true, exporting: false, progress: null, cancel() {},
@@ -307,7 +308,7 @@ test('one click publishes the prefilled actu through the shared path, with the c
   assert.match(actu.image_urls[0], /actu-images\/c1\//);
   assert.deepEqual(log.find(l => l[0] === 'rpc'), ['rpc', 'content_push_announce', { p_club: 'c1', p_kind: 'actu', p_id: actu.id }]);
   assert.match(text(), /Votre première actu est en ligne/);
-  assert.match(text(), /sera sur le site quand vous le publierez/);
+  assert.match(text(), /Elle est dans l’onglet Actu de l’app et sur votre site\./);
   assert.match(text(), /Le club a sa nouvelle app !/, 'phone shows the actu');
   assert.deepEqual(db.club_settings[0].config.onboarding.completed_steps, ['equipes', 'affiches', 'actu']);
   assert.equal(db.club_settings[0].config.brand.name, 'TC Alpha', 'other config keys kept');
@@ -364,9 +365,15 @@ test('reload resumes at the right step; final screen: real QR code, copy, dashbo
   assert.match(text(), /Première actu publiée/);
   assert.match(text(), /Vos équipes et leur calendrier/);
   assert.match(text(), /Affiche du week-end prête/);
-  // « À découvrir » prend la place du téléphone, pour être vu sans défiler (14/11/2026).
-  assert.ok(document.querySelector('.fs-layout > .fs-discover'), 'discover cards beside the step');
+  // Brief fin d'onboarding (D1) : une seule colonne, ni grille « à découvrir » ni téléphone.
+  assert.ok(document.querySelector('.fs-layout-single'), 'a single column');
+  assert.equal(document.querySelector('.fs-discover'), null, 'the discover grid left the final screen');
   assert.ok(!document.querySelector('.fs-stage'), 'no phone preview on the final screen');
+  assert.equal(document.querySelector('.fs-todo strong').textContent, 'Votre site est déjà en ligne.');
+  assert.match(text(), /Relisez-le depuis le tableau de bord\./);
+  assert.doesNotMatch(text(), /2 minutes/, 'promised again with the review screen (commit 3)');
+  assert.ok(document.querySelector('.fs-main-final'), 'the crumbs are centred over the card');
+  assert.doesNotMatch(text(), /Prochaine étape/);
   assert.doesNotMatch(text(), /Déjà publiée/);
   assert.match(text(), /app-tc-alpha\.feelike\.pro/);
   const qr = document.querySelector('svg[role="img"]');
@@ -375,19 +382,13 @@ test('reload resumes at the right step; final screen: real QR code, copy, dashbo
   await click('Copier le lien');
   assert.equal(clipboard, 'https://app-tc-alpha.feelike.pro');
   assert.match(text(), /Lien copié/);
-  for (const [label, href] of [['Le live score', '/live-score'], ['La gestion des cours', '/courses'], ['La feuille de match en photo', '/team-matches']]) {
-    const card = [...document.querySelectorAll('article')].find(a => a.textContent.includes(label));
-    assert.equal(card.querySelector('a').getAttribute('href'), href, label);
-  }
-  assert.equal([...document.querySelectorAll('article')].find(a => a.textContent.includes('Et plus encore')).querySelector('a'), null);
   assert.doesNotMatch(text(), /Passer à la saison/);
   assert.doesNotMatch(text(), /Je finirai plus tard/);
-  // « Finir l'installation » sous l'étape et dans la carte « Et plus encore » (14/11/2026).
   const finishButtons = [...document.querySelectorAll('button')].filter(b => b.textContent === 'Finir l’installation');
-  assert.equal(finishButtons.length, 2);
-  assert.ok(finishButtons[1].closest('.fs-disc-more'), 'repeated in « Et plus encore »');
+  assert.equal(finishButtons.length, 1, 'a single « Finir l’installation »');
+  assert.ok(finishButtons[0].classList.contains('fs-finish-wide'), 'full width of the card');
   assert.doesNotMatch(text(), /Aller au tableau de bord/);
-  await act(async () => finishButtons[1].click()); await flush();
+  await act(async () => finishButtons[0].click()); await flush();
   assert.equal(where(), '/');
   assert.ok(db.club_settings[0].config.onboarding.finished_at);
   assert.deepEqual(events(), [['first_steps_finished', {}]]);
@@ -455,7 +456,8 @@ test('one pool link: season, competition, team and encounters created; the phone
   await flush();
   assert.deepEqual(events(), [['teams_import_started', {}], ['teams_imported', { count: 1 }]]);
   assert.equal(db.team_equipes.length, 1);
-  assert.deepEqual(log.filter(l => l[0] === 'tenup').map(l => l[1]), ['competition', 'pool']);
+  // Logos des clubs adverses lus en arrière-plan, une fois l'équipe créée.
+  assert.deepEqual(log.filter(l => l[0] === 'tenup').map(l => l[1]), ['competition', 'pool', 'opponent-logos']);
   assert.match(text(), /TC ALPHA 1Hommes Seniors · Division 2 · 2 rencontres/);
   assert.match(text(), /vs US BETA 1/, 'phone shows the real encounters');
   assert.match(text(), /vs AS GAMMA 1/);
@@ -588,8 +590,9 @@ test('club link: every team listed by championship, all ticked; import creates t
   await act(async () => boxes[1].click()); await flush();
   await click('Importer 2 équipes');
   for (let i = 0; i < 10; i++) await flush();
-  assert.deepEqual(log.filter(l => l[0] === 'tenup').map(l => l[1]), ['club', 'competition', 'pool', 'pool']);
-  // S8b : une fois les poules lues (le worker est libre), le profil du club part en tâche de fond.
+  // Logos des clubs adverses de l'équipe importée, puis (S8b) le profil du club, une lecture après
+  // l'autre : le worker n'en mène qu'une à la fois.
+  assert.deepEqual(log.filter(l => l[0] === 'tenup').map(l => l[1]), ['club', 'competition', 'pool', 'pool', 'opponent-logos']);
   assert.deepEqual(log.filter(l => l[0] === 'tenup-site').map(l => l[1]), [{ club_id: 'c1', background: true }]);
   assert.ok(log.findIndex(l => l[0] === 'tenup-site') > log.findLastIndex(l => l[0] === 'tenup'), 'after the last pool read');
   assert.equal(db.team_competitions[0].genre, 'hommes', 'gender from the « Homme » badge');
@@ -656,7 +659,7 @@ test('onboarding P2: tenup_club_id known → « Votre app est prête », read wi
   assert.ok(buttonNamed('Importer mes équipes'), 'back to the one-line confirmation');
   // « Quand vous voulez » : affiche, site, bureau.
   const rows = [...document.querySelectorAll('.fs-anytime-row')].map(r => r.textContent);
-  assert.deepEqual(rows, ['Affiche du week-end1 min', 'Relire et publier le siteprérempli', 'Inviter le bureau30 s']);
+  assert.deepEqual(rows, ['Affiche du week-end1 min', 'Relire votre siteprérempli', 'Inviter le bureau30 s']);
   assert.deepEqual([...document.querySelectorAll('a.fs-anytime-row')].map(a => a.getAttribute('href')), ['/admin/site', '/admin/members']);
   assert.ok(buttonNamed('Partager l’app aux adhérents'));
   assert.ok(buttonNamed('Aller au tableau de bord'));

@@ -3,8 +3,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import vm from 'node:vm';
-import { buildRencontresTimeline, buildRencontresStoryParts, shareableStory, splitOpponent, dayParts, toAnimRencontre, lineupSeconds } from '../src/components/rencontresAnimation/timeline.ts';
+import { shareableStory as shareParts } from '../src/videoTemplates/_kit/storyParts.ts';
+import { buildRencontresTimeline, buildRencontresStoryParts, toAnimRencontre, lineupSeconds } from '../src/videoTemplates/rencontres-classique/timeline.ts';
+import { splitOpponent, dayParts } from '../src/videoTemplates/_kit/rencontres.ts';
 import { sortByRanking } from '../shared/tennisRankings.ts';
+
+// Story partagée des premiers pas, telle que l'étape la calcule avec le modèle des rencontres.
+const shareableStory = (ms, max, opts) => shareParts(buildRencontresStoryParts(ms, max, opts), () => buildRencontresTimeline(ms, opts));
 
 let id = 0;
 const r = (date, time, opponent, location = 'home', extra = {}) => ({
@@ -230,14 +235,13 @@ test('Partners show from the recap on, rows kept above their panel; final screen
 // `encodeAnimation.ts` sans navigateur : WebCodecs, canvas et muxer simulés, rendu neutralisé.
 function loadEncoder() {
   const ts = createRequire(import.meta.url)('typescript');
-  const file = new URL('../src/components/programmeAnimation/encodeAnimation.ts', import.meta.url);
+  const file = new URL('../src/components/videoExport/encodeAnimation.ts', import.meta.url);
   const code = ts.transpileModule(readFileSync(file, 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
   const mod = { exports: {} };
   const stubs = {
     'mp4-muxer': { ArrayBufferTarget: class { buffer = new ArrayBuffer(8); }, Muxer: class { constructor(o) { this.target = o.target; } addVideoChunk() {} finalize() {} } },
-    './palette': { animationPalette: () => ({}) },
-    './renderFrame': { renderFrame() {} },
-    '../rencontresAnimation/renderFrame': { renderRencontresFrame() {} },
+    '../../videoTemplates/_kit/palette': { animationPalette: () => ({}) },
+    '../../videoTemplates/registry': { templateById: (id) => (id === 'rencontres-classique' ? { render() {} } : undefined) },
   };
   vm.runInThisContext(`(function(require,module,exports){${code}\n})`)((name) => stubs[name] ?? {}, mod, mod.exports);
   return mod.exports;
@@ -262,8 +266,8 @@ test('Encoding bitrate: 8 Mb/s by default (/medias), 4 Mb/s when asked (onboardi
     assert.equal((await pickEncoderConfig(1080, 1920)).bitrate, 8_000_000);
     assert.equal((await pickEncoderConfig(1080, 1920, SHARE_BITRATE)).bitrate, 4_000_000);
     const tl = { W: 1080, H: 1920, total: 0.2 };
-    await encodeAnimation({ kind: 'rencontres', tl, color: '#f26524', texts: {}, assets: {} }, () => {});
-    await encodeAnimation({ kind: 'rencontres', tl, color: '#f26524', texts: {}, assets: {}, bitrate: SHARE_BITRATE }, () => {});
+    await encodeAnimation({ templateId: 'rencontres-classique', tl, color: '#f26524', texts: {}, assets: {} }, () => {});
+    await encodeAnimation({ templateId: 'rencontres-classique', tl, color: '#f26524', texts: {}, assets: {}, bitrate: SHARE_BITRATE }, () => {});
     assert.deepEqual(configured, [8_000_000, 4_000_000], 'the job bitrate reaches the encoder, /medias unchanged');
   } finally {
     delete globalThis.VideoEncoder; delete globalThis.VideoFrame; delete globalThis.OffscreenCanvas;
