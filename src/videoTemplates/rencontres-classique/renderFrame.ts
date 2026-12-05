@@ -721,14 +721,16 @@ function playerCard(g: Ctx2D, p: AnimPlayer, i: number, st: number, x: number, y
     // coupée à sa zone : une photo en portrait déborderait sous le bandeau du nom
     g.save();
     clipRect(g, x, y, cw, photoH);
-    drawCover(g, photo, x, y, cw, photoH);
+    // La carte est bien plus large que la photo carrée : recadrée vers le haut, où est le visage.
+    drawCover(g, photo, x, y, cw, photoH, 0.25);
     g.restore();
-    // voile blanc en haut : le numéro reste lisible sur la photo
-    const veil = g.createLinearGradient(0, y, 0, y + 110);
+    // voile blanc dans le coin du numéro seulement : il reste lisible sans masquer le haut de la photo
+    const veil = g.createRadialGradient(x + 60, y + 46, 0, x + 60, y + 46, 140);
     veil.addColorStop(0, 'rgba(255,255,255,0.85)');
+    veil.addColorStop(0.5, 'rgba(255,255,255,0.6)');
     veil.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = veil;
-    g.fillRect(x, y, cw, 110);
+    g.fillRect(x, y, 200, 186);
   } else {
     const [a, b] = tint(p, i), gr = g.createLinearGradient(x, y, x + cw * 0.4, y + photoH);
     gr.addColorStop(0, a);
