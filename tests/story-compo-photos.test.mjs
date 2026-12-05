@@ -160,6 +160,19 @@ test('Draw calls: a decoded photo replaces the silhouette on the card and in the
   assert.ok(draws.some((c) => c[2] === 'bitmap(U1)') && draws.some((c) => c[2] === 'bitmap(U3)'));
   // recadrage « cover » : image carrée agrandie pour couvrir la zone, sans déformation
   for (const [, , , , , w, h] of draws) assert.equal(w, h, 'square photo keeps its ratio');
+  // carte joueur, plus large que haute : le recadrage garde le haut de la photo (visage),
+  // un quart du surplus coupé au-dessus, trois quarts en dessous
+  const cards = log.flatMap((c, i) => {
+    if (c[1] !== 'drawImage' || !String(c[2]).startsWith('bitmap(')) return [];
+    const clip = log.slice(0, i).reverse().find((d) => d[1] === 'rect');
+    return clip && c[5] > 300 ? [[c, clip]] : [];
+  });
+  assert.ok(cards.length > 0, 'player card photos drawn');
+  for (const [[, , , dx, dy, dw, dh], [, , rx, ry, rw, rh]] of cards) {
+    assert.equal(dx, rx, 'photo spans the card width');
+    assert.equal(dw, rw);
+    assert.equal(r6((ry - dy) / (dh - rh)), 0.25, 'a quarter of the overflow cut above');
+  }
   // une seule des deux photos décodée : l'autre joueur garde sa silhouette, sans planter
   id = 0; const half = journal(matches(true), true, { U1: bitmap('U1') });
   assert.ok(half.some((c) => c[2] === 'bitmap(U1)') && !half.some((c) => c[2] === 'bitmap(U3)'));

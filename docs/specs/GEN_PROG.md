@@ -601,8 +601,12 @@ Validés sur prototype (vidéo du 29/11, 4 rencontres, 33 s). `buildRencontresTi
   adverses (`images` de `useVideoExport`), puis transmises au worker dans `assets.images` ;
   `canExport` attend que les images décodées soient celles de la compo chargée. Une signature
   refusée, un chargement ou un décodage en échec laissent la silhouette, sans bloquer l'export.
-  Rendu : la photo couvre la zone photo de la carte (recadrage centré, voile blanc en haut pour
-  garder le numéro lisible) et le cercle du récap. Sans photo, les appels de dessin sont
+  Rendu : la photo couvre la zone photo de la carte et le cercle du récap. La carte (476 × 268
+  à deux colonnes) est bien plus large que la photo carrée : le recadrage y est **ancré vers le
+  haut** (`drawCover(…, 0.25)` : un quart du surplus coupé au-dessus, trois quarts en dessous),
+  pour garder le visage d'une photo en pied (05/12/2026). Un voile blanc **radial**, limité au
+  coin du numéro, le garde lisible sans masquer le haut de la photo. Le cercle du récap reste
+  centré (carré dans carré, rien n'est coupé). Sans photo, les appels de dessin sont
   exactement ceux d'avant (comparés par journal, `tests/story-compo-photos.test.mjs`), avec ou
   sans compo.
 - **Tri des joueurs** : `sortByRanking` (`shared/tennisRankings.ts`), du meilleur au moins bon
