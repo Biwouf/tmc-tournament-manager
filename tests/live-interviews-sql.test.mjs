@@ -240,3 +240,207 @@ test('live interviews: member resolution, requests, push, generation, answers, z
     await db.close();
   }
 });
+
+// Brief BRIEF-INTERVIEWS v4, commit 1 (2026120820) : fil des actus, page publique, mineurs, texte publié.
+const between = (text, start, end) => {
+  const from = text.indexOf(start);
+  const to = text.indexOf(end, from);
+  assert.ok(from >= 0 && to > from, `${start} introuvable`);
+  return text.slice(from, to + end.length);
+};
+
+test('interview feed: groups by rencontre, minors for members only, public page, cursor, published text', async () => {
+  const { db, as, insertMatch, update } = await setup();
+  try {
+    for (const name of ['2026112010_live_interviews', '2026112101_interview_push_channel',
+      '2026120101_interview_my_list', '2026120701_interview_team_context']) await db.exec(await migration(name));
+    // Photos et âge (2026112530, 2026112810) : seules les fonctions lues ici, reprises telles quelles.
+    const avatars = await migration('2026112530_avatars');
+    const compo = await migration('2026112810_avatars_compo_bo');
+    await db.exec(`ALTER TABLE profile_details ADD COLUMN birth_year smallint,ADD COLUMN avatar_path text;
+      ${between(avatars, 'CREATE FUNCTION public.is_minor', '$$;')}
+      ${between(avatars, 'CREATE FUNCTION public.avatar_readable', '$$;')}
+      ${between(compo, 'CREATE FUNCTION public.initials_tone', 'END $$;')}`);
+    const year = Number(new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', year: 'numeric' }).format(new Date()));
+    // 103 majeur avec photo, 105 majeur sans photo, 104 mineur, 106 (admin du club 2) sans année : mineur.
+    await db.exec(`INSERT INTO profile_details(user_id,birth_year,avatar_path) VALUES('${id(103)}',${year - 30},'${id(103)}/${id(903)}'),
+      ('${id(105)}',${year - 40},null),('${id(104)}',${year - 15},null);
+      UPDATE profiles SET prenom='Alex',nom='Martin' WHERE id='${id(103)}';
+      UPDATE profiles SET prenom='Léa',nom='Jeune' WHERE id='${id(104)}';
+      UPDATE profiles SET prenom='Sam',nom='Durand' WHERE id='${id(105)}';
+      UPDATE profiles SET prenom='Max',nom='Autre' WHERE id='${id(106)}';
+      INSERT INTO team_competitions VALUES('${id(70)}','Thénégal','3S1D2');
+      INSERT INTO team_equipes VALUES('${id(71)}','${id(70)}',1); INSERT INTO team_etapes VALUES('${id(72)}','${id(71)}');
+      INSERT INTO team_rencontres VALUES('${id(60)}','${C1}','${id(72)}','Onet TC 1','2026-12-06 09:00+00',4,1);
+      INSERT INTO events VALUES('${id(80)}','${C1}','Tournoi interne','2026-12-01');`);
+
+    // Lives terminés sans passer par le direct (pas de demande automatique) : les interviews sont posées à la main.
+    const R1 = id(51), R2 = id(52), SOLO = id(53), MINOR_ONLY = id(54), C2_LIVE = id(55), LEGACY = id(56);
+    await insertMatch(R1, ['Alex', 'Martin', '15/1'], ['Paul', 'Pierre', '15/2']);
+    await insertMatch(R2, ['Léa', 'Jeune'], ['Zoé', 'Adverse']);
+    await insertMatch(SOLO, ['Sam', 'Durand'], ['Bob', 'Extérieur']);
+    await insertMatch(MINOR_ONLY, ['Léa', 'Jeune'], ['Ana', 'Autre']);
+    await insertMatch(LEGACY, ['Alex', 'Martin'], ['Old', 'Match']);
+    for (const m of [R1, R2, SOLO, MINOR_ONLY, LEGACY])
+      await update(m, `set1_j1=6,set1_j2=4,set2_j1=6,set2_j2=1,winner='j1',status='finished',finished_at=now()`);
+    await db.exec(`UPDATE live_matches SET team_rencontre_id='${id(60)}' WHERE id IN ('${R1}','${R2}');
+      UPDATE live_matches SET event_id='${id(80)}' WHERE id='${SOLO}';
+      INSERT INTO live_matches(id,club_id,match_date,j1_prenom,j1_nom,j2_prenom,j2_nom,status,winner)
+        VALUES('${C2_LIVE}','${id(2)}','2026-12-01','Max','Autre','X','Y','finished','j1');
+      INSERT INTO actus(id,club_id,titre,published) VALUES('${id(90)}','${C1}','Actu publiée',true),
+        ('${id(91)}','${C1}','Brouillon',false),('${id(92)}','${id(2)}','Actu club 2',true);
+      ALTER TABLE actus ADD COLUMN published_at timestamptz, ADD COLUMN created_at timestamptz DEFAULT now();
+      UPDATE actus SET published_at=now()-interval '3 days';`);
+    const questions = JSON.stringify([{ id: 'q1', texte: 'Ton premier set ?' }, { id: 'q2', texte: 'Le tournant ?' },
+      { id: 'q3', texte: 'Et après ?' }, { id: 'q4', texte: 'Question passée ?' }]);
+    const newInterview = async (key, match, member, club = C1, side = 'j1') => {
+      await db.exec(`INSERT INTO live_interviews(id,club_id,live_match_id,member_id,side,status,questions,expires_at)
+        VALUES('${id(key)}','${club}','${match}','${id(member)}','${side}','ready','${questions}',now()+interval '1 day')`);
+      return id(key);
+    };
+    // Une interview publiée AVANT la migration : rattrapée dans answers_published.
+    const legacy = await newInterview(200, LEGACY, 103);
+    await as(103, `SELECT interview_answer($1,'[{"question_id":"q1","texte":"Ancienne réponse."}]'::jsonb)`, [legacy]);
+    await db.exec(await migration('2026120820_interview_feed'));
+    assert.deepEqual((await db.query(`SELECT answers_published=answers ok FROM live_interviews WHERE id='${legacy}'`)).rows, [{ ok: true }]);
+    await db.exec(`UPDATE live_interviews SET published_at=now()-interval '10 days' WHERE id='${legacy}'`);
+
+    const iAlex = await newInterview(201, R1, 103), iLea = await newInterview(202, R2, 104),
+      iSam = await newInterview(203, SOLO, 105), iLeaSolo = await newInterview(204, MINOR_ONLY, 104),
+      iMax = await newInterview(205, C2_LIVE, 106, id(2));
+    const long = 'C\'est pour ce genre de scénario que j\'aime jouer en équipe, quand ça tourne dans notre sens c\'est que du bonheur'; // 116
+    const answer = (who, key, answers) => as(who, 'SELECT interview_answer($1,$2::jsonb)', [key,
+      JSON.stringify(answers.map(([q, texte]) => ({ question_id: q, texte })))]);
+    await answer(103, iAlex, [['q1', 'Trop court.'], ['q2', long], ['q3', 'Je me suis reconcentré, je me suis dit que j\'allais pas lâcher un seul point du match.'], ['q4', '']]);
+    await answer(105, iSam, [['q1', 'Content.']]);
+    await answer(104, iLea, [['q1', 'Super journée avec l\'équipe.']]);
+    await answer(104, iLeaSolo, [['q1', 'Seule.']]);
+    await answer(106, iMax, [['q1', 'Club 2.']]);
+    assert.deepEqual((await db.query(`SELECT answers_published=answers ok FROM live_interviews WHERE id='${iAlex}'`)).rows, [{ ok: true }]);
+    // Ordre de publication : Lucas puis la rencontre remonte quand Léa répond ; Sam le plus récent.
+    await db.exec(`UPDATE live_interviews SET published_at=now()-interval '2 days' WHERE id='${iAlex}';
+      UPDATE live_interviews SET published_at=now()-interval '1 day' WHERE id='${iLea}';
+      UPDATE live_interviews SET published_at=now()-interval '12 hours' WHERE id='${iLeaSolo}';
+      UPDATE live_interviews SET published_at=now()-interval '1 hour' WHERE id='${iSam}';`);
+
+    const feed = (user, type = 'all', before = null, key = null, limit = 10) =>
+      as(user, 'SELECT club_feed($1,$2,$3,$4,$5) r', [C1, type, before, key, limit]).then((r) => r[0].r);
+    const keys = (f) => f.items.map((x) => x.key);
+    const players = (item) => item.players.map((p) => p.player);
+
+    // Anonyme : mineure absente, groupe entièrement mineur absent, brouillon et autre club absents.
+    const anon = await feed(null);
+    assert.deepEqual(keys(anon), [`g:${SOLO}`, `g:${id(60)}`, `a:${id(90)}`, `g:${LEGACY}`]);
+    assert.equal(anon.has_actus, true);
+    assert.equal(anon.has_interviews, true);
+    const rencontre = anon.items[1];
+    assert.equal(rencontre.count, 1, 'counter after the minor filter');
+    assert.deepEqual(players(rencontre), ['Alex Martin']);
+    assert.deepEqual(rencontre.context, { kind: 'rencontre', rencontre_id: id(60), equipe: 1, club_adverse: 'Onet TC 1',
+      competition: 'Thénégal', date: rencontre.context.date });
+    const alex = rencontre.players[0];
+    assert.equal(alex.member_id, null, 'no member id for anon');
+    assert.equal(alex.avatar_path, null, 'no photo for anon');
+    assert.ok(alex.tone >= 1 && alex.tone <= 6);
+    assert.equal(alex.result, 'win');
+    assert.equal(alex.members_only, false);
+    assert.equal(alex.quote, long, 'longest answer');
+    assert.equal(alex.opponent, 'Paul Pierre');
+    assert.equal(rencontre.at, rencontre.players[0].published_at, 'anon: dated by the visible lines only');
+    assert.equal(anon.items[0].context.event, 'Tournoi interne');
+    assert.equal(anon.items[0].context.kind, 'live');
+    assert.equal(anon.items[2].actu.titre, 'Actu publiée');
+
+    // Membre du club : toutes les lignes, mineure marquée ; la rencontre est datée de Léa.
+    const member = await feed(105);
+    assert.deepEqual(keys(member), [`g:${SOLO}`, `g:${MINOR_ONLY}`, `g:${id(60)}`, `a:${id(90)}`, `g:${LEGACY}`]);
+    const full = member.items[2];
+    assert.equal(full.count, 2);
+    assert.deepEqual(players(full), ['Alex Martin', 'Léa Jeune']);
+    assert.deepEqual(full.players.map((p) => p.members_only), [false, true]);
+    assert.equal(full.players[0].member_id, id(103));
+    assert.equal(full.players[0].avatar_path, `${id(103)}/${id(903)}`, 'adult co-member: photo');
+    assert.equal(full.players[1].avatar_path, null);
+    // Compte connecté d'un autre club : comme un anonyme pour les mineurs, sans photo.
+    const outsider = await feed(106);
+    assert.deepEqual(keys(outsider), keys(anon));
+    assert.equal(outsider.items[1].players[0].member_id, id(103));
+    assert.equal(outsider.items[1].players[0].avatar_path, null);
+    assert.equal((await feed(104)).items.length, 5, 'the minor player sees their own interviews');
+    assert.equal((await feed(108)).items.length, 5, 'super-admin');
+    // Club 2 : seule interview celle d'un joueur à l'âge inconnu → has_interviews faux pour l'anonyme.
+    const club2 = (await as(null, 'SELECT club_feed($1) r', [id(2)]))[0].r;
+    assert.deepEqual([keys(club2), club2.has_actus, club2.has_interviews], [[`a:${id(92)}`], true, false]);
+
+    // Filtre de type et curseur.
+    assert.deepEqual(keys(await feed(null, 'actus')), [`a:${id(90)}`]);
+    assert.deepEqual(keys(await feed(null, 'interviews')), [`g:${SOLO}`, `g:${id(60)}`, `g:${LEGACY}`]);
+    await err(feed(null, 'photos'), /Type de contenu inconnu/);
+    const paged = [];
+    let cursor = [null, null];
+    for (;;) {
+      const page = await feed(105, 'all', cursor[0], cursor[1], 2);
+      if (!page.items.length) break;
+      paged.push(...keys(page));
+      const last = page.items.at(-1);
+      cursor = [last.at, last.key];
+    }
+    assert.deepEqual(paged, keys(member), 'cursor pages cover the feed once');
+
+    // Page publique.
+    const page = (user, key) => as(user, 'SELECT interview_public_get($1) r', [key]).then((r) => r[0].r);
+    const read = await page(null, iAlex);
+    assert.deepEqual(read.items.map((x) => x.question_id), ['q1', 'q2', 'q3'], 'skipped question removed');
+    assert.equal(read.title_quote, long, '40-160 characters closest to 110');
+    assert.equal(read.player, 'Alex Martin');
+    assert.equal(read.match.j1.classement, '15/1');
+    assert.equal(read.match.live_match_id, R1);
+    assert.equal(read.context.club_adverse, 'Onet TC 1');
+    assert.deepEqual(read.others, [], 'minor teammate hidden from anon');
+    assert.equal(read.can_delete, false);
+    assert.equal(read.member_id, null);
+    assert.deepEqual((await page(105, iAlex)).others.map((o) => [o.player, o.members_only]), [['Léa Jeune', true]]);
+    assert.equal((await page(101, iAlex)).can_delete, true, 'club admin');
+    assert.deepEqual(await page(null, iLea), { restricted: true }, 'nothing but restricted');
+    assert.deepEqual(await page(106, iLea), { restricted: true });
+    assert.equal((await page(104, iLea)).members_only, true, 'the player reads their own');
+    assert.equal((await page(103, iLea)).player, 'Léa Jeune', 'club member');
+    assert.equal((await page(108, iLea)).player, 'Léa Jeune', 'super-admin');
+    const ready = await newInterview(206, SOLO, 103, C1, 'j2');
+    assert.equal(await page(null, ready), null, 'not published');
+    assert.equal(await page(null, id(999)), null);
+
+    // Le texte publié fait foi partout ; le texte du joueur reste intact.
+    const fixed = 'Texte corrigé par le club, assez long pour devenir le titre de la page, avec à peu près cent dix signes.'; // 104
+    await db.exec(`UPDATE live_interviews SET answers_published=jsonb_set(answers_published,'{1,texte}',to_jsonb('${fixed}'::text))
+      WHERE id='${iAlex}'`);
+    assert.equal((await page(null, iAlex)).title_quote, fixed);
+    assert.equal((await db.query(`SELECT answers->1->>'texte' t FROM live_interviews WHERE id='${iAlex}'`)).rows[0].t, long);
+    const zone = (user, match) => as(user, 'SELECT live_match_interviews($1,$2) r', [match, C1]).then((r) => r[0].r);
+    assert.equal((await zone(null, R1))[0].items[1].answer, fixed);
+    assert.deepEqual(await zone(null, R2), [], 'zone mixte: minor hidden from anon');
+    assert.deepEqual((await zone(103, R2)).map((z) => [z.player, z.members_only]), [['Léa Jeune', true]]);
+
+    // Titre-citation de secours : première phrase, coupée au mot avant 160 caractères.
+    const quote = (answers) => db.query('SELECT interview_title_quote($1::jsonb) q', [JSON.stringify(answers.map((answer) => ({ answer })))]).then((r) => r.rows[0].q);
+    assert.equal(await quote(['Court. Encore.', 'Ok']), 'Court.');
+    assert.equal(await quote(['Une ligne\npuis une autre']), 'Une ligne');
+    const words = Array.from({ length: 40 }, (_, n) => `mot${n}`).join(' ');
+    const cut = await quote([words]);
+    assert.ok(cut.endsWith('…') && cut.length <= 160 && !cut.includes('mot3 …'), cut);
+    assert.equal(await quote([]), null);
+
+    // Retrait : la ligne disparaît ; le groupe sans ligne visible disparaît pour l'anonyme.
+    await as(101, 'SELECT interview_delete($1)', [iAlex]);
+    assert.deepEqual(keys(await feed(null)), [`g:${SOLO}`, `a:${id(90)}`, `g:${LEGACY}`]);
+    assert.deepEqual(players((await feed(105)).items.find((x) => x.key === `g:${id(60)}`)), ['Léa Jeune']);
+    assert.equal(await page(null, iAlex), null, 'removed');
+
+    // Club inactif : rien.
+    await db.exec(`UPDATE clubs SET status='suspended' WHERE id='${C1}'`);
+    assert.deepEqual(await feed(105), { items: [], has_actus: false, has_interviews: false });
+    assert.equal(await page(105, iSam), null);
+  } finally {
+    await db.close();
+  }
+});
