@@ -78,6 +78,14 @@
 .fl-foot { margin: 0; font-size: 15px; color: var(--fl-stone-400); }
 .fl-text-link { background: transparent; border: 0; padding: 0 2px; min-height: 44px; color: var(--fl-chalk); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font-size: 15px; }
 .fl-ghost-inline { align-self: flex-start; padding: 12px 18px; font-size: 13px; }
+/* Recherche du club par ville (07/12/2026) : villes proposées et clubs trouvés. */
+.fl-options { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid rgba(255, 255, 255, 0.18); max-height: 360px; overflow-y: auto; }
+.fl-options > li + li { border-top: 1px solid rgba(255, 255, 255, 0.1); }
+.fl-option { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 44px; padding: 10px 14px; background: var(--fl-night-2); color: var(--fl-chalk); border: 0; text-align: left; font: 16px 'Instrument Sans', system-ui, sans-serif; cursor: pointer; }
+.fl-option:hover, .fl-option[aria-selected="true"] { background: color-mix(in oklab, var(--fl-clay) 22%, var(--fl-night-2)); }
+.fl-option:disabled { opacity: 0.5; cursor: progress; }
+.fl-option[aria-busy="true"] { opacity: 1; background: color-mix(in oklab, var(--fl-clay) 22%, var(--fl-night-2)); }
+.fl-option-meta { font-family: var(--mono); font-size: 12px; color: var(--fl-stone-400); }
 .fl-slow:empty { display: none; }
 .fl-sticky { flex-direction: column; align-items: stretch; }
 .fl-cta[aria-busy='true'] { gap: 10px; cursor: progress; }

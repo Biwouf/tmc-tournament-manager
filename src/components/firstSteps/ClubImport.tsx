@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { supabase } from '../../lib/supabase';
+import { supabase, tenupLookupEndpoint, turnstileSiteKey } from '../../lib/supabase';
 import type { Club } from '../../contexts/ClubContext';
 import type { TeamEquipe } from '../../types';
 import { ensureSeason, errorMessage, missingFields, refreshOpponentLogos, seasonCompetitions, type CompetitionDraft } from '../teamMatches/teamImport';
@@ -14,6 +14,16 @@ import { startTenupSiteBackground } from '../../lib/tenupSiteClient';
 import { logOnboardingEvent } from '../../lib/onboardingEvents';
 import { rememberedTenupLink } from '../../lib/clubSignup';
 import DraftFields from './DraftFields';
+import TenupClubSearch, { type ClubSearchUi } from '../signup/TenupClubSearch';
+
+// 07/12/2026 : sans identifiant Ten'Up ni lien retenu, le club se cherche par ville (même Edge
+// publique que le tunnel) ; le lien collé reste derrière « J'ai le lien ». Sans clé Turnstile, le lien.
+const SEARCH_ENDPOINT = tenupLookupEndpoint;
+const SITE_KEY = turnstileSiteKey;
+const SEARCH_UI: ClubSearchUi = {
+  field: 'fs-group', label: 'fs-label', input: 'fs-input', small: 'fs-small', error: 'fs-error',
+  list: 'fs-options', option: 'fs-option', optionMeta: 'fs-option-meta', link: 'fs-link',
+};
 
 // SaaS S6b — toutes les équipes du club depuis la page Ten'Up de ses rencontres : lecture de la
 // page (1 lecture), choix (tout coché), compétitions (1 lecture par championnat nouveau, champs
@@ -50,6 +60,7 @@ export default function ClubImport({ club, tenupClubId = null, autoRead = false,
     try { return rememberedTenupLink(window.localStorage, club.slug) ?? ''; } catch { return ''; }
   });
   const [urlError, setUrlError] = useState<string | null>(null);
+  const [byLink, setByLink] = useState(() => Boolean(url) || !SITE_KEY);
   const [phase, setPhaseState] = useState<Phase>('idle');
   const [error, setError] = useState<string | null>(null);
   const [saisonId, setSaisonId] = useState<string | null>(null);
@@ -68,14 +79,14 @@ export default function ClubImport({ club, tenupClubId = null, autoRead = false,
     try { normalizeTenupClubUrl(value); setUrlError(null); } catch (err) { setUrlError(errorMessage(err, 'Lien du club Ten’Up invalide.')); }
   };
 
-  const read = async () => {
-    if (!isTenupClubUrl(url)) return;
+  const read = async (link = url) => {
+    if (!isTenupClubUrl(link)) return;
     started.current = true;
     setPhase('reading'); setError(null);
     try {
       const saison = await ensureSeason(supabase, club.id);
       setSaisonId(saison.id);
-      const page = await previewTenupClub(supabase, club.id, url);
+      const page = await previewTenupClub(supabase, club.id, link);
       const competitions = await seasonCompetitions(supabase, club.id, saison.id);
       const { data, error: err } = competitions.length
         ? await supabase.from('team_equipes').select('*').eq('club_id', club.id).in('competition_id', competitions.map((c) => c.id))
@@ -186,12 +197,23 @@ export default function ClubImport({ club, tenupClubId = null, autoRead = false,
   return <>
     {phase === 'idle' && known && (
       <div className="fs-actions">
-        <button type="button" className="fs-btn fs-btn-p" onClick={read}>{error ? 'Réessayer' : 'Trouver mes équipes'}</button>
+        <button type="button" className="fs-btn fs-btn-p" onClick={() => void read()}>{error ? 'Réessayer' : 'Trouver mes équipes'}</button>
         {ready && error && onSkip && <button type="button" className="fs-link" onClick={onSkip}>Passer pour l’instant</button>}
       </div>
     )}
 
-    {phase === 'idle' && !known && (
+    {phase === 'idle' && !known && !byLink && (
+      <div className="fs-group">
+        <TenupClubSearch endpoint={SEARCH_ENDPOINT} siteKey={SITE_KEY} ui={SEARCH_UI} label="Ville ou code postal de votre club"
+          onPick={(found) => {
+            const link = `https://tenup.fft.fr/club/${found.tenup_club_id}/competitions/rencontres`;
+            setUrl(link); setUrlError(null); void read(link);
+          }} />
+        <button type="button" className="fs-link" onClick={() => setByLink(true)}>J’ai le lien Ten’Up de mon club</button>
+      </div>
+    )}
+
+    {phase === 'idle' && !known && byLink && (
       <div className="fs-group">
         <label className="fs-label" htmlFor="fs-club-url">Lien des rencontres de votre club sur TEN’UP</label>
         <input id="fs-club-url" className="fs-input" type="url" inputMode="url" value={url} aria-invalid={Boolean(urlError)}
@@ -205,7 +227,8 @@ export default function ClubImport({ club, tenupClubId = null, autoRead = false,
           <p>Sur TEN’UP : Espace club › Les équipes de mon club. Copiez l’adresse de la page.</p>
         </details>
         <div className="fs-actions">
-          <button type="button" className="fs-btn fs-btn-p" disabled={!url.trim() || Boolean(urlError)} onClick={read}>Trouver mes équipes</button>
+          <button type="button" className="fs-btn fs-btn-p" disabled={!url.trim() || Boolean(urlError)} onClick={() => void read()}>Trouver mes équipes</button>
+          {SITE_KEY && <button type="button" className="fs-link" onClick={() => setByLink(false)}>Chercher par ville</button>}
         </div>
       </div>
     )}

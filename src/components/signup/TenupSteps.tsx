@@ -11,6 +11,8 @@ import {
 } from '../../lib/clubSignup';
 import { SIGNUP_IMAGE_TYPES } from '../../lib/signupImage';
 import Turnstile, { type TurnstileHandle } from './Turnstile';
+import TenupClubSearch, { type ClubSearchUi } from './TenupClubSearch';
+import { tenupClubUrl } from '../../lib/tenupClubSearch';
 
 // Onboarding « Ten'Up d'abord », P1-front (brief SAAS_11 §3.1-§3.3, SAAS_ONBOARDING.md §14.6) :
 // 01 « Retrouvons votre club » (lien collé, `tenup-lookup`), 01b « déjà sur feelike », 02 « C'est
@@ -36,6 +38,11 @@ async function slugFree(slug: string): Promise<boolean | null> {
 
 // ── 01 · Retrouvons votre club ───────────────────────────────────────────────
 
+const SEARCH_UI: ClubSearchUi = {
+  field: 'fl-field', label: 'fl-label', input: 'fl-input', small: 'fl-small', error: 'fl-field-error',
+  list: 'fl-options', option: 'fl-option', optionMeta: 'fl-option-meta', link: 'fl-text-link',
+};
+
 type Failure = Exclude<LookupOutcome, { kind: 'found' | 'already' | 'bad_link' }>;
 
 export function FindStep({ draft, update, title, siteKey, endpoint, notice, takeAutoFind, onFound, onAlready, onManual }: {
@@ -60,14 +67,18 @@ export function FindStep({ draft, update, title, siteKey, endpoint, notice, take
   const turnstile = useRef<TurnstileHandle>(null);
   const pasted = useRef(false);
   const value = draft.tenupUrl;
+  // 07/12/2026 : recherche par ville par défaut ; le lien collé reste possible (et vient de la landing).
+  const [byLink, setByLink] = useState(() => Boolean(draft.tenupUrl.trim()));
 
   const focusField = () => document.getElementById('fl-tenup-url')?.focus();
 
-  async function read(withToken: string) {
+  // Lien à lire quand le jeton arrive après l'envoi (club choisi dans la liste, ou lien collé).
+  const target = useRef(value);
+  async function read(withToken: string, link = target.current) {
     waitingRef.current = false;
     setWaiting(false); setReading(true); setFailure(null); setFieldError(null);
     const timers = READING_STEPS.map(([ms, text]) => window.setTimeout(() => setStage(text), ms));
-    const outcome = await lookupTenupClub(fetch, endpoint, value, withToken, navigator.onLine !== false);
+    const outcome = await lookupTenupClub(fetch, endpoint, link, withToken, navigator.onLine !== false);
     timers.forEach(timer => window.clearTimeout(timer));
     setStage(''); setReading(false);
     // Le jeton ne sert qu'une fois : relancé après toute requête partie (pas hors ligne).
@@ -78,17 +89,18 @@ export function FindStep({ draft, update, title, siteKey, endpoint, notice, take
     else { setFailure(outcome); focusField(); }
   }
 
-  function submit() {
+  function submit(link = value) {
     if (reading || waiting) return;
-    const problem = findProblem(value);
+    const problem = findProblem(link);
     if (problem) { setFieldError(problem); setFailure(null); focusField(); return; }
     if (widgetError) { setFailure({ kind: 'turnstile', message: 'La vérification anti-robot ne se charge pas. Vérifiez votre connexion, puis rechargez la page : votre saisie est conservée.' }); return; }
-    if (token) void read(token);
+    target.current = link;
+    if (token) void read(token, link);
     else { setFailure(null); setFieldError(null); waitingRef.current = true; setWaiting(true); }
   }
 
   useEffect(() => {
-    if (takeAutoFind()) submit();
+    if (takeAutoFind()) { setByLink(true); submit(); }
   // Une seule fois, à l'ouverture de l'écran.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -99,47 +111,60 @@ export function FindStep({ draft, update, title, siteKey, endpoint, notice, take
   const retry = failure?.kind === 'unavailable' || failure?.kind === 'offline';
 
   return (
-    <form className="fl-step" noValidate onSubmit={event => { event.preventDefault(); submit(); }}>
+    <form className="fl-step" noValidate onSubmit={event => { event.preventDefault(); if (byLink) submit(); }}>
       {title('Retrouvons votre club')}
       <p className="fl-lede">Nom, logo, adresse et équipes viennent de Ten’Up. Vous n’aurez presque rien à saisir.</p>
       {notice && <div role="alert" className="fl-alert">{notice}</div>}
-      <div className="fl-field">
-        <label htmlFor="fl-tenup-url" className="fl-label">Lien de votre club sur Ten’Up</label>
-        <input id="fl-tenup-url" className="fl-input" type="url" inputMode="url" autoComplete="off" autoCapitalize="none" spellCheck={false}
-          maxLength={500} value={value} readOnly={busy}
-          aria-invalid={Boolean(fieldError) || failure?.kind === 'not_found'} aria-describedby={message ? 'fl-tenup-help fl-tenup-error' : 'fl-tenup-help'}
-          onPaste={() => { pasted.current = true; }}
-          onChange={event => {
-            const next = event.target.value;
-            update({ tenupUrl: next });
-            setFailure(null);
-            // Coller valide le lien, sans lancer la lecture (l'utilisateur appuie sur le bouton).
-            if (pasted.current) { pasted.current = false; setFieldError(next.trim() ? findProblem(next) : null); }
-            else if (fieldError) setFieldError(null);
-          }}
-          onBlur={() => { if (value.trim()) setFieldError(findProblem(value)); }} />
-        <span id="fl-tenup-help" className="fl-small">N’importe quelle page de votre club sur tenup.fft.fr fait l’affaire.</span>
-        {message && <p id="fl-tenup-error" role="alert" className="fl-field-error">{message}</p>}
-        {manualOffer && !retry && (
-          <button type="button" className="fl-ghost fl-ghost-inline" onClick={onManual}>Saisir à la main</button>
-        )}
-      </div>
-      <details className="fl-help">
-        <summary>Où trouver ce lien ?</summary>
-        <p>Sur tenup.fft.fr, cherchez votre club (Rechercher › Un club), ouvrez sa page, puis copiez l’adresse.</p>
-      </details>
+      {!byLink && <>
+        <TenupClubSearch endpoint={endpoint} siteKey={siteKey} ui={SEARCH_UI} disabled={busy}
+          onPick={club => { const link = tenupClubUrl(club.tenup_club_id); update({ tenupUrl: link }); submit(link); }}>
+          {message && <p role="alert" className="fl-field-error">{message}</p>}
+          {manualOffer && (
+            <button type="button" className="fl-ghost fl-ghost-inline" onClick={onManual}>Saisir à la main</button>
+          )}
+        </TenupClubSearch>
+        <p className="fl-small">Votre club n’apparaît pas ? <button type="button" className="fl-text-link" onClick={() => { setFailure(null); setByLink(true); }}>J’ai le lien Ten’Up de mon club</button></p>
+      </>}
+      {byLink && <>
+        <div className="fl-field">
+          <label htmlFor="fl-tenup-url" className="fl-label">Lien de votre club sur Ten’Up</label>
+          <input id="fl-tenup-url" className="fl-input" type="url" inputMode="url" autoComplete="off" autoCapitalize="none" spellCheck={false}
+            maxLength={500} value={value} readOnly={busy}
+            aria-invalid={Boolean(fieldError) || failure?.kind === 'not_found'} aria-describedby={message ? 'fl-tenup-help fl-tenup-error' : 'fl-tenup-help'}
+            onPaste={() => { pasted.current = true; }}
+            onChange={event => {
+              const next = event.target.value;
+              update({ tenupUrl: next });
+              setFailure(null);
+              // Coller valide le lien, sans lancer la lecture (l'utilisateur appuie sur le bouton).
+              if (pasted.current) { pasted.current = false; setFieldError(next.trim() ? findProblem(next) : null); }
+              else if (fieldError) setFieldError(null);
+            }}
+            onBlur={() => { if (value.trim()) setFieldError(findProblem(value)); }} />
+          <span id="fl-tenup-help" className="fl-small">N’importe quelle page de votre club sur tenup.fft.fr fait l’affaire.</span>
+          {message && <p id="fl-tenup-error" role="alert" className="fl-field-error">{message}</p>}
+          {manualOffer && !retry && (
+            <button type="button" className="fl-ghost fl-ghost-inline" onClick={onManual}>Saisir à la main</button>
+          )}
+        </div>
+        <details className="fl-help">
+          <summary>Où trouver ce lien ?</summary>
+          <p>Sur tenup.fft.fr, cherchez votre club (Rechercher › Un club), ouvrez sa page, puis copiez l’adresse.</p>
+        </details>
+        <p className="fl-small"><button type="button" className="fl-text-link" onClick={() => { setFailure(null); setFieldError(null); setByLink(false); }}>Chercher plutôt par ville</button></p>
+      </>}
       <Turnstile ref={turnstile} siteKey={siteKey}
         onToken={next => { setToken(next); if (next && waitingRef.current) void read(next); }}
         onError={() => { setWidgetError(true); if (waitingRef.current) { waitingRef.current = false; setWaiting(false); setFailure({ kind: 'turnstile', message: 'La vérification anti-robot ne se charge pas. Vérifiez votre connexion, puis rechargez la page : votre saisie est conservée.' }); } }} />
       <p role="status" className="fl-small fl-slow">{stage}</p>
-      <div className="fl-actions fl-sticky">
+      {byLink && <div className="fl-actions fl-sticky">
         <button type="submit" className="fl-cta fl-cta-wide" aria-busy={busy}>
           {busy ? <><span className="fl-spin" aria-hidden="true" />Recherche de votre club…</> : retry ? 'Réessayer' : 'Trouver mon club'}
         </button>
         {retry && failure?.kind === 'unavailable' && (
           <button type="button" className="fl-ghost fl-cta-wide" onClick={onManual}>Continuer à la main</button>
         )}
-      </div>
+      </div>}
       <p className="fl-foot">Club non affilié à la FFT ? <button type="button" className="fl-text-link" onClick={onManual}>Saisir à la main</button></p>
     </form>
   );

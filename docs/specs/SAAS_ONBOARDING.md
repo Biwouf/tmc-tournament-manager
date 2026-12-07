@@ -1468,3 +1468,45 @@ envoyé. Côté `club-signup`, rien ne change : un fichier `logo` envoyé n'est 
 et les variantes retouchées sont ignorées (`ownLogo`). Pendant la préparation d'une image, les deux
 pastilles (logo, photo) sont grisées et « Préparation… » s'affiche sur celle concernée. Une nouvelle
 lecture Ten'Up remet `logo` et `photo` à zéro, comme avant.
+
+### 14.12 Retrouver son club par ville (07/12/2026, `feat/club-search-ville`)
+
+Des testeurs ne comprenaient pas qu'il fallait aller chercher le lien du club sur tenup.fft.fr.
+L'écran 01 du tunnel et l'étape « Vos équipes » des premiers pas (club sans `tenup_club_id`)
+s'ouvrent désormais sur une recherche par ville ; le lien collé reste derrière « J'ai le lien Ten'Up
+de mon club » (et un lien venu de la landing, `?tenup=`, ouvre directement ce mode).
+
+**Ce que Ten'Up expose** (relevé le 07/12/2026) : l'autocomplétion publique
+`/api/back/public/v1/autocompletion/villes?recherche=<q>&onlyArrondissements=true` (JSON, sans
+Queue-it) et la page de résultats `/recherche/clubs/resultats?lat&lng&distance=15&pratique=TENNIS`
+(rendue serveur, 24 cartes `#card-recherche-clubs-<id>` par page, `&page=N`, derrière Queue-it).
+Les comités et ligues ont un identifiant alphanumérique (`60L00310`) : ignorés.
+
+**Edge `tenup-lookup`**, deux modes en plus (publics comme le reste) :
+
+| Requête | Traitement | Réponse |
+|---|---|---|
+| `{ cities: "<texte>" }` | 2 à 60 caractères (`cityQuery`), appel direct à l'autocomplétion, délai 4 s ; ni Turnstile ni décompte (pas de Chromium) | `200 { ok, cities: [{ label, city, postal_code, lat, lng }] }` (8 au plus), `[]` au moindre doute |
+| `{ search: { lat, lng }, turnstile_token }` | position → URL (`clubSearchUrl`, sinon `400 bad_city`), Turnstile (`403`), `tenup_lookup_throttle` (`429`), worker `kind: 'club-search'` avec attente de tour (18 s, comme l'identité) | `200 { ok, clubs: [{ tenup_club_id, name, city, distance_km }], truncated }` ; `504 tenup_unavailable` sinon |
+
+Le club choisi est ensuite lu par la lecture ordinaire (`{ url: https://tenup.fft.fr/club/<id> }`)
+avec un nouveau jeton Turnstile : une recherche et une lecture comptent pour deux dans les 20 / h / IP.
+
+**Worker** : `club-search` (`read-club-search.mjs`), URL validée par la même règle que
+`shared/tenupClubSearch.mjs` (rayon 15 km, tennis). La page 1 est ouverte par Chromium, les pages 2
+à 4 lues par `fetch` de même origine dans la page : 96 clubs au plus (`truncated` au-delà).
+Toulouse : 80 clubs en 2,7 s mesurés en local.
+
+**Front** : `components/signup/TenupClubSearch.tsx` (combobox des villes, 250 ms après la frappe ;
+liste des clubs triée par distance ; filtre par nom au-delà de 8 clubs), avec son propre Turnstile,
+chargé à la première frappe. Tunnel : un clic lance `lookupTenupClub` (la suite ne change pas, y
+compris « déjà sur feelike »). Premiers pas (`ClubImport`) : un clic lit
+`/club/<id>/competitions/rencontres` ; sans clé Turnstile (`VITE_TURNSTILE_SITE_KEY`), le champ lien.
+Client : `lib/tenupClubSearch.ts`.
+
+Tests : `tests/tenup-club-search.test.mjs` (parseur sur une page réelle allégée, URL, validation),
+`tests/tenup-lookup-edge.test.mjs` (modes `cities` / `search`), `tests/tenup-club-search-client.test.mjs`,
+`tests/club-signup-tunnel.test.mjs` (parcours ville → club → carte, erreurs, bascule lien).
+
+Mise en service : Edge `tenup-lookup` redéployée ; **worker Ten'Up à redéployer** (sans lui, la
+recherche répond « Ten'Up ne répond pas » et le visiteur garde le lien et la saisie à la main).
