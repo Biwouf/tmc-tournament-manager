@@ -216,8 +216,10 @@ export function ConfirmStep({ draft, update, title, error, slugCheck, setSlugChe
   const [advance, setAdvanceState] = useState(false);
   const advanceRef = useRef(false);
   const setAdvance = (value: boolean) => { advanceRef.current = value; setAdvanceState(value); };
-  // Bandeau jamais vide : photo déposée, galerie, Ten'Up, puis galerie d'office (ONBOARDING_IMAGES_DEFAUT).
+  // Bandeau jamais vide : photo déposée, Ten'Up, galerie, puis galerie d'office (ONBOARDING_IMAGES_DEFAUT).
+  // La galerie n'est proposée qu'aux clubs sans photo Ten'Up (07/12/2026).
   const photo = signupPhoto(draft, tenup);
+  const offerGallery = !tenup.banner_url;
   const [photoStates, setPhotoStates] = useState<Partial<Record<string, 'ok' | 'error'>>>({});
   const photoState = photoStates[photo.src] ?? 'loading';
   const setPhotoState = (src: string, state: 'ok' | 'error') => setPhotoStates(states => ({ ...states, [src]: state }));
@@ -341,10 +343,20 @@ export function ConfirmStep({ draft, update, title, error, slugCheck, setSlugChe
       </section>
       {/* W3 : la ligne « Logo retouché » sous la carte, sur mobile comme sur ordinateur (l'aperçu du site reste visible, 28/11/2026). */}
       {logo.retouched && <LogoChoiceRow tenup={tenup} choice={draft.logoChoice} onChange={logoChoice => update({ logoChoice })} />}
-      <button type="button" className="fl-link" aria-expanded={gallery} aria-controls="fl-gallery" onClick={() => setGallery(open => !open)}>
-        {gallery ? 'Fermer la galerie' : 'Choisir une photo dans la galerie'}
-      </button>
-      {gallery && <PhotoGallery id="fl-gallery" sports={tenup.sports} selected={photo.gallery?.id ?? null}
+      {offerGallery && photo.kind === 'gallery' && (
+        <p id="fl-gallery-note" className="fl-note">
+          {draft.galleryPhoto
+            ? 'Ten’Up n’a pas de photo de votre club\u00a0: vous avez choisi une photo d’illustration.'
+            : 'Ten’Up n’a pas de photo de votre club\u00a0: nous en avons choisi une d’illustration.'}
+        </p>
+      )}
+      {offerGallery && (
+        <button type="button" className="fl-link" aria-expanded={gallery} aria-controls="fl-gallery"
+          aria-describedby={photo.kind === 'gallery' ? 'fl-gallery-note' : undefined} onClick={() => setGallery(open => !open)}>
+          {gallery ? 'Fermer la galerie' : photo.kind === 'gallery' ? 'Choisir une autre photo dans la galerie' : 'Choisir une photo dans la galerie'}
+        </button>
+      )}
+      {offerGallery && gallery && <PhotoGallery id="fl-gallery" sports={tenup.sports} selected={photo.gallery?.id ?? null}
         onPick={id => update({ galleryPhoto: id, photo: null })} />}
       {editing.name
         ? <div className="fl-field">

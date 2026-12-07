@@ -1541,17 +1541,27 @@ et un aperçu vides. Branche Ten'Up seulement ; la branche manuelle et les clubs
 
 - **Galerie** (`lib/defaultHeroPhotos.ts`, fichiers dans `public/default-photos/`, servis tels quels) :
   10 photos, 6 tennis et 4 padel, chacune avec sa vignette `-vignette` (480 px). Bandeau de l'écran 02 et
-  de l'aperçu (`signupPhoto`) : photo déposée > photo choisie dans la galerie (`draft.galleryPhoto`) >
-  bandeau Ten'Up > photo de la galerie choisie d'office (`defaultPhotoFor` : hachage de l'identifiant
-  Ten'Up, dans le sport du club — premier sport Ten'Up reconnu, sinon tennis). Mention « Photo
-  d'illustration » sur le bandeau. « Choisir une photo dans la galerie » ouvre la grille (boutons radio,
-  flèches, sport du club d'abord). Déposer une photo efface le choix de galerie.
+  de l'aperçu (`signupPhoto`) : photo déposée > bandeau Ten'Up > photo choisie dans la galerie
+  (`draft.galleryPhoto`) > photo de la galerie choisie d'office (`defaultPhotoFor` : hachage de
+  l'identifiant Ten'Up, dans le sport du club — premier sport Ten'Up reconnu, sinon tennis ; au hasard
+  d'un club à l'autre mais stable au rechargement). Mention « Photo d'illustration » sur le bandeau.
+  Déposer une photo efface le choix de galerie.
+- **Galerie réservée aux clubs sans photo Ten'Up** (07/12/2026, `fix/galerie-ecran02`) : si `banner_url`
+  existe (repli `installation_image` compris), ni message, ni bouton, ni grille — seul « Changer la
+  photo » (fichier) reste ; un `galleryPhoto` resté dans un ancien brouillon est ignoré (carte, aperçu
+  et envoi suivent le bandeau Ten'Up). Sans `banner_url`, sous la carte : « Ten’Up n’a pas de photo de
+  votre club : nous en avons choisi une d’illustration. » (« … vous avez choisi une photo
+  d’illustration. » après un choix) et « Choisir une autre photo dans la galerie » (`aria-expanded`,
+  `aria-controls`, `aria-describedby` vers le message), qui ouvre la grille (boutons radio, flèches,
+  sport du club d'abord). Après une photo déposée, le bouton redevient « Choisir une photo dans la
+  galerie », sans message.
 - **Logo dessiné** (`lib/generatedLogo.ts`) : sans logo déposé ni logo Ten'Up affichable (absent ou
   `monogram`), disque `--brand-fill` et initiales `--brand-foreground` (`brandTokens`, ≥ 4,5:1 même
   sur `#e8c547`), 512 px, initiales de `clubInitials` (celles de la carte). Il suit le nom et la couleur.
 - **Envoi** : le navigateur relit la photo de la galerie et l'envoie en `photo_illustration`, le logo
   dessiné en `logo_generated` (PNG). `club-signup` ignore chacun si `photo` ou `logo` est là ; la photo
-  de galerie compte comme une photo envoyée (elle l'emporte sur le bandeau Ten'Up, jamais copié) ; le
+  de galerie compte comme une photo envoyée (côté serveur, elle l'emporterait sur le bandeau Ten'Up ;
+  le tunnel n'en envoie plus quand ce bandeau existe) ; le
   logo dessiné n'est posé que si aucun autre logo n'en sort (copie Ten'Up, retouché, monogramme →
   dessiné et original gardé), sinon il est supprimé du stockage.
 - **Reconnaissance par le nom de fichier** (`shared/defaultImages.mjs`) : `<ts>-hero-illustration.<ext>`
