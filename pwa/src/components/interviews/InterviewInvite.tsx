@@ -1,4 +1,5 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import { fromHere } from '../layout/useGoBack';
 import { usePendingInterviews } from '../../hooks/usePendingInterviews';
 import './interviews.css';
 
@@ -7,13 +8,14 @@ import './interviews.css';
  * sur la page du live concerné (`matchId`), où mène la notification.
  */
 export default function InterviewInvite({ clubId, userId, matchId }: { clubId: string | null; userId: string | null; matchId?: string }) {
+  const location = useLocation();
   const pending = usePendingInterviews(clubId, userId);
   const list = (pending.data ?? []).filter((i) => !matchId || i.live_match_id === matchId);
   if (!list.length) return null;
   return (
     <>
       {list.map((i) => (
-        <Link key={i.id} to={`/interviews/${i.id}`} className="interview-invite">
+        <Link key={i.id} to={`/interviews/${i.id}`} state={fromHere(location)} className="interview-invite">
           <span className="interview-invite-icon" aria-hidden="true">🎙️</span>
           <span>
             <strong>Une interview t’attend</strong>

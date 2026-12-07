@@ -112,7 +112,7 @@ function InterviewsSection({ clubId, userId }: { clubId: string; userId: string 
           hint={published && i.published_at ? `Publiée le ${shortDay(i.published_at)}` : `À répondre · encore ${hours} h`}
           leading={<span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 rounded-full ${published ? '' : 'bg-primary'}`} />}
           value={published ? 'Voir' : 'Répondre'}
-          onClick={() => navigate(published ? `/matches/${i.live_match_id}` : `/interviews/${i.id}`)} />;
+          onClick={() => navigate(`/interviews/${i.id}`)} />;
       })}
     </ul>
   </>;

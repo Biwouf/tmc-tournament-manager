@@ -17,7 +17,8 @@
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.08em;
-  color: hsl(var(--primary-ink));
+  /* Sur le noir #121317 : blanc à 75 % (10,6:1). Le rouge du club n'y atteignait pas 4,5:1. */
+  color: rgb(255 255 255 / 0.75);
 }
 .interview-hero h1 {
   margin: 6px 0 4px;

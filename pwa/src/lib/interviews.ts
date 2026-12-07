@@ -98,6 +98,30 @@ export const deleteInterview = (id: string) => rpc<null>('interview_delete', { p
 export const readMatchInterviews = (match: string, club: string) =>
   rpc<PublishedInterview[]>('live_match_interviews', { p_match: match, p_club: club });
 
+type PlayerRef = { prenom: string | null; nom: string | null; classement: string | null };
+/** Page de lecture /interviews/:id (RPC interview_public_get). */
+export type PublicInterview = InterviewLine & {
+  id: string;
+  club_id: string;
+  items: { question_id: string; question: string; answer: string }[];
+  title_quote: string | null;
+  match: {
+    live_match_id: string;
+    started_at: string | null;
+    finished_at: string | null;
+    j1: PlayerRef; j2: PlayerRef; j3: PlayerRef | null; j4: PlayerRef | null;
+  };
+  context: InterviewGroupContext;
+  others: InterviewLine[];
+  can_delete: boolean;
+};
+/** Interview publiée d'un joueur mineur, lue par qui n'est pas membre du club : aucune donnée. */
+export type RestrictedInterview = { restricted: true };
+
+/** null : pas (ou plus) publiée, ou club inactif. */
+export const readPublicInterview = (id: string) =>
+  rpc<PublicInterview | RestrictedInterview | null>('interview_public_get', { p_id: id });
+
 export const FEED_PAGE_SIZE = 10;
 
 /** Fil de l'onglet Actualités : actus publiées et groupes d'interviews, du plus récent au plus ancien. */

@@ -28,8 +28,9 @@ const ROUTES: Array<[string, HeaderConfig]> = [
                             backTo: '/matches', backLabel: 'Live' }],
   ['/matches/:id/score',  { mode: 'sub',  title: 'Live',
                             backTo: '/matches', backLabel: 'Live' }],
-  ['/interviews/:id',     { mode: 'sub',  title: 'Interview',
-                            backTo: '/matches', backLabel: 'Live' }],
+  // Page d'article : pas de titre au centre, le h1 de l'interview suffit. Retour selon l'origine.
+  ['/interviews/:id',     { mode: 'sub',  title: '',
+                            backTo: '/actu?tab=actus', backLabel: 'Actualités' }],
   ['/login',              { mode: 'sub',  title: 'Connexion',
                             backTo: '/actu', backLabel: 'Actualités' }],
 ];

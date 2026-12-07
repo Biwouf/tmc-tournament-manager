@@ -171,12 +171,14 @@ export default function AppHeader() {
               </span>
             )}
           </button>
-          <h2
-            className="flex-1 truncate text-foreground tracking-tight"
-            style={{ fontSize: 16, fontWeight: 700 }}
-          >
-            {cfg.title}
-          </h2>
+          {cfg.title ? (
+            <h2
+              className="flex-1 truncate text-foreground tracking-tight"
+              style={{ fontSize: 16, fontWeight: 700 }}
+            >
+              {cfg.title}
+            </h2>
+          ) : <span className="flex-1" />}
         </>
       )}
 

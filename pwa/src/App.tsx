@@ -198,7 +198,8 @@ function AppShell() {
           <Route path="/matches/new" element={<RequireAuth><NewMatchPage /></RequireAuth>} />
           <Route path="/matches/:id" element={<LiveMatchPage />} />
           <Route path="/matches/:id/score" element={<LiveMatchPage />} />
-          <Route path="/interviews/:id" element={<RequireAuth><InterviewPage /></RequireAuth>} />
+          {/* Publiée : lisible sans compte ; sinon InterviewPage exige la connexion (écran de réponse). */}
+          <Route path="/interviews/:id" element={<InterviewPage />} />
 
           {/* Compat : anciennes URLs → redirection */}
           <Route path="/actus" element={<Navigate to="/actu?tab=actus" replace />} />

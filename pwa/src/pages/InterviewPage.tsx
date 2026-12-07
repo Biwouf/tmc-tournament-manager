@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { RequireAuth } from '../components/AuthGuards';
+import InterviewReadView from '../components/interviews/InterviewReadView';
 import { LoadError } from '../components/layout/LoadState';
+import { useAuth } from '../hooks/useAuth';
 import { uiMessage } from '../lib/uiMessage';
 import {
   InterviewError,
@@ -11,6 +14,7 @@ import {
   prepareQuestions,
   readDraft,
   readInterview,
+  readPublicInterview,
   writeDraft,
   type Interview,
 } from '../lib/interviews';
@@ -19,8 +23,54 @@ import '../components/interviews/interviews.css';
 
 const MAX = 1000;
 
-/** Zone mixte : le joueur répond aux questions du journaliste après son match. */
+/**
+ * /interviews/:id. Publiée : page de lecture, pour tout le monde (joueur mineur : membres du club
+ * seulement, sinon écran « réservée »). Sinon : écran de réponse du joueur, connexion exigée.
+ */
 export default function InterviewPage() {
+  const { id } = useParams<{ id: string }>();
+  const { user, loading } = useAuth();
+  const userId = user?.id ?? null;
+  // Le résultat dépend de qui lit (mineurs, photos, retrait) : la clé porte l'utilisateur.
+  const published = useQuery({
+    queryKey: ['interview-public', id, userId],
+    queryFn: () => readPublicInterview(id!),
+    enabled: !!id && !loading,
+  });
+  if (loading || published.isPending) return <p className="interview-page" role="status">Chargement de l’interview…</p>;
+  if (published.isError)
+    return <LoadError title="Impossible de charger l’interview" onRetry={() => void published.refetch()} retrying={published.isFetching} />;
+  const data = published.data;
+  if (data && 'restricted' in data) return <RestrictedNotice signedIn={!!userId} />;
+  if (data) return <InterviewReadView interview={data} />;
+  return <RequireAuth><PlayerInterview /></RequireAuth>;
+}
+
+function RestrictedNotice({ signedIn }: { signedIn: boolean }) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  return (
+    <div className="interview-page">
+      <div className="interview-state">
+        <h2>Interview réservée aux membres du club</h2>
+        <p>
+          {signedIn
+            ? 'Elle est visible par les membres du club seulement.'
+            : 'Connecte-toi avec ton compte du club pour la lire.'}
+        </p>
+        {!signedIn && (
+          <button type="button" className="booking-button primary booking-wide"
+            onClick={() => navigate('/login', { state: { from: location.pathname } })}>
+            Se connecter
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Zone mixte : le joueur répond aux questions du journaliste après son match. */
+function PlayerInterview() {
   const { id } = useParams<{ id: string }>();
   const queryClient = useQueryClient();
   const interview = useQuery({
@@ -75,9 +125,7 @@ export default function InterviewPage() {
       )}
       {data.status === 'ready' && <AnswerForm interview={data} />}
       {data.status === 'published' && (
-        <Notice title="Ton interview est publiée">
-          Elle apparaît dans le récap du match. <Link to={`/matches/${data.live_match_id}`}>Voir le live →</Link>
-        </Notice>
+        <Notice title="Interview indisponible">Cette interview n’est pas lisible pour l’instant.</Notice>
       )}
       {data.status === 'declined' && <Notice title="Pas de commentaire">Tu as choisi de ne pas répondre à cette interview.</Notice>}
       {data.status === 'expired' && <Notice title="Interview expirée">Le délai de 48 heures pour répondre est passé.</Notice>}
@@ -101,6 +149,9 @@ function AnswerForm({ interview }: { interview: Interview }) {
   const [confirmDecline, setConfirmDecline] = useState(false);
   const refresh = () => {
     writeDraft(interview.id, null);
+    // Publiée : la page passe d'elle-même en lecture (interview_public_get).
+    void queryClient.invalidateQueries({ queryKey: ['interview-public', interview.id] });
+    void queryClient.invalidateQueries({ queryKey: ['club-feed'] });
     void queryClient.invalidateQueries({ queryKey: ['interview', interview.id] });
     void queryClient.invalidateQueries({ queryKey: ['interviews-pending'] });
   };
