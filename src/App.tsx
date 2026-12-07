@@ -29,6 +29,7 @@ import SiteGroupPage from './pages/SiteGroupPage';
 import SiteVerificationPage from './pages/SiteVerificationPage';
 import SocialAccountsPage from './pages/SocialAccountsPage';
 import ContactMessagesPage from './pages/ContactMessagesPage';
+import AudiencePage from './pages/AudiencePage';
 import AcceptInvitePage from './pages/AcceptInvitePage';
 import SuperAdminPage from './pages/SuperAdminPage';
 import FirstStepsGate from './components/firstSteps/FirstStepsGate';
@@ -205,6 +206,7 @@ function GuardedRoutes({ user }: { user: User | null }) {
           <Route path="/admin/site/verification" element={auth(adminOnly(<SiteVerificationPage />))} />
           <Route path="/admin/social" element={auth(adminOnly(<SocialAccountsPage />))} />
           <Route path="/admin/messages" element={auth(adminOnly(<ContactMessagesPage />))} />
+          <Route path="/admin/audience" element={auth(adminOnly(<AudiencePage />))} />
           {/* PR5-bis — l'écran Membres absorbe l'ancienne page d'invitation ; l'URL est
               documentée dans le README et peut traîner dans un favori. */}
           <Route path="/admin/invite" element={<Navigate to="/admin/members" replace />} />

@@ -65,7 +65,10 @@ export const NAV_GROUPS: readonly NavGroup[] = [
   },
   {
     label: 'Club',
-    items: [{ to: '/admin/social', label: 'Réseaux sociaux', roles: ADMIN }],
+    items: [
+      { to: '/admin/social', label: 'Réseaux sociaux', roles: ADMIN },
+      { to: '/admin/audience', label: "Audience de l'app", roles: ADMIN },
+    ],
   },
 ];
 

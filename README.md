@@ -5,7 +5,7 @@ Application web pour organiser des tournois de tennis multi-chances (TMCs) et g�
 ## Fonctionnalités
 
 ### Navigation du back office
-- Barre latérale sur ordinateur (dès 1024 px), menu en tiroir sur téléphone et tablette : Accueil, Adhérents, Cours, Rencontres, Live score, Tournois TMC, Actus, Événements, Visuels, Messages, Accueil du site, Tarifs, Partenaires, Site et identité (groupe « Site vitrine »), Réseaux sociaux (selon le rôle ; un membre ne voit qu'Accueil et Live score)
+- Barre latérale sur ordinateur (dès 1024 px), menu en tiroir sur téléphone et tablette : Accueil, Adhérents, Cours, Rencontres, Live score, Tournois TMC, Actus, Événements, Visuels, Messages, Accueil du site, Tarifs, Partenaires, Site et identité (groupe « Site vitrine »), Réseaux sociaux, Audience de l'app (selon le rôle ; un membre ne voit qu'Accueil et Live score)
 - Sur ordinateur, « Replier le menu » masque la barre pour gagner de la place ; le bouton ☰ la fait revenir (choix gardé par le navigateur)
 - En bas de la barre, le menu du compte (prénom et rôle) : « Mon mot de passe » et « Se déconnecter »
 - Chaque page a le même en-tête : titre, fil d'Ariane sur les sous-pages (ex. « Événements › Soirée › Inscrits »), onglets Cours / Types de cours et Calendrier / Saisons et équipes
@@ -271,6 +271,11 @@ Après les premiers pas, le tableau de bord d'un club créé par inscription mon
 - Le token est **vérifié auprès de Facebook avant d'être enregistré**. Un token invalide, expiré, ou qui est en réalité un token *utilisateur* et non un token de *Page*, est refusé en le disant — et ne remplace pas une connexion qui fonctionnait.
 - Le token **n'est jamais réaffiché** ensuite, ni renvoyé au navigateur : l'écran montre la page connectée et l'échéance du token, pas le secret. Pour le renouveler, on en colle un nouveau.
 - **Tant qu'aucune page n'est connectée**, l'option « Publier aussi sur Facebook » d'une actu échoue avec un message qui renvoie ici. L'option reste proposée aux gestionnaires : eux publient les actus, mais ne voient pas les identifiants.
+
+### Audience de l'app
+- Écran **Audience de l'app** (`/admin/audience`, administrateurs) : pour chacun des 30 derniers jours, le nombre de **membres connectés** (un membre sur deux appareils compte une fois) et de **visiteurs non connectés** (un par appareil), plus le nombre de membres venus sur la période
+- Contrairement à Vercel Web Analytics, un téléphone qui passe du Wi-Fi à la 4G ne compte pas deux fois. Seule l'application (PWA) est mesurée ici ; le site vitrine reste suivi par Vercel
+- Aucun cookie ni consentement : un identifiant aléatoire par appareil, renouvelé après 13 mois, sert uniquement à ces statistiques
 
 ### Console plateforme (super-admin)
 Réservée au **super-admin** de la plateforme, sur `/super-admin` (carte *Plateforme › Console plateforme* du dashboard). Invisible et inaccessible pour un administrateur de club.

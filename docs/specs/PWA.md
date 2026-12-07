@@ -590,3 +590,13 @@ L'onglet Live conserve les matchs terminés pendant trois jours après `finished
 Les matchs en attente/en cours et ceux sans date de fin restent visibles. Le filtre est
 appliqué dans la requête Supabase ; il remplace la restriction à `match_date >= aujourd'hui`.
 Les données restent en base. Voir la règle commune BO/PWA dans `LIVE_SCORE.md`.
+
+## Audience — décembre 2026
+
+`AppShell` appelle `recordVisit` (`lib/visits.ts`) au lancement, au changement de session et au
+retour au premier plan. La RPC `pwa_visit_record` garde une ligne par club, jour (Paris) et
+appareil, rattachée au membre s'il est connecté ce jour-là. Un appel par jour et par état de
+session au plus (marqueur `pwa-visit-sent`). L'identifiant d'appareil est aléatoire, renouvelé
+après 13 mois, et ne sert qu'à ce comptage (mesure d'audience exemptée de consentement).
+Lecture côté BO : écran `/admin/audience` (RPC `pwa_audience`, admins). Vercel Web Analytics
+reste injecté, il ne mesure plus que la tendance.
