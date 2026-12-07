@@ -18,12 +18,14 @@ async function setup() {
     CREATE TABLE actus(id uuid PRIMARY KEY,club_id uuid NOT NULL,titre text NOT NULL,published boolean NOT NULL DEFAULT false);
     CREATE FUNCTION set_updated_at() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW.updated_at=now(); RETURN NEW; END $$;
     CREATE FUNCTION can_manage_club_content(cid uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER AS $$ SELECT EXISTS(SELECT 1 FROM club_members WHERE club_id=cid AND user_id=auth.uid() AND role IN ('admin','manager')) $$;
-    CREATE TABLE team_competitions(id uuid PRIMARY KEY,nom text);
+    CREATE TABLE team_competitions(id uuid PRIMARY KEY,nom text,format text);
     CREATE TABLE team_equipes(id uuid PRIMARY KEY,competition_id uuid,numero int);
     CREATE TABLE team_etapes(id uuid PRIMARY KEY,equipe_id uuid);
     CREATE TABLE team_rencontres(id uuid PRIMARY KEY,club_id uuid,etape_id uuid,club_adverse text,date_heure timestamptz,score_club int,score_adverse int);
     CREATE TABLE team_match_lines(id uuid PRIMARY KEY,club_id uuid,rencontre_id uuid,match_type text,joueurs_club jsonb,joueurs_adverse jsonb,
-      live_match_id uuid,score text,gagnant text,result_kind text);`);
+      live_match_id uuid,score text,gagnant text,result_kind text,confirmed_at timestamptz);
+    CREATE FUNCTION team_format_spec(p_format text) RETURNS integer[] LANGUAGE sql IMMUTABLE AS $$
+      SELECT CASE p_format WHEN '3S1D2' THEN ARRAY[3,1,2] WHEN '3S1D' THEN ARRAY[3,1,1] END $$;`);
   await db.exec((await migration('20260423_live_matches')).replace('ALTER PUBLICATION supabase_realtime ADD TABLE live_matches;', ''));
   await db.exec(`ALTER TABLE live_matches ADD COLUMN club_id uuid NOT NULL DEFAULT '${C1}', ADD COLUMN court text,
       ADD COLUMN started_at timestamptz,ADD COLUMN retired_player live_match_winner,ADD COLUMN first_server live_match_winner,
@@ -84,6 +86,7 @@ test('live interviews: member resolution, requests, push, generation, answers, z
     await db.exec(interviewsMigration);
     await db.exec(await migration('2026112101_interview_push_channel'));
     await db.exec(await migration('2026120101_interview_my_list'));
+    await db.exec(await migration('2026120701_interview_team_context'));
     assert.deepEqual((await db.query(`SELECT side,member_id FROM live_match_members WHERE live_match_id='${old}'`)).rows,
       [{ side: 'j1', member_id: id(103) }], 'backfill');
     assert.equal((await db.query('SELECT count(*)::int n FROM live_interviews')).rows[0].n, 0, 'no request for past matches');
@@ -141,6 +144,20 @@ test('live interviews: member resolution, requests, push, generation, answers, z
     assert.deepEqual((await db.query(`SELECT member_id FROM live_interviews WHERE live_match_id='${team}'`)).rows, [{ member_id: id(105) }]);
     assert.equal((await db.query(`SELECT count(*)::int n FROM content_push_deliveries d JOIN course_push_subscriptions s
       ON s.id=d.subscription_id WHERE s.user_id='${id(105)}'`)).rows[0].n, 0, 'Interviews turned off: interview created, no push');
+
+    // Faits de la rencontre : score au moment où la ligne a été confirmée, pas le score final.
+    // 3 simples + 1 double à 2 points : la ligne 61 (club) avant, la 62 (ce match), la 63 (double) après.
+    await db.exec(`INSERT INTO team_competitions VALUES('${id(70)}','Thénégal','3S1D2');
+      INSERT INTO team_equipes VALUES('${id(71)}','${id(70)}',1); INSERT INTO team_etapes VALUES('${id(72)}','${id(71)}');
+      UPDATE team_rencontres SET etape_id='${id(72)}',score_club=4,score_adverse=1 WHERE id='${id(60)}';
+      UPDATE team_match_lines SET confirmed_at=now()-interval '2 hours' WHERE id='${id(61)}';
+      UPDATE team_match_lines SET gagnant='club',confirmed_at=now()-interval '1 hour' WHERE id='${id(62)}';
+      UPDATE live_matches SET team_rencontre_id='${id(60)}' WHERE id='${team}';
+      INSERT INTO team_match_lines VALUES('${id(63)}','${C1}','${id(60)}','double','[]','[]',null,'6-1 6-1','club','normal',now());`);
+    const iTeam = (await db.query(`SELECT id FROM live_interviews WHERE live_match_id='${team}'`)).rows[0].id;
+    const teamFacts = (await as(105, 'SELECT interview_gen_begin($1,200) r', [iTeam]))[0].r.facts.team;
+    assert.deepEqual(teamFacts, { club_adverse: 'TC Voisin', competition: 'Thénégal', equipe: 1, points_total: 5,
+      matchs_avant: 1, club_avant: 1, adverse_avant: 0, ligne_gagnant: 'club', ligne_points: 1 });
 
     // Une panne du push ne bloque jamais la fin du match.
     await db.exec(`CREATE OR REPLACE FUNCTION live_push_kick() RETURNS void LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'boom'; END $$`);

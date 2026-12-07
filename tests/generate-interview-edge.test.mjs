@@ -33,7 +33,8 @@ function raw() {
     },
     recap: { messages: 4, photos: 2, reactions: 9, viewers: 12, score: [{ set1_j1: 7, set1_j2: 6, set2_j1: 0, set2_j2: 0, at: '2026-11-19T10:00:00Z' }, ...snapshots] },
     event: null,
-    team: { club_adverse: 'TC Voisin', score_club: 3, score_adverse: 1, competition: 'Interclubs', equipe: 2 },
+    team: { club_adverse: 'TC Voisin', competition: 'Interclubs', equipe: 2,
+      points_total: 5, matchs_avant: 2, club_avant: 1, adverse_avant: 1, ligne_gagnant: 'club', ligne_points: 1 },
     history: [
       live('j1', '2026-11-10T12:00:00Z', P('Élodie', 'Dupré'), P('Zoé', 'Faure'), [[6, 1], [6, 1]], 'j1'),
       live('j2', '2026-11-01T12:00:00Z', P('alex', 'MARTIN'), P('Élodie', 'Dupré'), [[6, 2], [6, 2]], 'j1'),
@@ -51,14 +52,15 @@ test('interview facts: player point of view, highlight, history, continuity, fir
   const f = buildInterviewFacts(raw());
   assert.equal(f.joueur, 'Élodie');
   assert.equal(f.match.resultat, 'victoire');
-  assert.deepEqual(f.match.score, ['6-7 (5)', '6-3', '6-3'], 'sets read from the j2 side');
+  assert.deepEqual(f.match.score, ['6-7 (tie-break perdu 5-7)', '6-3', '6-3'], 'sets read from the j2 side');
   assert.equal(f.match.perf, true, 'win against a better ranked opponent');
   assert.equal(f.match.duree_minutes, 120);
   assert.match(f.match.moment_fort, /Mené 0–3, Élodie retourne la situation/);
   assert.ok(f.match.breaks.pour >= 1);
   assert.deepEqual(f.match.adversaires, [{ prenom: 'Alex', classement: '15/2' }]);
   assert.equal(f.cadre.adversaire, 'TC Voisin');
-  assert.equal(f.cadre.score_rencontre, '3-1');
+  assert.deepEqual(f.cadre.au_moment_du_match, { premier_match_termine: false, score_avant_ce_match: '1-1',
+    score_apres_ce_match: '2-1', points_en_jeu: 5, enjeu: 'la rencontre n’est pas encore jouée après ce match : ce point ne la décide pas' });
   assert.deepEqual(f.ambiance, { spectateurs: 12, messages: 4, photos: 2, reactions: 9 });
   assert.deepEqual(f.historique.map((h) => h.resultat), ['victoire', 'victoire', 'défaite']);
   assert.deepEqual(f.historique[1].contre, ['Paul'], 'Ten’Up surname removed');
@@ -67,6 +69,40 @@ test('interview facts: player point of view, highlight, history, continuity, fir
   assert.deepEqual(f.interviews_precedentes, [{ date: '10 novembre', contre: 'Zoé', echanges: [{ question: 'Ton secret ?', reponse: 'Le service.' }] }]);
   const serialized = JSON.stringify(f);
   for (const surname of ['Martin', 'MARTIN', 'Dupré', 'Faure', 'PIERRE']) assert.ok(!serialized.includes(surname), `${surname} never leaves`);
+});
+
+test('interview facts: team encounter seen when the match ended, not its final score', () => {
+  const ctx = (team) => buildInterviewFacts({ ...raw(), team: { club_adverse: 'TC Voisin', competition: 'C', equipe: 1, ...team } })
+    .cadre.au_moment_du_match;
+  // Premier match terminé d'une rencontre 3 simples + 1 double à 2 points, gagnée 5-0 ensuite.
+  assert.deepEqual(ctx({ points_total: 5, matchs_avant: 0, club_avant: 0, adverse_avant: 0, ligne_gagnant: 'club', ligne_points: 1 }),
+    { premier_match_termine: true, score_avant_ce_match: '0-0', score_apres_ce_match: '1-0', points_en_jeu: 5,
+      enjeu: 'la rencontre n’est pas encore jouée après ce match : ce point ne la décide pas' });
+  assert.equal(ctx({ points_total: 5, matchs_avant: 2, club_avant: 2, adverse_avant: 0, ligne_gagnant: 'club', ligne_points: 1 }).enjeu,
+    'ce match apporte le point qui fait gagner la rencontre au club');
+  assert.equal(ctx({ points_total: 5, matchs_avant: 3, club_avant: 3, adverse_avant: 0, ligne_gagnant: 'club', ligne_points: 2 }).enjeu,
+    'la rencontre était déjà gagnée par le club avant ce match');
+  assert.equal(ctx({ points_total: 4, matchs_avant: 2, club_avant: 0, adverse_avant: 2, ligne_gagnant: 'adverse', ligne_points: 1 }).enjeu,
+    'ce match scelle la défaite du club dans la rencontre');
+  assert.equal(ctx({ points_total: 4, matchs_avant: 3, club_avant: 2, adverse_avant: 1, ligne_gagnant: 'adverse', ligne_points: 1 }).enjeu,
+    'ce match fixe le match nul de la rencontre');
+  assert.equal(ctx({ points_total: null, matchs_avant: 0, club_avant: 0, adverse_avant: 0, ligne_gagnant: 'club', ligne_points: 1 }).enjeu, null,
+    'unknown format: no stake');
+  assert.equal(ctx({}), null, 'old facts without the context');
+});
+
+test('interview facts: tie-break lost 3-7 is never read as led 7-3', () => {
+  const r = raw();
+  const f = buildInterviewFacts({ ...r, side: 'j1', player: { prenom: 'Maxime', nom: 'TM' }, recap: null,
+    match: { ...r.match, ...live('j1', '2026-12-06T14:12:00Z', P('Maxime', 'TM'), P('Guillaume', 'X'), [[6, 7, 3, 7], [4, 6]], 'j2'),
+      court: null, started_at: '2026-12-06T13:43:00Z', set1_ended_at: null, set2_ended_at: null } });
+  assert.deepEqual(f.match.score, ['6-7 (tie-break perdu 3-7)', '4-6']);
+  assert.equal(f.match.moment_fort, 'Tie-break du set 1 perdu 3-7 par Maxime');
+  const won = buildInterviewFacts({ ...r, side: 'j2', recap: null,
+    match: { ...r.match, ...live('j2', '2026-12-06T14:12:00Z', P('Maxime', 'TM'), P('Guillaume', 'X'), [[6, 7, 3, 7], [4, 6]], 'j2'),
+      court: null, started_at: '2026-12-06T13:43:00Z', set1_ended_at: null, set2_ended_at: null } });
+  assert.deepEqual(won.match.score, ['7-6 (tie-break gagné 7-3)', '6-4']);
+  assert.equal(won.match.moment_fort, 'Tie-break du set 1 gagné 7-3 par Guillaume');
 });
 
 test('generate-interview: rights and quota before Claude, questions saved by the service role', async () => {

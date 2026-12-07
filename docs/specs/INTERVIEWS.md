@@ -1,7 +1,7 @@
 # Spec — Interview d'après-match
 
 > Statut : implémenté (MVP), migration `2026112010_live_interviews.sql`
-> Dernière mise à jour : 2026-11-20
+> Dernière mise à jour : 2026-12-07
 > Brief : `docs/briefs/interview-apres-match.md`
 
 ---
@@ -187,10 +187,19 @@ identifiant.
 
 1. **Le match** : vainqueur ou perdant, score par set du point de vue du joueur, abandon (de qui),
    durée de jeu et des sets, tie-breaks, moment fort (remontée, premier set perdu puis gagné,
-   série d'au moins 4 jeux), breaks si le premier serveur est connu.
+   série d'au moins 4 jeux), breaks si le premier serveur est connu. Le tie-break est écrit en
+   toutes lettres avec son gagnant (« 6-7 (tie-break perdu 3-7) », « super tie-break gagné
+   10-8 »), y compris dans le moment fort : la notation « 6-7 (3) » a été lue « mené 7-3 » par le
+   modèle (06/12/2026).
 2. **Le contexte** : simple ou double (partenaire), tournoi (`event_id`) ou rencontre par équipes
-   (équipe, compétition, adversaire, score de la rencontre), classements des deux côtés (une
-   victoire contre mieux classé est une « perf »).
+   (équipe, compétition, adversaire), classements des deux côtés (une victoire contre mieux classé
+   est une « perf »). Rencontre par équipes (`au_moment_du_match`, migration
+   `2026120701_interview_team_context.sql`) : score de la rencontre **avant et après ce match**,
+   calculé sur les lignes confirmées avant la sienne (`confirmed_at`, points du double pondérés
+   comme `refresh_team_result`), premier match terminé ou non, et **enjeu** : point de la
+   victoire, défaite scellée, nul, rencontre déjà jouée, ou « ce point ne la décide pas ». Jamais
+   le score final de la rencontre, lu à l'ouverture de l'interview : il a fait parler de « point
+   décisif » au premier match terminé d'une rencontre gagnée 5-0 (06/12/2026).
 3. **L'ambiance** : spectateurs (au-delà de 10), nombre de publications et de photos.
 4. **L'historique** (par `member_id`) : 5 derniers résultats (lives et lignes de rencontres par
    équipes), série en cours, matchs précédents contre le même adversaire (même clé de nom).
@@ -209,6 +218,8 @@ identifiant.
   pas de question sur sa blessure.
 - Ne jamais inventer un fait absent des données ; ne pas citer de nom d'adversaire absent des
   faits.
+- Ne lire le gagnant d'un tie-break que là où il est écrit ; ne parler de point décisif ou du
+  résultat de la rencontre que si `enjeu` le dit.
 
 ## 4. Écran de réponse — PWA `/interviews/:id`
 
