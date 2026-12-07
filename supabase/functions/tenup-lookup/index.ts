@@ -22,12 +22,20 @@
 // Turnstile récente), compte du cache (24 h), sinon limite par IP puis worker `kind: 'club'`. Le
 // worker ne lit qu'une page à la fois : occupé, lent ou en erreur → `{ teams: null }` (la ligne
 // n'apparaît pas), jamais d'erreur bloquante.
+//
+// Recherche par ville (07/12/2026, le visiteur n'a plus à aller chercher le lien sur Ten'Up) :
+//   - POST { cities: "<texte>" } → villes proposées par l'autocomplétion publique de Ten'Up (JSON,
+//     sans Queue-it ni Chromium) : ni Turnstile ni décompte, 8 villes au plus, `{ cities: [] }` en cas de doute ;
+//   - POST { search: { lat, lng }, turnstile_token } → Turnstile, limite par IP, worker
+//     `kind: 'club-search'` (clubs à 15 km, attente de tour comme l'identité) → `{ clubs }`. Le
+//     visiteur choisit ensuite son club : lecture ordinaire ci-dessus avec `/club/<id>`.
 // Aucune donnée personnelle (ni téléphone, ni e-mail, ni bureau) n'est gardée ni renvoyée.
 // Rien n'est journalisé de l'IP, du lien ni du contenu lu.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { isTenupImageUrl, normalizeTenupClubProfileUrl, tenupClubIdOf, validateTenupClubProfile } from '../../../shared/tenupSite.mjs';
 import { LOGO_VARIANTS, validateLogoResult } from '../../../shared/tenupLogo.mjs';
 import { validateTenupClub } from '../../../shared/tenupClub.mjs';
+import { cityQuery, clubSearchUrl, parseTenupCities, validateTenupClubSearch } from '../../../shared/tenupClubSearch.mjs';
 import { signLookupToken, validLookupSecret, verifyLookupToken } from '../_shared/lookup-token.ts';
 import { clientIp } from '../_shared/client-ip.ts';
 
@@ -177,6 +185,62 @@ async function teamsCount(admin: Admin, req: Request, secret: string, token: unk
   return json(200, { ok: true, teams, championships, cached: false });
 }
 
+/** Recherche par ville, étape 1 : villes proposées. Jamais d'erreur : `[]` si Ten'Up ne suit pas. */
+async function citySuggestions(raw: unknown): Promise<Response> {
+  const q = cityQuery(raw);
+  if (!q) return json(200, { ok: true, cities: [] });
+  try {
+    const response = await fetch(`https://tenup.fft.fr/api/back/public/v1/autocompletion/villes?recherche=${encodeURIComponent(q)}&onlyArrondissements=true`, {
+      redirect: 'error', signal: AbortSignal.timeout(4_000), headers: { Accept: 'application/json' },
+    });
+    if (!response.ok) return json(200, { ok: true, cities: [] });
+    const text = await response.text();
+    if (text.length > 100_000) return json(200, { ok: true, cities: [] });
+    return json(200, { ok: true, cities: parseTenupCities(JSON.parse(text)) });
+  } catch { return json(200, { ok: true, cities: [] }); }
+}
+
+async function turnstileOk(secret: string, token: unknown, ip: string): Promise<boolean | null> {
+  if (typeof token !== 'string' || !token || token.length > 2048) return false;
+  try {
+    const check = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+      method: 'POST', signal: AbortSignal.timeout(5000),
+      body: new URLSearchParams({ secret, response: token, ...(ip === 'unknown' ? {} : { remoteip: ip }) }),
+    });
+    const outcome = await check.json();
+    return check.ok && outcome?.success === true;
+  } catch { return null; }
+}
+
+/** Recherche par ville, étape 2 : clubs Ten'Up à 15 km de la ville choisie. */
+async function clubSearch(admin: Admin, req: Request, secret: string, position: unknown, token: unknown): Promise<Response> {
+  const url = clubSearchUrl(position);
+  if (!url) return json(400, { error: 'Ville invalide.', reason: 'bad_city' });
+  const ip = clientIp(req);
+  const human = await turnstileOk(secret, token, ip);
+  if (human === null) return json(503, FAILED);
+  if (!human) return json(403, { error: 'Vérification anti-robot échouée.', reason: 'turnstile' });
+  const { data: allowed, error: throttleError } = await admin.rpc('tenup_lookup_throttle', { p_ip: await sha256(ip) });
+  if (throttleError) return json(500, FAILED);
+  if (allowed !== true) return json(429, { error: 'Trop de recherches depuis votre connexion.', reason: 'throttled' });
+  const worker = workerFrom((key) => Deno.env.get(key));
+  if (!worker) return json(504, UNAVAILABLE);
+  try {
+    const deadline = Date.now() + WORKER_TIMEOUT_MS;
+    let response = await worker.call({ kind: 'club-search', url }, WORKER_TIMEOUT_MS);
+    while (response.status === 429 && Date.now() + BUSY_RETRY_MS < deadline) {
+      await response.body?.cancel();
+      await new Promise((resolve) => setTimeout(resolve, BUSY_RETRY_MS));
+      response = await worker.call({ kind: 'club-search', url }, Math.max(1, deadline - Date.now()));
+    }
+    if (!response.ok) return json(504, UNAVAILABLE);
+    const text = await response.text();
+    if (text.length > 200_000) return json(504, UNAVAILABLE);
+    const { clubs, truncated } = validateTenupClubSearch(JSON.parse(text));
+    return json(200, { ok: true, clubs, truncated });
+  } catch { return json(504, UNAVAILABLE); }
+}
+
 async function sha256(value: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
   return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -193,7 +257,7 @@ Deno.serve(async (req: Request) => {
 
   const raw = await req.text().catch(() => '');
   if (raw.length > 4096) return json(413, { error: 'Requête trop volumineuse.' });
-  let body: { url?: unknown; turnstile_token?: unknown; lookup_token?: unknown; teams?: unknown };
+  let body: { url?: unknown; turnstile_token?: unknown; lookup_token?: unknown; teams?: unknown; cities?: unknown; search?: unknown };
   try { body = JSON.parse(raw); } catch { return json(400, { error: 'Requête invalide.' }); }
 
   // P2 : nombre d'équipes, sur preuve d'une lecture récente (le jeton remplace Turnstile).
@@ -201,6 +265,14 @@ Deno.serve(async (req: Request) => {
     try {
       return await teamsCount(createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } }), req, lookupSecret, body.lookup_token);
     } catch { return json(200, { ok: true, teams: null }); }
+  }
+
+  // Recherche par ville : villes proposées, puis clubs autour de la ville choisie.
+  if (body && 'cities' in body) return await citySuggestions(body.cities);
+  if (body && 'search' in body) {
+    try {
+      return await clubSearch(createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } }), req, turnstileSecret, body.search, body.turnstile_token);
+    } catch { return json(500, FAILED); }
   }
 
   // 1. Lien (aucun appel externe pour un lien refusé).
@@ -212,14 +284,9 @@ Deno.serve(async (req: Request) => {
   const ip = clientIp(req); // `cf-connecting-ip` d'abord : réécrit par Cloudflare, non falsifiable
   const token = body?.turnstile_token;
   if (typeof token !== 'string' || !token || token.length > 2048) return json(403, { error: 'Vérification anti-robot requise.', reason: 'turnstile' });
-  try {
-    const check = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
-      method: 'POST', signal: AbortSignal.timeout(5000),
-      body: new URLSearchParams({ secret: turnstileSecret, response: token, ...(ip === 'unknown' ? {} : { remoteip: ip }) }),
-    });
-    const outcome = await check.json();
-    if (!check.ok || outcome?.success !== true) return json(403, { error: 'Vérification anti-robot échouée.', reason: 'turnstile' });
-  } catch { return json(503, FAILED); }
+  const human = await turnstileOk(turnstileSecret, token, ip);
+  if (human === null) return json(503, FAILED);
+  if (!human) return json(403, { error: 'Vérification anti-robot échouée.', reason: 'turnstile' });
 
   const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
   try {

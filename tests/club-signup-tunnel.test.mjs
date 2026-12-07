@@ -270,7 +270,10 @@ async function renderTunnel({ draft, rawDraft, mobile = false, turnstileToken = 
   await flush();
   const button = (name) => [...container.querySelectorAll('button, a')].find(b => b.textContent.replace(/ dans \d+\u00a0s$/, '') === name);
   const click = async (el) => { await act(async () => el.click()); await flush(); };
+  // 07/12/2026 : l'écran 01 s'ouvre sur la recherche par ville ; le lien est derrière un bouton.
+  const linkMode = async () => { const toggle = button('J’ai le lien Ten’Up de mon club'); if (toggle) await click(toggle); };
   const type = async (id, value, { paste = false } = {}) => {
+    if (id === 'fl-tenup-url' && !container.querySelector('#fl-tenup-url')) await linkMode();
     const input = container.querySelector(`#${id}`);
     const setter = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value').set;
     await act(async () => {
@@ -282,7 +285,7 @@ async function renderTunnel({ draft, rawDraft, mobile = false, turnstileToken = 
   /** Laisse passer les vérifications d'adresse (300 ms) et les réponses simulées. */
   const settle = async (ms = 350) => { await act(async () => { await new Promise(r => setTimeout(r, ms)); }); await flush(); await flush(); };
   const saved = () => dom.window.sessionStorage.getItem(lib.DRAFT_KEY);
-  return { dom, container, requests, teamsRequests, auth, rpcs, widgets, button, click, type, settle, saved, flush, act, unmount: () => act(async () => rootNode.unmount()) };
+  return { dom, container, requests, teamsRequests, auth, rpcs, widgets, button, click, type, linkMode, settle, saved, flush, act, unmount: () => act(async () => rootNode.unmount()) };
 }
 
 test('P0 étape 1 : ni champ Sport ni placeholder d’exemple, nom en casse réelle ; club-signup reçoit tennis', async () => {
@@ -559,6 +562,7 @@ test('P1 parcours Ten’Up complet : lien → carte préremplie → e-mail → c
     assert.match(text(), /Étape 1 sur 3/);
     assert.equal(t.container.querySelectorAll('.fl-bar span').length, 3);
     assert.match(text(), /Retrouvons votre club/);
+    await t.linkMode();
     const field = t.container.querySelector('#fl-tenup-url');
     assert.deepEqual(['type', 'inputmode', 'autocomplete', 'autocapitalize', 'spellcheck'].map(a => field.getAttribute(a)), ['url', 'url', 'off', 'none', 'false']);
     assert.equal(t.container.querySelectorAll('[placeholder]').length, 0);
@@ -641,6 +645,7 @@ test('P1 écran 01 : envoi vide ou mauvais lien → message sous le champ, focus
   const t = await renderTunnel({ turnstileToken: 'jeton', respond: network() });
   try {
     const submit = () => t.button('Trouver mon club');
+    await t.linkMode();
     assert.equal(submit().disabled, false);
     await t.click(submit());
     assert.equal(t.container.querySelector('#fl-tenup-error').textContent, 'Collez le lien de votre club.');
@@ -779,7 +784,8 @@ test('P1 écran 01b : club déjà sur feelike — pas de support, Se connecter, 
     assert.doesNotMatch(t.container.innerHTML, /mailto:|support/i, 'aucune adresse de support');
     await t.click(t.button('Ce n’est pas mon club'));
     assert.match(t.container.textContent, /Retrouvons votre club/);
-    assert.equal(t.container.querySelector('#fl-tenup-url').value, '', 'champ vidé');
+    assert.equal(t.container.querySelector('#fl-tenup-url'), null, 'champ vidé : retour à la recherche par ville');
+    assert.ok(t.button('J’ai le lien Ten’Up de mon club'));
   } finally { await t.unmount(); }
 });
 
@@ -797,7 +803,7 @@ test('P1 écran 02 : « Ce n’est pas le bon club » ; adresse courte prise →
     assert.equal(t.container.querySelector('[role="radio"][aria-checked="true"]').getAttribute('aria-label'), 'Rouge : #c8102e');
     await t.click(t.button('Ce n’est pas le bon club'));
     assert.match(t.container.textContent, /Retrouvons votre club/);
-    assert.equal(t.container.querySelector('#fl-tenup-url').value, '');
+    assert.equal(t.container.querySelector('#fl-tenup-url'), null, 'retour à la recherche par ville');
   } finally { await t.unmount(); }
 
   const full = await renderTunnel({ turnstileToken: 'jeton', respond: network(), available: () => false });
@@ -907,6 +913,7 @@ test('P1 mobile : bouton principal collé en bas dans le flux, pas de vignette j
   const t = await renderTunnel({ mobile: true, turnstileToken: 'jeton', respond: network() });
   try {
     assert.equal(t.container.querySelector('.fl-mini'), null, 'rien à montrer avant le club');
+    await t.linkMode();
     assert.ok(t.container.querySelector('.fl-sticky button[type="submit"]'));
     await t.type('fl-tenup-url', LINK);
     await t.click(t.button('Trouver mon club'));
@@ -914,6 +921,70 @@ test('P1 mobile : bouton principal collé en bas dans le flux, pas de vignette j
     assert.ok(t.container.textContent.includes('C’est bien votre club\u00a0?'));
     // Ses rencontres d'exemple passeraient pour le vrai calendrier du club.
     assert.equal(t.container.querySelector('.fl-mini'), null, 'pas de vignette sur la carte');
+  } finally { await t.unmount(); }
+});
+
+// ── Recherche par ville (07/12/2026) : plus besoin d'aller chercher le lien sur Ten'Up ─────────
+const CASTEL = { label: 'Castelsarrasin 82, Tarn-et-Garonne, Occitanie', city: 'Castelsarrasin', postal_code: '82100', lat: 44.048086, lng: 1.13193 };
+const AROUND = [
+  { tenup_club_id: '60820056', name: 'CASTELSARRASIN TENNIS CLUB', city: 'CASTELSARRASIN', distance_km: 2.2 },
+  { tenup_club_id: '60820110', name: 'MOISSAC TENNIS CLUB', city: 'MOISSAC', distance_km: 6.5 },
+];
+const byCity = ({ clubs = AROUND, search } = {}) => network({ lookup: (entry) => {
+  if ('cities' in entry.body) return json(200, { ok: true, cities: entry.body.cities.length >= 2 ? [CASTEL] : [] });
+  if ('search' in entry.body) return search ? search(entry) : json(200, { ok: true, clubs, truncated: false });
+  return json(200, MOISSAC);
+} });
+
+test('Recherche par ville : écran 01 par défaut, ville → clubs à 15 km → clic → la carte du club', async () => {
+  const t = await renderTunnel({ turnstileToken: 'jeton', respond: byCity() });
+  try {
+    assert.equal(t.container.querySelector('#fl-tenup-url'), null, 'plus de lien demandé d’emblée');
+    const input = t.container.querySelector('input[role="combobox"]');
+    assert.equal(document.querySelector(`label[for="${input.id}"]`).textContent, 'Ville ou code postal de votre club');
+    assert.equal(t.container.querySelector('.fl-sticky'), null, 'pas de bouton principal : le clic sur le club suffit');
+    assert.equal(t.widgets.length, 1, 'Turnstile de la recherche chargé seulement à la frappe');
+    await t.type(input.id, '82100');
+    await t.settle();
+    assert.deepEqual(t.requests.map((r) => r.body), [{ cities: '82100' }], 'villes proposées sans jeton');
+    assert.equal(t.widgets.length, 2);
+    const option = t.container.querySelector('[role="option"]');
+    assert.equal(option.textContent, CASTEL.label);
+    await t.act(async () => option.dispatchEvent(new t.dom.window.MouseEvent('mousedown', { bubbles: true })));
+    await t.settle();
+    const search = t.requests.find((r) => 'search' in r.body);
+    assert.deepEqual(search.body.search, { lat: 44.048086, lng: 1.13193 });
+    assert.match(search.body.turnstile_token, /^jeton-\d+$/);
+    assert.match(t.container.textContent, /2 clubs à 15 km de Castelsarrasin\. Choisissez le vôtre/);
+    const club = t.button('Moissac Tennis ClubMoissac · 6,5 km');
+    assert.ok(club, 'nom et ville mis en forme, distance en français');
+    await t.click(club);
+    await t.settle();
+    const lookup = t.requests.at(-1);
+    assert.equal(lookup.body.url, 'https://tenup.fft.fr/club/60820110');
+    assert.notEqual(lookup.body.turnstile_token, search.body.turnstile_token, 'un jeton neuf pour la lecture du club');
+    assert.ok(t.container.textContent.includes('C’est bien votre club\u00a0?'));
+  } finally { await t.unmount(); }
+});
+
+test('Recherche par ville : Ten’Up injoignable → message et Réessayer ; aucun club → ville voisine ; le lien reste possible', async () => {
+  let fail = true;
+  const t = await renderTunnel({ turnstileToken: 'jeton', respond: byCity({ search: () => (fail ? json(504, { reason: 'tenup_unavailable' }) : json(200, { ok: true, clubs: [], truncated: false })) }) });
+  try {
+    const input = t.container.querySelector('input[role="combobox"]');
+    await t.type(input.id, 'castel');
+    await t.settle();
+    await t.act(async () => t.container.querySelector('[role="option"]').dispatchEvent(new t.dom.window.MouseEvent('mousedown', { bubbles: true })));
+    await t.settle();
+    assert.match(t.container.querySelector('[role="alert"]').textContent, /Ten’Up ne répond pas pour le moment/);
+    fail = false;
+    await t.click(t.button('Réessayer'));
+    await t.settle();
+    assert.match(t.container.textContent, /Aucun club de tennis à 15 km de Castelsarrasin\. Essayez une ville voisine\./);
+    await t.click(t.button('J’ai le lien Ten’Up de mon club'));
+    assert.ok(t.container.querySelector('#fl-tenup-url'));
+    await t.click(t.button('Chercher plutôt par ville'));
+    assert.equal(t.container.querySelector('#fl-tenup-url'), null);
   } finally { await t.unmount(); }
 });
 

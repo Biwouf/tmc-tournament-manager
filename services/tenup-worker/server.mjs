@@ -8,16 +8,20 @@ import { poolDayButton, readTenupPool } from './read-pool.mjs';
 import { readTenupClubProfile } from './read-club-profile.mjs';
 import { readTenupFinal } from './read-final.mjs';
 import { extractTenupOpponentClubs } from './read-opponent-logos.mjs';
+import { extractTenupClubSearch } from './read-club-search.mjs';
 import { pimpLogoFromUrl, validLogoUrl } from './pimp-logo.mjs';
 export const validPoolUrl = value => typeof value === 'string' && /^https:\/\/tenup\.fft\.fr\/championnat\/\d+\?division=\d+&phase=\d+&poule=\d+$/.test(value);
 /** SaaS S8b — racine de la page du club ; `/equipe`, `/offres` et l'installation en sont dérivées. */
 export const validClubProfileUrl = value => typeof value === 'string' && /^https:\/\/tenup\.fft\.fr\/club\/\d+$/.test(value);
 export const validClubUrl = value => typeof value === 'string' && /^https:\/\/tenup\.fft\.fr\/club\/\d+\/competitions\/rencontres$/.test(value);
+/** Onboarding (07/12/2026) : clubs à 15 km d'une ville. Même règle que `shared/tenupClubSearch.mjs`. */
+export const validClubSearchUrl = value => typeof value === 'string' && /^https:\/\/tenup\.fft\.fr\/recherche\/clubs\/resultats\?lat=-?\d{1,2}(?:\.\d{1,6})?&lng=-?\d{1,3}(?:\.\d{1,6})?&distance=15&pratique=TENNIS$/.test(value);
 // `club-identity` (onboarding Ten'Up d'abord) : la seule page « Le club », budget de 8 s.
 // `final` : la phase finale (tableau) de la division d'une poule, lue depuis le lien de la poule.
 // `opponent-logos` : club Ten'Up et URL du logo de chaque équipe de la poule (rencontres par équipe).
-const KINDS = ['rencontre', 'competition', 'pool', 'final', 'club', 'club-profile', 'club-identity', 'opponent-logos'];
-const validKindUrl = (kind, url) => kind === 'pool' || kind === 'final' || kind === 'opponent-logos' ? validPoolUrl(url) : kind === 'competition' ? validCompetitionUrl(url) : kind === 'club' ? validClubUrl(url) : (kind === 'club-profile' || kind === 'club-identity') ? validClubProfileUrl(url) : validUrl(url);
+// `club-search` : clubs autour d'une ville (onboarding sans lien à coller), 4 pages au plus.
+const KINDS = ['rencontre', 'competition', 'pool', 'final', 'club', 'club-profile', 'club-identity', 'opponent-logos', 'club-search'];
+const validKindUrl = (kind, url) => kind === 'club-search' ? validClubSearchUrl(url) : kind === 'pool' || kind === 'final' || kind === 'opponent-logos' ? validPoolUrl(url) : kind === 'competition' ? validCompetitionUrl(url) : kind === 'club' ? validClubUrl(url) : (kind === 'club-profile' || kind === 'club-identity') ? validClubProfileUrl(url) : validUrl(url);
 /** Club inconnu de Ten'Up (404) ou page sans JSON-LD : « introuvable », pas « indisponible ». */
 const NOT_FOUND = /^HTTP 404$|^Club profile not found$/;
 export const validCompetitionUrl = value => typeof value === 'string' && /^https:\/\/tenup\.fft\.fr\/championnat\/[0-9]+$/.test(value);
@@ -148,6 +152,13 @@ export async function extract(url, launchOptions = {}, kind = 'rencontre') {
       if (page.url() !== url) throw new Error('Unexpected destination');
       const fetchText = "(path) => fetch(path, { credentials: 'same-origin', redirect: 'error', signal: AbortSignal.timeout(8000) }).then((r) => (r.ok ? r.text() : ''))";
       return await page.evaluate(`(${extractTenupOpponentClubs.toString()})(document, location.href, ${fetchText})`);
+    }
+    if (kind === 'club-search') {
+      // Rendue serveur : les cartes sont là au `domcontentloaded` ; pages suivantes par `fetch`.
+      await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30_000 });
+      if (page.url() !== url) throw new Error('Unexpected destination');
+      const fetchText = "(path) => fetch(path, { credentials: 'same-origin', redirect: 'error', signal: AbortSignal.timeout(8000) }).then((r) => (r.ok ? r.text() : ''))";
+      return await page.evaluate(`(${extractTenupClubSearch.toString()})(document, location.href, ${fetchText})`);
     }
     if (kind === 'final') {
       await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30_000 });

@@ -439,3 +439,71 @@ test('PR #277, M6: a busy worker (someone else’s optional teams read) makes th
   assert.deepEqual(await (await ask({ teams: true, lookup_token })).json(), { ok: true, teams: null });
   assert.equal(w.workerBodies.length, 1, 'no retry for the optional read');
 });
+
+// Recherche par ville (07/12/2026) : villes proposées sans Turnstile ni décompte, clubs autour par le worker.
+const CITIES = [{ libelle: 'Castelsarrasin 82, Tarn-et-Garonne, Occitanie', codePostal: '82100', codeInsee: '82033', latitude: 44.048086, longitude: 1.13193, ville: 'Castelsarrasin' }];
+const withCities = (w, answer) => {
+  const inner = globalThis.fetch;
+  globalThis.fetch = async (target, init) => {
+    const href = String(target);
+    if (href.startsWith('https://tenup.fft.fr/api/back/public/v1/autocompletion/villes?')) { w.calls.push(`cities:${new URL(href).searchParams.get('recherche')}`); return answer(); }
+    return inner(target, init);
+  };
+};
+
+test('city search: suggestions from Ten’Up, without Turnstile, throttle or worker; never an error', async () => {
+  const { w, ask } = await setup();
+  let answer = async () => Response.json(CITIES);
+  withCities(w, () => answer());
+  let res = await ask({ cities: '  82100 ', turnstile_token: undefined });
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { ok: true, cities: [{ label: 'Castelsarrasin 82, Tarn-et-Garonne, Occitanie', city: 'Castelsarrasin', postal_code: '82100', lat: 44.048086, lng: 1.13193 }] });
+  assert.deepEqual(w.calls, ['cities:82100']);
+  assert.deepEqual(await (await ask({ cities: 'x' })).json(), { ok: true, cities: [] }, 'too short: no call');
+  assert.deepEqual(w.calls, ['cities:82100']);
+  for (const fail of [async () => new Response('down', { status: 502 }), async () => { throw new Error('timeout'); }, async () => new Response('not json')]) {
+    answer = fail;
+    res = await ask({ cities: 'castel' });
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), { ok: true, cities: [] });
+  }
+});
+
+test('club search: Turnstile, IP limit, worker club-search at 15 km, list cleaned', async () => {
+  const { w, ask } = await setup();
+  w.worker = async () => Response.json({ clubs: [
+    { tenup_club_id: '60820056', name: 'CASTELSARRASIN TENNIS CLUB', city: 'CASTELSARRASIN', distance_km: 2.2 },
+    { tenup_club_id: '60L00310', name: 'COMITE' },
+  ], truncated: false });
+  for (const search of [{ lat: 'x', lng: 1 }, null, { lat: 44 }]) {
+    const res = await ask({ search });
+    assert.equal(res.status, 400); assert.equal((await res.json()).reason, 'bad_city');
+  }
+  assert.deepEqual(w.calls, [], 'a bad position makes no request');
+  w.turnstile = false;
+  assert.equal((await ask({ search: { lat: 44.048086, lng: 1.13193 } })).status, 403);
+  w.turnstile = true;
+  w.calls.length = 0;
+  const res = await ask({ search: { lat: 44.048086, lng: 1.13193 } });
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { ok: true, clubs: [{ tenup_club_id: '60820056', name: 'CASTELSARRASIN TENNIS CLUB', city: 'CASTELSARRASIN', distance_km: 2.2 }], truncated: false });
+  assert.deepEqual(w.calls, ['turnstile', 'throttle', 'worker']);
+  assert.deepEqual(w.workerBodies, [{ kind: 'club-search', url: 'https://tenup.fft.fr/recherche/clubs/resultats?lat=44.048086&lng=1.13193&distance=15&pratique=TENNIS' }]);
+  w.worker = async () => Response.json({ error: 'down' }, { status: 502 });
+  assert.equal((await ask({ search: { lat: 44.048086, lng: 1.13193 } })).status, 504);
+  w.worker = async () => Response.json({ nope: true });
+  assert.equal((await ask({ search: { lat: 44.048086, lng: 1.13193 } })).status, 504);
+  w.attempts = w.limit;
+  const limited = await ask({ search: { lat: 44.048086, lng: 1.13193 } });
+  assert.equal(limited.status, 429); assert.equal((await limited.json()).reason, 'throttled');
+});
+
+test('club search: a busy worker is waited for, like the identity read', async () => {
+  const { w, ask } = await setup();
+  let busy = 1;
+  w.worker = async () => (busy-- > 0 ? Response.json({ error: 'busy' }, { status: 429 }) : Response.json({ clubs: [], truncated: false }));
+  const res = await ask({ search: { lat: 43.604, lng: 1.444 } });
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { ok: true, clubs: [], truncated: false });
+  assert.equal(w.workerBodies.length, 2);
+});
