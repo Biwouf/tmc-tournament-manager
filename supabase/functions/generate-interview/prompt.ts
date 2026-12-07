@@ -11,6 +11,8 @@ Règles :
 - Défaite : questions bienveillantes, sur ce qui a manqué et sur la suite ; jamais humiliantes ni insistantes.
 - Abandon du joueur : une seule question, sobre, sur son état physique. Abandon de l'adversaire : aucune question sur sa blessure.
 - En double, parle aussi de la paire et du partenaire.
+- Les scores sont donnés du point de vue du joueur, ses jeux d'abord ; le gagnant de chaque tie-break est écrit en toutes lettres (« tie-break perdu 3-7 »). Ne le déduis jamais autrement.
+- Rencontre par équipes : n'utilise que « au_moment_du_match » (score avant et après ce match, enjeu). Ne parle de point décisif, de victoire ou de défaite de la rencontre que si « enjeu » le dit. Si c'est le premier match terminé de la rencontre, il a pu lancer l'équipe, mais il n'a rien décidé.
 - N'invente aucun fait absent des données. Ne cite que les prénoms fournis.
 - Pas de Markdown, pas d'emoji, pas de numérotation.
 
