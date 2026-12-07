@@ -45,12 +45,20 @@ export type RawInterviewFacts = {
     score: RecapSnapshot[];
   } | null;
   event: { titre: string } | null;
+  /** Rencontre par équipes, vue au moment où ce match s'est terminé (interview_gen_begin). */
   team: {
     club_adverse: string | null;
-    score_club: number | null;
-    score_adverse: number | null;
     competition: string | null;
     equipe: number | null;
+    /** Points de la rencontre (null : format inconnu). */
+    points_total?: number | null;
+    /** Lignes déjà terminées avant ce match, et leurs points. */
+    matchs_avant?: number;
+    club_avant?: number;
+    adverse_avant?: number;
+    /** Gagnant de la ligne de ce match et ses points (double pondéré). */
+    ligne_gagnant?: 'club' | 'adverse' | null;
+    ligne_points?: number;
   } | null;
   history: PastLive[];
   team_history: PastTeam[];
@@ -78,13 +86,51 @@ export function nameKey(p: Player) {
 }
 const opponentsKey = (list: Player[]) => list.map(nameKey).sort().join('|');
 
-/** Sets du point de vue de `team` : « 6-4 », « 7-6 (5) », super tie-break « 10-8 ». */
+const mineFirst = (pair: [number, number], team: Side): [number, number] =>
+  team === 'j1' ? pair : [pair[1], pair[0]];
+
+/**
+ * Sets du point de vue de `team`, ses jeux d'abord : « 6-4 », « 6-7 (tie-break perdu 3-7) »,
+ * « super tie-break gagné 10-8 ». Le tie-break est écrit en toutes lettres, avec son gagnant :
+ * la notation « 6-7 (3) » a été lue « mené 7-3 » par le modèle.
+ */
 function setScores(m: RecapMatch, team: Side) {
   return recapSets(m, []).map(s => {
-    const [a, b] = team === 'j1' ? s.score : [s.score[1], s.score[0]];
-    const tb = s.tiebreak ? Math.min(...s.tiebreak) : null;
-    return `${a}-${b}${tb !== null ? ` (${tb})` : ''}`;
+    const [a, b] = mineFirst(s.score, team);
+    if (s.superTiebreak) return `super tie-break ${a > b ? 'gagné' : 'perdu'} ${a}-${b}`;
+    if (!s.tiebreak) return `${a}-${b}`;
+    const [x, y] = mineFirst(s.tiebreak, team);
+    return `${a}-${b} (tie-break ${x > y ? 'gagné' : 'perdu'} ${x}-${y})`;
   });
+}
+
+/** Score de la rencontre avant et après ce match, et ce que ce match a changé. */
+function teamContext(t: NonNullable<RawInterviewFacts['team']>) {
+  if (t.club_avant === undefined || t.adverse_avant === undefined) return null;
+  const before: [number, number] = [t.club_avant, t.adverse_avant];
+  const pts = t.ligne_points ?? 1;
+  const after: [number, number] = [
+    before[0] + (t.ligne_gagnant === 'club' ? pts : 0),
+    before[1] + (t.ligne_gagnant === 'adverse' ? pts : 0),
+  ];
+  const total = t.points_total ?? null;
+  let enjeu: string | null = null;
+  if (total && t.ligne_gagnant) {
+    const half = total / 2;
+    if (before[0] > half) enjeu = 'la rencontre était déjà gagnée par le club avant ce match';
+    else if (before[1] > half) enjeu = 'la rencontre était déjà perdue par le club avant ce match';
+    else if (after[0] > half) enjeu = 'ce match apporte le point qui fait gagner la rencontre au club';
+    else if (after[1] > half) enjeu = 'ce match scelle la défaite du club dans la rencontre';
+    else if (after[0] + after[1] === total) enjeu = 'ce match fixe le match nul de la rencontre';
+    else enjeu = 'la rencontre n’est pas encore jouée après ce match : ce point ne la décide pas';
+  }
+  return {
+    premier_match_termine: t.matchs_avant === 0,
+    score_avant_ce_match: `${before[0]}-${before[1]}`,
+    score_apres_ce_match: `${after[0]}-${after[1]}`,
+    points_en_jeu: total,
+    enjeu,
+  };
 }
 
 function outcome(m: RecapMatch, team: Side) {
@@ -140,6 +186,14 @@ export function buildInterviewFacts(raw: RawInterviewFacts) {
   const sets = recapSets(m, snapshots);
   const nameOf = (side: Side) => (side === team ? prenom(me) : theirs.map(prenom).join(' et '));
   const highlight = matchHighlight(m, sets, nameOf);
+  // Le moment fort « tie-break » ne dit pas qui l'a gagné : réécrit du point de vue du joueur.
+  const tight = highlight?.kind === 'tiebreak' ? sets.find(s => s.tiebreak || s.superTiebreak) : null;
+  const momentFort = tight
+    ? (() => {
+        const [x, y] = mineFirst(tight.superTiebreak ? tight.score : tight.tiebreak!, team);
+        return `${tight.superTiebreak ? 'Super tie-break' : `Tie-break du set ${tight.set}`} ${x > y ? 'gagné' : 'perdu'} ${x}-${y} par ${prenom(me) || 'le joueur'}`;
+      })()
+    : highlight ? `${highlight.title} (${highlight.detail})` : null;
   const frames = replayFrames(m, snapshots);
   const breaks = m.first_server && frames.some(f => f.game)
     ? frames.reduce((acc, f) => {
@@ -177,7 +231,7 @@ export function buildInterviewFacts(raw: RawInterviewFacts) {
       score: setScores(m, team),
       perf,
       duree_minutes: minutes(m.started_at, m.finished_at),
-      moment_fort: highlight ? `${highlight.title} (${highlight.detail})` : null,
+      moment_fort: momentFort,
       breaks,
       court: m.court || null,
     },
@@ -187,8 +241,7 @@ export function buildInterviewFacts(raw: RawInterviewFacts) {
           competition: raw.team.competition,
           equipe: raw.team.equipe,
           adversaire: raw.team.club_adverse,
-          score_rencontre: raw.team.score_club !== null && raw.team.score_adverse !== null
-            ? `${raw.team.score_club}-${raw.team.score_adverse}` : null,
+          au_moment_du_match: teamContext(raw.team),
         }
       : raw.event ? { type: 'tournoi', nom: raw.event.titre } : null,
     ambiance: raw.recap
