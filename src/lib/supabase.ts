@@ -1,5 +1,6 @@
 import { trackPasswordRecovery } from './passwordRecovery';
 import { createClient } from '@supabase/supabase-js';
+import { signupConfig } from './clubSignup';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
@@ -18,3 +19,8 @@ if (import.meta.env.DEV && appEnv === 'production') {
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
 export const passwordRecovery = trackPasswordRecovery(supabase);
+
+/** Recherche du club Ten'Up par ville dans les premiers pas (07/12/2026) : Edge publique du tunnel
+ *  et clé Turnstile. Ici pour que les composants n'aient pas à lire `import.meta.env`. */
+export const tenupLookupEndpoint = `${supabaseUrl}/functions/v1/tenup-lookup`;
+export const turnstileSiteKey = signupConfig(import.meta.env).siteKey;

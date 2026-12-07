@@ -135,7 +135,11 @@ export function replayFrames(
   });
 }
 
-export type RecapHighlight = { title: string; detail: string };
+export type RecapHighlight = {
+  title: string;
+  detail: string;
+  kind: 'comeback' | 'first_set' | 'run' | 'tiebreak';
+};
 
 /** Le moment fort du match, ou null s'il n'y en a pas de remarquable. */
 export function matchHighlight(
@@ -166,6 +170,7 @@ export function matchHighlight(
       return {
         title: `Mené ${best.at[0]}–${best.at[1]}, ${name(side)} retourne la situation`,
         detail: `${label(best.set)} remporté ${final[0]}–${final[1]}`,
+        kind: 'comeback',
       };
     }
     const first = sets[0];
@@ -173,6 +178,7 @@ export function matchHighlight(
       return {
         title: `${name(winner)} s'impose après avoir perdu le premier set`,
         detail: `Premier set perdu ${winner === 'j1' ? first.score.join('–') : [...first.score].reverse().join('–')}`,
+        kind: 'first_set',
       };
   }
   let run: { side: Side; length: number; set: RecapSet } | null = null;
@@ -194,6 +200,7 @@ export function matchHighlight(
     return {
       title: `${run.length} jeux de suite pour ${name(run.side)}`,
       detail: label(run.set),
+      kind: 'run',
     };
   const tight = sets.find((s) => s.tiebreak || s.superTiebreak);
   if (tight) {
@@ -201,6 +208,7 @@ export function matchHighlight(
     return {
       title: tight.superTiebreak ? 'Tout s’est joué au super tie-break' : 'Un set arraché au tie-break',
       detail: `${label(tight)} · ${tight.superTiebreak ? '' : 'jeu décisif '}${Math.max(a, b)}–${Math.min(a, b)}`,
+      kind: 'tiebreak',
     };
   }
   return null;
