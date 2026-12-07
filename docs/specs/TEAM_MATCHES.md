@@ -1091,3 +1091,21 @@ le 8/10 ans Orange se joue en simple à 4 jeux (jeu décisif à 3/3) et en doubl
   « Jeux par set » des simples et des doubles. Les imports (poule, club, Synchroniser Ten'Up) les
   demandent seulement quand Ten'Up ne permet pas de les déduire.
 - Reste à faire (PR C) : la saisie point par point du Live (`liveScoreRules`) et les affichages.
+
+### Double non joué, rencontre déjà acquise (07/12/2026)
+
+Quand les simples ont déjà décidé la rencontre (ex. 3-0 en 3S1D), le double n'a plus d'enjeu et
+n'est souvent pas joué. Ten'Up ne le publie pas : la feuille ne contient que les simples.
+
+- Le double non joué **n'existe pas** dans l'app (aucune ligne) ; le score reste celui des simples.
+- Règle unique `team_rencontre_complete(rencontre, spec)` (migration `2026120810_double_non_joue`),
+  utilisée par la confirmation (`team_match_command('confirm')`) et la synchro Ten'Up :
+  chaque match présent a un résultat validé, **tous les simples** sont là, et l'écart acquis est
+  **strictement supérieur** aux points des doubles absents. Ex. 3-0 en 3S1D ou 3S1D2 : confirmable ;
+  2-1 : le double reste à jouer. Un simple ne peut jamais manquer.
+- Synchro : la feuille doit avoir tous les simples et au plus le nombre de doubles du format. Une
+  ligne de double saisie dans l'app pour une place absente de la feuille est supprimée ; si elle
+  porte un live, la synchro est refusée (« Vérifiez-le manuellement »).
+- PWA : le bouton « Vérifier et confirmer la rencontre » suit la même règle (`rencontreComplete`).
+- Visuels de fin de rencontre (BO et PWA) : une rencontre confirmée compte comme terminée, même si
+  tous les points du format ne sont pas attribués.
