@@ -4,6 +4,7 @@
 import { signupSlugProblem } from '../../shared/clubSlug.mjs';
 import { BRAND_FALLBACK } from '../../shared/brandTokens.mjs';
 import { normalizeTenupClubProfileUrl } from '../../shared/tenupSite.mjs';
+import type { TenupCity } from '../../shared/tenupClubSearch.mjs';
 import { LOGO_VARIANTS, type LogoChanges, type LogoSource, type LogoVariantName, type LogoVerdict } from '../../shared/tenupLogo.mjs';
 
 export { BRAND_FALLBACK };
@@ -449,14 +450,46 @@ export function loadDraft(storage: Pick<Storage, 'getItem'>): SignupDraft {
  * Arrivée depuis la landing (`/inscription?tenup=<lien>`, PR-L1) : le lien collé sur
  * www.feelike.pro (avec ou sans `https://`) devient la saisie de l'écran 01, et la recherche part
  * d'elle-même s'il est valide. Club déjà lu dans ce brouillon → la saisie en cours est gardée.
+ * Depuis le champ ville (08/12/2026) : un lien Ten'Up tapé dans `?ville=` vaut `?tenup=` ; une
+ * ville (`landingCity`) repart d'une saisie vide, la recherche se faisant à l'écran 01.
  */
 export function draftFromLanding(draft: SignupDraft, search: string): { draft: SignupDraft; autoFind: boolean } {
-  const raw = (new URLSearchParams(search).get('tenup') ?? '').trim().slice(0, 480);
-  if (!raw) return { draft, autoFind: false };
+  const params = new URLSearchParams(search);
+  const ville = (params.get('ville') ?? '').trim();
+  const raw = (params.get('tenup') || (TENUP_LINK.test(ville) ? ville : '')).trim().slice(0, 480);
+  if (!raw) return landingCity(search) ? { draft: emptyDraft(), autoFind: false } : { draft, autoFind: false };
   const link = /^tenup\.fft\.fr\//i.test(raw) ? `https://${raw}` : raw;
   const valid = findProblem(link) === null;
   if (valid && draft.mode === 'tenup' && draft.tenup && normalizeTenupClubProfileUrl(link) === `https://tenup.fft.fr/club/${draft.tenup.tenup_club_id}`) return { draft, autoFind: false };
   return { draft: { ...emptyDraft(), tenupUrl: link }, autoFind: valid };
+}
+
+const TENUP_LINK = /tenup\.fft\.fr/i;
+const LANDING_PARAMS = ['tenup', 'ville', 'commune', 'lat', 'lng'] as const;
+
+/** Paramètres de la landing, retirés de l'adresse une fois lus (un rechargement ne relance rien). */
+export const landingParams = (search: string) => LANDING_PARAMS.filter((name) => new URLSearchParams(search).has(name));
+
+export type LandingCity = { query: string; city: TenupCity | null };
+
+/**
+ * Ville choisie sur la landing (`?ville=<libellé>&commune=<ville>&lat=…&lng=…`, 08/12/2026) : la
+ * recherche des clubs part seule à l'écran 01. Sans coordonnées valides (saisie envoyée sans choisir,
+ * navigateur sans JavaScript), la saisie seule : les villes sont proposées.
+ */
+export function landingCity(search: string): LandingCity | null {
+  const params = new URLSearchParams(search);
+  const query = (params.get('ville') ?? '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  if (!query || TENUP_LINK.test(query)) return null;
+  const commune = (params.get('commune') ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  const coordinate = (name: string, max: number) => {
+    const raw = params.get(name);
+    const value = raw && /^-?\d{1,3}(\.\d{1,8})?$/.test(raw) ? Number(raw) : NaN;
+    return Number.isFinite(value) && Math.abs(value) <= max ? value : null;
+  };
+  const lat = coordinate('lat', 90), lng = coordinate('lng', 180);
+  const city = commune && lat !== null && lng !== null ? { label: query, city: commune, postal_code: '', lat, lng } : null;
+  return { query, city };
 }
 
 /** Écrit la saisie ; sans place pour les images, les écrit sans elles plutôt que rien. */

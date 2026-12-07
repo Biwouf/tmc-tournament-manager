@@ -23,6 +23,7 @@ const SITE_KEY = turnstileSiteKey;
 const SEARCH_UI: ClubSearchUi = {
   field: 'fs-group', label: 'fs-label', input: 'fs-input', small: 'fs-small', error: 'fs-error',
   list: 'fs-options', option: 'fs-option', optionMeta: 'fs-option-meta', link: 'fs-link',
+  status: 'fs-progress-line', spin: 'fs-spin',
 };
 
 // SaaS S6b — toutes les équipes du club depuis la page Ten'Up de ses rencontres : lecture de la
@@ -320,6 +321,12 @@ export default function ClubImport({ club, tenupClubId = null, autoRead = false,
           <ul className="fs-progress">{groups.flatMap((g) => g.teams).filter((t) => outcomes[t.key]).map(teamLine)}</ul>
         </details>
       </div>
+    )}
+
+    {/* 08/12/2026 : en liste, une ligne d'avancement pendant l'import (création des championnats comprise). */}
+    {phase === 'importing' && !ready && (
+      <p className="fs-progress-line" role="status"><span className="fs-spin" aria-hidden="true" />
+        Import des équipes · {settled} sur {total}. Ne fermez pas la page.</p>
     )}
 
     {(phase === 'importing' || phase === 'done') && (

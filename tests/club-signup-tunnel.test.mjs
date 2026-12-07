@@ -1172,6 +1172,33 @@ test('arrivée depuis la landing (?tenup=) : lien repris, recherche automatique 
   assert.equal(lib.draftFromLanding(read, '?tenup=https://tenup.fft.fr/club/12345678').autoFind, true, 'autre club');
 });
 
+test('arrivée depuis la landing (?ville=) : ville choisie → recherche des clubs, saisie seule → villes proposées', () => {
+  const empty = lib.emptyDraft();
+  const chosen = '?ville=Castelsarrasin+82%2C+Tarn-et-Garonne%2C+Occitanie&commune=Castelsarrasin&lat=44.048086&lng=1.13193&utm_source=landing&utm_content=hero';
+  assert.deepEqual(lib.landingCity(chosen), {
+    query: 'Castelsarrasin 82, Tarn-et-Garonne, Occitanie',
+    city: { label: 'Castelsarrasin 82, Tarn-et-Garonne, Occitanie', city: 'Castelsarrasin', postal_code: '', lat: 44.048086, lng: 1.13193 },
+  });
+  // Saisie envoyée sans choisir (ou sans JavaScript) : la saisie seule.
+  assert.deepEqual(lib.landingCity('?ville=82100'), { query: '82100', city: null });
+  // Coordonnées hors bornes ou bricolées : la saisie seule, jamais de recherche à l'aveugle.
+  assert.deepEqual(lib.landingCity('?ville=X&commune=X&lat=95&lng=1').city, null);
+  assert.deepEqual(lib.landingCity('?ville=X&commune=X&lat=1e3&lng=1').city, null);
+  assert.deepEqual(lib.landingCity('?ville=X&lat=44&lng=1').city, null, 'sans commune');
+  assert.equal(lib.landingCity(''), null);
+  assert.equal(lib.landingCity('?ville=%20'), null);
+  // Une ville repart d'une saisie vide (écran 01), même avec un brouillon avancé.
+  const advanced = { ...empty, mode: 'manual', step: 2, name: 'TC Ancien' };
+  assert.deepEqual(lib.draftFromLanding(advanced, chosen), { draft: empty, autoFind: false });
+  // Un lien Ten'Up tapé dans le champ ville (sans JavaScript) vaut `?tenup=`.
+  const link = 'https://tenup.fft.fr/club/60820110';
+  assert.equal(lib.landingCity('?ville=tenup.fft.fr/club/60820110'), null);
+  assert.deepEqual(lib.draftFromLanding(empty, '?ville=tenup.fft.fr/club/60820110'), { draft: { ...empty, tenupUrl: link }, autoFind: true });
+  // Paramètres retirés de l'adresse une fois lus ; les utm restent.
+  assert.deepEqual(lib.landingParams(chosen), ['ville', 'commune', 'lat', 'lng']);
+  assert.deepEqual(lib.landingParams('?tenup=x&utm_source=landing'), ['tenup']);
+});
+
 // ── Onboarding « Ten'Up d'abord », PR P2 : code à 6 chiffres dans l'onglet, ligne « équipes » ──
 const code = await import('../src/lib/emailCode.ts');
 

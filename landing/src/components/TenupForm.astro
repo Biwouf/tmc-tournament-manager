@@ -1,24 +1,36 @@
 ---
-// Champ « Lien Ten'Up » : formulaire GET vers le tunnel (`?tenup=`, sans JavaScript). Sans tunnel
-// configuré, l'appel d'essai habituel.
+// Champ « Ville ou code postal » (08/12/2026, avant : « Lien Ten'Up ») : formulaire GET vers le
+// tunnel. Sans JavaScript, `?ville=<saisie>` (le tunnel propose les villes). Avec, les villes de Ten'Up
+// s'affichent sous le champ (Edge publique `tenup-lookup`, `PUBLIC_TENUP_LOOKUP_URL`) et le choix
+// d'une ville ouvre le tunnel avec `ville`, `commune`, `lat`, `lng` : la recherche des clubs part seule.
+// Un lien Ten'Up collé part en `?tenup=`, comme avant. Sans tunnel configuré, l'appel d'essai habituel.
 import TrackedLink from './TrackedLink.astro';
-import { signupForm, trialCta } from '../config';
+import { signupForm, tenupLookupUrl, trialCta } from '../config';
 interface Props { placement: string; label: string; class?: string; light?: boolean }
 const { placement, label, class: className, light = false } = Astro.props;
 const cta = trialCta(label, placement);
+const listId = `tenup-cities-${placement}`;
 ---
 <div class:list={['tenup-box', { 'tenup-box--light': light }, className]} data-tenup-form>
   {signupForm ? (
-    <form class="tenup" action={signupForm} method="get" data-event="cta_tenup_submit">
+    <form class="tenup" action={signupForm} method="get" data-event="cta_tenup_submit" data-city-form data-endpoint={tenupLookupUrl ?? ''}>
       <input type="hidden" name="utm_source" value="landing" />
       <input type="hidden" name="utm_content" value={placement} />
+      <input type="hidden" name="commune" disabled data-city="commune" />
+      <input type="hidden" name="lat" disabled data-city="lat" />
+      <input type="hidden" name="lng" disabled data-city="lng" />
       <label class="tenup__field">
-        <span>Lien Ten’Up de votre club</span>
-        <input name="tenup" type="text" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="500" required placeholder="tenup.fft.fr/club/…" />
+        <span>Ville ou code postal de votre club</span>
+        <input name="ville" type="text" autocomplete="off" autocapitalize="words" spellcheck="false" maxlength="500" required placeholder="Ex. Castelsarrasin ou 82100"
+          role="combobox" aria-expanded="false" aria-controls={listId} aria-autocomplete="list" />
       </label>
-      <button class="btn btn--accent tenup__btn" type="submit">Voir mon club →</button>
+      <button class="btn btn--accent tenup__btn" type="submit">Trouver mon club →</button>
+      <div class="tenup__drop" hidden data-drop>
+        <p class="tenup__wait" role="status" data-wait></p>
+        <ul class="tenup__cities" id={listId} role="listbox" aria-label="Villes proposées" data-list></ul>
+      </div>
     </form>
-  ) : (
+  ) : (
     <div class="btn-row tenup-box__fallback"><TrackedLink class="btn btn--accent" href={cta.href} event={cta.event}>{cta.label}</TrackedLink></div>
   )}
   <div class="tenup-box__under">
@@ -27,3 +39,98 @@ const cta = trialCta(label, placement);
     {signupForm && <slot />}
   </div>
 </div>
+
+<script>
+  // Villes proposées pendant la frappe (même règle que le tunnel : 2 à 60 caractères, 250 ms, la
+  // dernière frappe gagne). Choisir une ville envoie le formulaire avec ses coordonnées.
+  type City = { label: string; city: string; lat: number; lng: number };
+  const LINK = /tenup\.fft\.fr/i;
+  const finite = (value: unknown, max: number) => typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= max;
+
+  document.querySelectorAll<HTMLFormElement>('form[data-city-form]').forEach(form => {
+    const endpoint = form.dataset.endpoint;
+    const input = form.querySelector<HTMLInputElement>('input[name="ville"]')!;
+    const drop = form.querySelector<HTMLElement>('[data-drop]')!;
+    const wait = form.querySelector<HTMLElement>('[data-wait]')!;
+    const list = form.querySelector<HTMLUListElement>('[data-list]')!;
+    const hidden = (name: string) => form.querySelector<HTMLInputElement>(`[data-city="${name}"]`)!;
+    let cities: City[] = [];
+    let active = -1;
+    let timer: number | undefined;
+    let controller: AbortController | null = null;
+
+    const setCity = (city: City | null) => {
+      for (const [name, value] of [['commune', city?.city], ['lat', city?.lat], ['lng', city?.lng]] as const) {
+        const field = hidden(name);
+        field.value = value === undefined ? '' : String(value);
+        field.disabled = !city;
+      }
+    };
+    const show = (on: boolean) => { drop.hidden = !on; input.setAttribute('aria-expanded', String(on && cities.length > 0)); };
+    const status = (text: string, spinning = false) => {
+      wait.replaceChildren();
+      if (spinning) { const spin = document.createElement('span'); spin.className = 'tenup__spin'; spin.setAttribute('aria-hidden', 'true'); wait.append(spin); }
+      wait.append(text);
+      wait.hidden = !text;
+    };
+    const highlight = (index: number) => {
+      active = index;
+      list.querySelectorAll('li').forEach((li, i) => li.setAttribute('aria-selected', String(i === index)));
+      if (index >= 0) input.setAttribute('aria-activedescendant', `${list.id}-${index}`); else input.removeAttribute('aria-activedescendant');
+    };
+    const render = () => {
+      list.replaceChildren(...cities.map((city, i) => {
+        const li = document.createElement('li');
+        li.id = `${list.id}-${i}`; li.setAttribute('role', 'option'); li.textContent = city.label;
+        li.addEventListener('mousedown', event => { event.preventDefault(); choose(city); });
+        return li;
+      }));
+      highlight(cities.length ? 0 : -1);
+    };
+    const choose = (city: City) => {
+      input.value = city.label;
+      setCity(city);
+      cities = []; render(); status(''); show(false);
+      form.requestSubmit();
+    };
+
+    input.addEventListener('input', () => {
+      setCity(null);
+      window.clearTimeout(timer); controller?.abort();
+      const q = input.value.replace(/\s+/g, ' ').trim();
+      if (!endpoint || LINK.test(q) || q.length < 2 || q.length > 60) { cities = []; render(); status(''); show(false); return; }
+      timer = window.setTimeout(async () => {
+        controller = new AbortController();
+        const { signal } = controller;
+        cities = []; render(); status('Recherche des villes…', true); show(true);
+        try {
+          const response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cities: q }), signal });
+          const body = response.ok ? await response.json() : null;
+          if (signal.aborted) return;
+          cities = (Array.isArray(body?.cities) ? body.cities : []).filter((c: Record<string, unknown>) =>
+            typeof c?.label === 'string' && typeof c.city === 'string' && finite(c.lat, 90) && finite(c.lng, 180)).slice(0, 8);
+        } catch { if (signal.aborted) return; cities = []; }
+        render();
+        status(cities.length ? '' : 'Aucune ville trouvée. Vérifiez l’orthographe, ou tapez le code postal.');
+        show(true);
+      }, 250);
+    });
+
+    input.addEventListener('keydown', event => {
+      if (drop.hidden || !cities.length) return;
+      if (event.key === 'ArrowDown') { event.preventDefault(); highlight((active + 1) % cities.length); }
+      else if (event.key === 'ArrowUp') { event.preventDefault(); highlight((active - 1 + cities.length) % cities.length); }
+      else if (event.key === 'Enter' && active >= 0) { event.preventDefault(); choose(cities[active]); }
+      else if (event.key === 'Escape') show(false);
+    });
+    input.addEventListener('blur', () => window.setTimeout(() => show(false), 150));
+    input.addEventListener('focus', () => { if (cities.length) show(true); });
+
+    // Un lien Ten'Up collé part comme avant (`?tenup=`).
+    form.addEventListener('submit', () => {
+      input.name = LINK.test(input.value) ? 'tenup' : 'ville';
+    });
+    // Retour arrière vers la landing (bfcache) : le nom du champ et la liste repartent de zéro.
+    window.addEventListener('pageshow', () => { input.name = 'ville'; show(false); });
+  });
+</script>

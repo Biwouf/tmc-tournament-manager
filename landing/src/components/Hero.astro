@@ -32,8 +32,8 @@ const players = [
       <TenupForm placement="hero" label="Essayer avec mon club">
         <span class="ok">En ligne en 2 min</span>
         <details class="hero__help">
-          <summary>Où trouver ce lien ?</summary>
-          <p>Sur tenup.fft.fr, cherchez votre club (Rechercher › Un club), ouvrez sa page, puis copiez l’adresse.</p>
+          <summary>Vous avez le lien Ten’Up ?</summary>
+          <p>Collez-le dans le champ : n’importe quelle page du club sur tenup.fft.fr fait l’affaire.</p>
         </details>
       </TenupForm>
       <a class="hero__player" href={playerUrl}>
@@ -132,7 +132,7 @@ const players = [
     }
   }
 
-  // Barre fixe mobile : après le hero, et jamais en même temps qu'un champ Ten'Up à l'écran.
+  // Barre fixe mobile : après le hero, et jamais en même temps qu'un champ ville à l'écran.
   const mbar = document.querySelector<HTMLElement>('[data-mbar]');
   const forms = [...document.querySelectorAll('[data-tenup-form]')];
   if (mbar && forms.length) {

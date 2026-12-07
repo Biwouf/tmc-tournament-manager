@@ -7,13 +7,15 @@ export const bookingUrl = clean(env.PUBLIC_BOOKING_URL);
 export const analyticsDomain = clean(env.PUBLIC_ANALYTICS_DOMAIN);
 export const priceNote = clean(env.PUBLIC_PRICE_NOTE) ?? '[mention TVA à confirmer]';
 export const contactEmail = clean(env.PUBLIC_CONTACT_EMAIL);
+/** Edge publique `tenup-lookup` (mode `cities`, CORS ouvert) : villes proposées sous le champ. Absente → saisie libre, le tunnel propose les villes. */
+export const tenupLookupUrl = clean(env.PUBLIC_TENUP_LOOKUP_URL);
 
 export const loginUrl = 'https://admin.feelike.pro';
 
 /** « Joueur ? Trouver mon club » : l'app du CAC, seul club client, en attendant la page /club (PR-L5). */
 export const playerUrl = 'https://app-cac-tennis.feelike.pro';
 
-/** Cible du champ « Lien Ten'Up » du hero : le tunnel sans paramètres (le formulaire GET ajoute `?tenup=`). */
+/** Cible du champ « Ville ou code postal » : le tunnel sans paramètres (le formulaire GET ajoute `?ville=`, ou `?tenup=` pour un lien collé). */
 export const signupForm = signupUrl ? (({ origin, pathname }) => origin + pathname)(new URL(signupUrl)) : null;
 
 /** Call de 20 min : lien de réservation, sinon e-mail de contact, sinon rien. */

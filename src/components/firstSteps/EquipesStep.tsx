@@ -114,6 +114,11 @@ export default function EquipesStep(props: StepProps) {
       </ul>
     )}
 
+    {/* 08/12/2026 : lecture du club et de ses équipes, avant tout champ. */}
+    {(tenupClubId === undefined || teams === null) && (
+      <p className="fs-progress-line" role="status"><span className="fs-spin" aria-hidden="true" />Chargement de vos équipes…</p>
+    )}
+
     {tenupClubId !== undefined && teams !== null && (
       <ClubImport club={club} tenupClubId={tenupClubId} autoRead={!hasTeams} onImported={refresh} onBusy={setBusy} />
     )}
