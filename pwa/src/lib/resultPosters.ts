@@ -115,9 +115,12 @@ export async function savePosters(files: File[]): Promise<'shared' | 'downloaded
   return 'downloaded';
 }
 
-/** Rencontre terminée d'après son score figé : tous les points du format attribués (WO compris), comme le lot du BO. */
+/**
+ * Rencontre terminée d'après son score figé : tous les points du format attribués (WO compris),
+ * ou rencontre confirmée (double sans enjeu non joué), comme le lot du BO.
+ */
 export function posterReady(rencontre: TeamRencontre, competition: TeamCompetition) {
   if (rencontre.score_club === null || rencontre.score_adverse === null) return false;
   const spec = TEAM_FORMATS[competition.format];
-  return rencontre.score_club + rencontre.score_adverse === spec.simples + spec.doubles * spec.doublePoints;
+  return !!rencontre.confirmed_at || rencontre.score_club + rencontre.score_adverse === spec.simples + spec.doubles * spec.doublePoints;
 }

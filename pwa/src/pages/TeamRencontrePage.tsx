@@ -13,7 +13,7 @@ import { useClub } from '../contexts/ClubContext';
 import { useAuth } from '../hooks/useAuth';
 import { useCourseContext } from '../hooks/useCourses';
 import { useTeamAction } from '../hooks/useTeamAction';
-import { fetchTeamDetail, TEAM_FORMATS, lineLabel, liveSets, setsLabel, type TeamLine } from '../lib/teamMatches';
+import { fetchTeamDetail, TEAM_FORMATS, lineLabel, rencontreComplete, liveSets, setsLabel, type TeamLine } from '../lib/teamMatches';
 import type { LiveMatch } from '../types';
 import CreateTeamMatch from '../components/teamMatches/CreateTeamMatch';
 import TeamCompoSheet from '../components/teamMatches/TeamCompoSheet';
@@ -104,7 +104,9 @@ export default function TeamRencontrePage() {
   const spec = TEAM_FORMATS[competition.format];
   const completed = lines.filter(l => l.confirmed_at && l.gagnant).length;
   const expected = spec.simples + spec.doubles;
-  const ready = completed === expected && lines.length === expected;
+  // Un double sans enjeu peut rester non joué (ex. 3-0 après les simples) : même règle qu'en base.
+  const ready = rencontreComplete(lines, spec);
+  const unplayedDouble = ready && lines.length < expected;
   const freeSimples = Array.from({ length: spec.simples }, (_, i) => i + 1).filter(slot => !lines.some(l => l.match_type === 'simple' && l.slot === slot));
   const lineWinner = (line: TeamLine, live?: LiveMatch): 'club' | 'adverse' | null =>
     line.gagnant ?? (live?.status === 'finished' ? live.winner === 'j1' ? 'club' : live.winner === 'j2' ? 'adverse' : null : null);
@@ -189,7 +191,7 @@ export default function TeamRencontrePage() {
     {!started && lineupSection}
     {!user && !lineupLocked && lines.length > 0 && login}
     {membership.isError && user && <button className="min-h-11 text-sm underline" onClick={() => void membership.refetch()}>Vérifier à nouveau mon accès membre</button>}
-    <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-bold">Matchs</h2><span className="text-xs text-muted-foreground">{completed}/{expected} résultats validés</span></div>
+    <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-bold">Matchs</h2><span className="text-xs text-muted-foreground">{completed}/{unplayedDouble ? lines.length : expected} résultats validés</span></div>
     {/* Aucun match : le membre voit comment commencer, l'invité ce qui viendra (maquettes rencontre-membre / -invite). */}
     {lines.length === 0 && <div className="space-y-3 rounded-xl border border-dashed border-border p-5 text-center">
       <h3 className="font-bold">{manage ? 'Aucun match pour l’instant' : 'Matchs à venir'}</h3>
@@ -225,7 +227,7 @@ export default function TeamRencontrePage() {
     {manage && lines.length > 0 && <>
       {photoButton}
       {manualButton}
-      {!rencontre.confirmed_at && ready && <p className="text-sm font-medium">Tous les résultats sont saisis. Vérifiez les scores puis confirmez la rencontre.</p>}
+      {!rencontre.confirmed_at && ready && <p className="text-sm font-medium">Tous les résultats sont saisis{unplayedDouble ? ' ; le double, sans enjeu, n’est pas à jouer' : ''}. Vérifiez les scores puis confirmez la rencontre.</p>}
       {!rencontre.confirmed_at && <button disabled={!ready} onClick={() => setRecap({ revision: rencontre.revision, lines })}
         className={`min-h-12 w-full rounded-xl border p-3 font-semibold disabled:opacity-40 ${ready ? 'border-primary bg-primary text-primary-foreground' : 'border-primary-ink text-primary-ink'}`}>Vérifier et confirmer la rencontre</button>}
       {rencontre.confirmed_at && <p className="text-sm text-muted-foreground">Chaque membre peut corriger un résultat. La rencontre sera alors à confirmer à nouveau.</p>}

@@ -23,6 +23,18 @@ export const TEAM_FORMATS = {
   '4S1D2': { simples: 4, doubles: 1, doublePoints: 2 },
   '4S2D': { simples: 4, doubles: 2, doublePoints: 1 },
 };
+/**
+ * Rencontre prête à confirmer, même règle que `team_rencontre_complete` (SQL) : chaque match
+ * présent a un résultat validé, tous les simples sont là, et un double absent n'a plus d'enjeu
+ * (écart acquis strictement supérieur à ses points, ex. 3-0 après les simples en 3S1D).
+ */
+export function rencontreComplete(lines: Pick<TeamLine, 'match_type' | 'gagnant' | 'confirmed_at'>[], spec: { simples: number; doubles: number; doublePoints: number }) {
+  if (lines.some(l => !l.gagnant || !l.confirmed_at)) return false;
+  const doubles = lines.filter(l => l.match_type === 'double').length;
+  if (lines.length - doubles !== spec.simples || doubles > spec.doubles) return false;
+  const lead = lines.reduce((sum, l) => sum + (l.match_type === 'double' ? spec.doublePoints : 1) * (l.gagnant === 'club' ? 1 : -1), 0);
+  return doubles === spec.doubles || Math.abs(lead) > (spec.doubles - doubles) * spec.doublePoints;
+}
 export const playerLabel = (players: TeamPlayer[]) => players.map(p => `${p.prenom} ${p.nom ?? ''}`.trim()).join(' / ');
 export const lineLabel = (line: Pick<TeamLine, 'match_type' | 'slot'>) => `${line.match_type === 'simple' ? 'Simple' : 'Double'} ${line.slot}`;
 export function setWinner(set: TeamSet, superTb = false): 'club' | 'adverse' | null {

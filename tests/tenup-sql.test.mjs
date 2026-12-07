@@ -202,6 +202,46 @@ test('Ten’Up import is atomic, tenant scoped, idempotent and overwrites existi
   await attach(pid,{...drawn,scores:[2,1]});await assert.rejects(apply(pid),/total Ten’Up/);
   await attach(pid,{...drawn,scores:[2,2]});await apply(pid);
   r=(await db.query('SELECT * FROM team_rencontres')).rows[0];assert.equal(r.score_club,2);assert.equal(r.score_adverse,2);assert.ok(r.confirmed_at);
+  // Double not played once the encounter is decided (3-0 after the singles in 3S1D): Ten'Up omits it.
+  await db.exec(await migration('2026120240_sets_courts'));
+  await db.exec(await migration('2026120810_double_non_joue'));
+  await db.exec(`UPDATE team_competitions SET format='3S1D' WHERE id='${id(11)}'; DELETE FROM team_match_lines;
+   UPDATE team_rencontres SET tenup_url=NULL,tenup_side=NULL WHERE id='${id(14)}';`);
+  const singlesOnly=structuredClone(sheet);singlesOnly.lines.splice(3,1);singlesOnly.scores=[3,0];
+  const manualDouble=(await as(103,'SELECT team_match_command($1,$2,$3,$4,$5) AS value',[id(1),id(14),'create',{match_type:'double',slot:1,joueurs_club:[...a,...a],joueurs_adverse:[...b,...b]},randomUUID()]))[0].value;
+  await resetRate();pid=await begin();await attach(pid,singlesOnly);
+  assert.deepEqual(await apply(pid),{imported:3,preserved:0,notes:[],confirmed:true});
+  r=(await db.query('SELECT * FROM team_rencontres')).rows[0];assert.equal(r.score_club,3);assert.equal(r.score_adverse,0);assert.ok(r.confirmed_at);
+  assert.equal((await db.query('SELECT count(*)::int AS n FROM team_match_lines WHERE id=$1',[manualDouble.id])).rows[0].n,0,'the unplayed double entered in the app is removed');
+  // Undecided encounter (2-1): the double was still at stake, the sheet is refused as a whole.
+  await db.exec(`DELETE FROM team_match_lines; UPDATE team_rencontres SET tenup_url=NULL,tenup_side=NULL WHERE id='${id(14)}'`);
+  const undecided=structuredClone(singlesOnly);undecided.lines[0].sets=[{a:2,b:6},{a:3,b:6}];undecided.scores=[2,1];
+  await resetRate();pid=await begin();await attach(pid,undecided);
+  await assert.rejects(apply(pid),/double sans enjeu/);
+  assert.equal((await db.query('SELECT count(*)::int AS n FROM team_match_lines')).rows[0].n,0);
+  // A missing single is never accepted.
+  const noSingle=structuredClone(sheet);noSingle.lines.splice(2,1);noSingle.scores=[3,0];
+  await attach(pid,noSingle);await assert.rejects(apply(pid),/format Ten’Up/);
+  // 3S1D2: 3-0 against a double worth 2 is decided.
+  await db.exec(`UPDATE team_competitions SET format='3S1D2' WHERE id='${id(11)}'`);
+  await attach(pid,singlesOnly);await apply(pid);
+  r=(await db.query('SELECT * FROM team_rencontres')).rows[0];assert.equal(r.score_club,3);assert.ok(r.confirmed_at);
+  // Manual confirmation follows the same rule.
+  await db.exec(`DELETE FROM team_match_lines; DELETE FROM team_tenup_previews; UPDATE team_rencontres SET tenup_url=NULL,tenup_side=NULL WHERE id='${id(14)}'`);
+  const command=(op,data)=>as(103,'SELECT team_match_command($1,$2,$3,$4,$5) AS value',[id(1),id(14),op,data,randomUUID()]).then(x=>x[0].value);
+  for (const [slot,win] of [[1,true],[2,true],[3,false]]) {
+   const line=await command('create',{match_type:'simple',slot,joueurs_club:a,joueurs_adverse:b});
+   const rev=(await db.query('SELECT revision FROM team_match_lines WHERE id=$1',[line.id])).rows[0].revision;
+   await command('result',{id:line.id,revision:rev,kind:'normal',sets:win?[{club:6,adverse:1},{club:6,adverse:1}]:[{club:1,adverse:6},{club:1,adverse:6}]});
+  }
+  const confirm=async()=>command('confirm',{revision:(await db.query('SELECT revision FROM team_rencontres')).rows[0].revision});
+  await assert.rejects(confirm(),/double sans enjeu/,'2-1 with a double worth 2 still at stake');
+  await db.exec(`UPDATE team_competitions SET format='3S1D' WHERE id='${id(11)}'`);
+  await assert.rejects(confirm(),/double sans enjeu/,'2-1 with a double worth 1 still at stake');
+  const last=(await db.query("SELECT id,revision FROM team_match_lines WHERE slot=3")).rows[0];
+  await command('result',{id:last.id,revision:last.revision,kind:'normal',sets:[{club:6,adverse:1},{club:6,adverse:1}]});
+  await confirm();
+  assert.ok((await db.query('SELECT confirmed_at FROM team_rencontres')).rows[0].confirmed_at,'3-0 is confirmed without the double');
   await db.exec(`UPDATE team_rencontres SET tenup_url='${url}',tenup_side=1 WHERE id='${id(14)}'`);
   // A duplicate association within one club is refused.
   await db.exec(`INSERT INTO team_etapes(id,equipe_id,phase,numero_journee) VALUES('${id(16)}','${id(12)}','poule',2); INSERT INTO team_rencontres(id,etape_id,club_adverse,date_heure,domicile) VALUES('${id(15)}','${id(16)}','X','2026-09-23',true)`);

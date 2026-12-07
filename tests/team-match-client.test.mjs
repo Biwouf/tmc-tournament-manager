@@ -28,7 +28,7 @@ function load(file){
  vm.runInThisContext(`(function(require,module,exports){${code}\n})`,{filename:file})(require,module,module.exports);
  return module.exports;
 }
-const {resultWinner,TEAM_FORMATS}=load(resolve(src,'lib/teamMatches.ts'));
+const {resultWinner,TEAM_FORMATS,rencontreComplete}=load(resolve(src,'lib/teamMatches.ts'));
 const {computeScore}=load(resolve(new URL('../src/components/teamMatches/teamMatchLabels.ts',import.meta.url).pathname));
 const rules=load(resolve(src,'liveScoreRules.ts'));
 const line={id:'a',rencontre_id:'r',match_type:'simple',slot:1,revision:2,set3_format:'super_tiebreak',sets:[],score:null,gagnant:null,result_kind:null,confirmed_at:null,
@@ -38,6 +38,19 @@ const live={id:'live-a',revision:4,team_match_line_id:'a',team_rencontre_id:'r',
 const button=text=>[...document.querySelectorAll('button')].find(b=>b.textContent.includes(text));
 const click=async target=>act(async()=>target.dispatchEvent(new window.MouseEvent('click',{bubbles:true})));
 const input=async(el,value)=>act(async()=>{Object.getOwnPropertyDescriptor(el instanceof window.HTMLSelectElement?window.HTMLSelectElement.prototype:window.HTMLInputElement.prototype,'value').set.call(el,value);el.dispatchEvent(new window.Event(el instanceof window.HTMLSelectElement?'change':'input',{bubbles:true}));});
+
+test('A decided encounter can be confirmed without its double, never without a single',()=>{
+ const done=(match_type,gagnant)=>({match_type,gagnant,confirmed_at:'2026-12-06'});
+ const won3=[done('simple','club'),done('simple','club'),done('simple','club')];
+ assert.equal(rencontreComplete(won3,TEAM_FORMATS['3S1D']),true,'3-0, double worth 1');
+ assert.equal(rencontreComplete(won3,TEAM_FORMATS['3S1D2']),true,'3-0, double worth 2');
+ const twoOne=[done('simple','club'),done('simple','club'),done('simple','adverse')];
+ assert.equal(rencontreComplete(twoOne,TEAM_FORMATS['3S1D']),false,'2-1: the double is still at stake');
+ assert.equal(rencontreComplete([...twoOne,done('double','club')],TEAM_FORMATS['3S1D']),true);
+ assert.equal(rencontreComplete(won3.slice(0,2),TEAM_FORMATS['3S1D']),false,'a missing single');
+ assert.equal(rencontreComplete([...won3,{match_type:'double',gagnant:null,confirmed_at:null}],TEAM_FORMATS['3S1D']),false,'a double entered without result');
+ assert.equal(rencontreComplete([done('simple','adverse'),done('simple','adverse'),done('simple','adverse')],TEAM_FORMATS['3S1D']),true,'a lost encounter too');
+});
 
 test('Score rules accept direct 7-6 without invented tie-break points and reject incomplete/extra sets',()=>{
  assert.deepEqual(TEAM_FORMATS['3S1D'],{simples:3,doubles:1,doublePoints:1});
