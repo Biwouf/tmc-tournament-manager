@@ -100,7 +100,7 @@ test('avec le tunnel, chaque CTA d’essai mène à l’inscription avec sa sour
   assert.equal(new Set(all).size, all.length, `emplacements en double : ${all}`);
 });
 
-test('hero : champ Ten’Up vers le tunnel (avec PUBLIC_SIGNUP_URL), capture réelle, lien joueur', () => {
+test('hero : champ ville vers le tunnel (avec PUBLIC_SIGNUP_URL), capture réelle, lien joueur', () => {
   const html = read('index.html');
   assert.match(html, /<a class="hero__player" href="https:\/\/app-cac-tennis\.feelike\.pro">/);
   assert.match(html, /<a class="nav__player" href="https:\/\/app-cac-tennis\.feelike\.pro">/);
@@ -110,12 +110,16 @@ test('hero : champ Ten’Up vers le tunnel (avec PUBLIC_SIGNUP_URL), capture ré
   const form = html.match(/<form class="tenup"[^>]*>[\s\S]*?<\/form>/)?.[0];
   if (!process.env.PUBLIC_SIGNUP_URL) { assert.equal(form, undefined, 'sans tunnel, pas de champ'); return; }
   const signup = new URL(process.env.PUBLIC_SIGNUP_URL);
-  assert.ok(form, 'champ Ten’Up absent');
+  assert.ok(form, 'champ ville absent');
   assert.match(form, new RegExp(`action="${(signup.origin + signup.pathname).replace(/[.]/g, '\\.')}" method="get"`));
-  assert.match(form, /<input name="tenup"[^>]*required/);
+  // 08/12/2026 : ville ou code postal (combobox), coordonnées envoyées seulement après le choix d'une ville.
+  assert.match(form, /<input name="ville"[^>]*required[^>]*role="combobox"/);
+  for (const name of ['commune', 'lat', 'lng']) assert.match(form, new RegExp(`<input type="hidden" name="${name}" disabled`), name);
+  assert.match(form, new RegExp(`data-endpoint="${process.env.PUBLIC_TENUP_LOOKUP_URL ?? ''}"`));
   assert.match(form, /name="utm_source" value="landing"/);
   assert.match(form, /name="utm_content" value="hero"/);
-  assert.ok(text(form).includes('Voir mon club →'));
+  assert.ok(text(form).includes('Trouver mon club →'));
+  assert.ok(text(form).includes('Ville ou code postal de votre club'));
 });
 
 test('promesses alignées sur le produit', () => {
@@ -123,7 +127,7 @@ test('promesses alignées sur le produit', () => {
   // S9 (abonnement) n'existe pas encore ; le rôle Gestionnaire est retiré depuis le 26/10/2026.
   for (const page of pages) assert.doesNotMatch(page, /\bSEPA\b|prélèvement|lecture seule|facture automatique|en un clic|[Gg]estionnaire|lancement limitées/);
   assert.doesNotMatch(read('llms.txt'), /compositions/);
-  for (const step of ['Collez le lien Ten’Up du club', '« C’est bien votre club ? »', 'Un e-mail, et c’est en ligne']) assert.ok(pages[0].includes(step), step);
+  for (const step of ['Tapez la ville du club', '« C’est bien votre club ? »', 'Un e-mail, et c’est en ligne']) assert.ok(pages[0].includes(step), step);
   assert.ok(pages[0].includes('non affilié à la FFT'));
 });
 

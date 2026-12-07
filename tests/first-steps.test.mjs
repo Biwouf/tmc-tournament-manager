@@ -20,13 +20,15 @@ const { MemoryRouter, Routes, Route, useLocation } = req('react-router-dom');
 
 let clipboard = null;
 let db, log, failUpload, refuseConfig;
+// 08/12/2026 : lecture d'une table retenue (état de chargement visible) et recherche par ville activée.
+let gate = {}, searchKey;
 const HERO = 'https://x.supabase.co/storage/v1/object/public/content-images/c1/config/1-hero-image.webp';
 const self = { id: 'c1', slug: 'tc-alpha', name: 'TC Alpha', sport: 'tennis', status: 'active', plan: 'trial', created_via: 'self_serve', trial_ends_at: new Date(Date.now() + 30 * 86_400_000).toISOString() };
 const cac = { ...self, id: 'c2', slug: 'cac', name: 'CAC', plan: 'internal', created_via: 'console', trial_ends_at: null };
 function reset(config = {}) {
   db = { club_settings: [{ club_id: 'c1', config: { brand: { name: 'TC Alpha', color: '#1d3f8f' }, home: { hero_image: HERO }, ...config } }], actus: [],
     team_saisons: [], team_competitions: [], team_equipes: [], team_etapes: [], team_rencontres: [] };
-  log = []; failUpload = false; refuseConfig = false; clipboard = null; tenup = {}; poster = {}; video = {};
+  log = []; failUpload = false; refuseConfig = false; clipboard = null; tenup = {}; poster = {}; video = {}; gate = {}; searchKey = undefined;
 }
 // S7 : le dessin du fond (canvas) et l'export JPEG (html-to-image) n'existent pas sous jsdom.
 let poster = {};
@@ -106,8 +108,11 @@ const supabase = {
       insert(payload) { log.push(['insert', table, payload]); write = () => { const row = { id: `a${db[table].length + 1}`, ...payload }; db[table].push(row); return [row]; }; return q; },
       update(payload) { log.push(['update', table, payload]); write = () => { if (table === 'club_settings' && refuseConfig) return []; const found = rows(); found.forEach(row => Object.assign(row, payload)); return found; }; return q; },
       then(resolve) {
-        const data = write ? write() : columns.includes('team_equipes(') ? rows().map(nested) : rows();
-        resolve({ data: single ? data[0] ?? null : data, error: null });
+        const answer = () => {
+          const data = write ? write() : columns.includes('team_equipes(') ? rows().map(nested) : rows();
+          resolve({ data: single ? data[0] ?? null : data, error: null });
+        };
+        if (gate[table]) gate[table].then(answer); else answer();
       },
     };
     return q;
@@ -117,7 +122,7 @@ let context = { club: self, role: 'admin', isSupport: false };
 function load(relative) {
   const cache = new Map();
   function read(file) {
-    if (file.endsWith('/lib/supabase.ts')) return { supabase };
+    if (file.endsWith('/lib/supabase.ts')) return { supabase, tenupLookupEndpoint: 'https://x.supabase.co/functions/v1/tenup-lookup', turnstileSiteKey: searchKey };
     if (file.endsWith('/contexts/ClubContext.tsx')) return { useClub: () => ({ clubId: context.club.id, club: context.club, isSupport: context.isSupport, loading: false }) };
     // W1 : la story vidéo (polices, encodeur, worker) n'existe pas sous jsdom ; l'aperçu, l'encodage
     // demandé (timeline, suffixe, débit) et le partage sont testés.
@@ -621,6 +626,56 @@ test('club page without upcoming encounter: the pool link stays available', asyn
   await click('Trouver mes équipes');
   assert.match(text(), /Aucune rencontre à venir sur la page du club/);
   assert.ok(document.getElementById('fs-pool-url'));
+  await unmount();
+});
+
+test('08/12/2026: every wait of the teams step has a visible status line (loading, cities, club search, import)', async () => {
+  atTeams();
+  // Lecture du club retenue : une ligne de chargement, pas un écran vide.
+  let release; gate.clubs = new Promise((r) => { release = r; });
+  let unmount = await mount(page());
+  const waiting = () => [...document.querySelectorAll('[role="status"]')].filter((el) => el.querySelector('.fs-spin')).map((el) => el.textContent);
+  assert.deepEqual(waiting(), ['Chargement de vos équipes…']);
+  await act(async () => release()); await flush();
+  assert.deepEqual(waiting(), []);
+  await unmount();
+
+  // Recherche par ville (clé Turnstile présente) : villes demandées, puis recherche des clubs en attente du jeton.
+  atTeams(); searchKey = 'site-key';
+  let answer; const sent = [];
+  globalThis.fetch = async (_url, init) => { sent.push(JSON.parse(init.body)); return new Promise((r) => { answer = r; }); };
+  unmount = await mount(page());
+  const input = document.querySelector('input[role="combobox"]');
+  assert.ok(input, 'city search shown');
+  await act(async () => setValue(input, 'Castel')); await flush();
+  await act(async () => { await new Promise((r) => setTimeout(r, 300)); });
+  assert.deepEqual(sent, [{ cities: 'Castel' }]);
+  assert.deepEqual(waiting(), ['Recherche des villes…']);
+  await act(async () => answer(Response.json({ ok: true, cities: [{ label: 'Castelsarrasin 82, Tarn-et-Garonne, Occitanie', city: 'Castelsarrasin', postal_code: '82100', lat: 44.048086, lng: 1.13193 }] }))); await flush();
+  assert.deepEqual(waiting(), []);
+  const option = document.querySelector('[role="option"]');
+  assert.equal(option.textContent, 'Castelsarrasin 82, Tarn-et-Garonne, Occitanie');
+  await act(async () => option.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true }))); await flush();
+  assert.deepEqual(waiting(), ['Recherche des clubs autour de Castelsarrasin sur Ten’Up… (jusqu’à 10 secondes)']);
+  // Une saisie sans ville connue le dit, au lieu de ne rien ouvrir.
+  await act(async () => setValue(input, 'Zzzz')); await flush();
+  await act(async () => { await new Promise((r) => setTimeout(r, 300)); });
+  await act(async () => answer(Response.json({ ok: true, cities: [] }))); await flush();
+  assert.match(text(), /Aucune ville trouvée\. Vérifiez l’orthographe, ou tapez le code postal\./);
+  await unmount();
+
+  // Import en liste : une ligne d'avancement tant que les équipes se créent.
+  atTeams(); tenup.nom = 'Pyrénées Interclubs';
+  tenup.club = { club: 'TC ALPHA', skipped: 0, teams: [{ pool_url: POOL_URL, competition: 'Pyrénées Interclubs', team: 'TC ALPHA 1', level: 'Départemental', category: 'Senior', genre: 'Homme', dates: ['dimanche 22 novembre 2026'] }] };
+  let created; tenup.create = (args) => new Promise((r) => { created = () => r({ data: createTeam(args), error: null }); });
+  unmount = await mount(page());
+  await act(async () => setValue(document.getElementById('fs-club-url'), 'https://tenup.fft.fr/club/60820056')); await flush();
+  await click('Trouver mes équipes');
+  await click('Importer 1 équipe');
+  for (let i = 0; i < 6; i++) await flush();
+  assert.ok(waiting().includes('Import des équipes · 0 sur 1. Ne fermez pas la page.'), waiting().join(' | '));
+  await act(async () => created()); for (let i = 0; i < 6; i++) await flush();
+  assert.ok(!waiting().some((line) => line.startsWith('Import des équipes')));
   await unmount();
 });
 

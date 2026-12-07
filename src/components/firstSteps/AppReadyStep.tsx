@@ -69,6 +69,9 @@ export default function AppReadyStep({ club, config, state, complete, goTo, fini
 
     <AppGlance matches={matches} name={name} host={host} logo={config.brand.logo || null} />
 
+    {teamCount === null && (
+      <p className="fs-progress-line" role="status"><span className="fs-spin" aria-hidden="true" />Chargement de vos équipes…</p>
+    )}
     {teamCount !== null && !skipped && (
       <ClubImport club={club} tenupClubId={tenupClubId} autoRead={!hasTeams} variant="ready"
         onImported={onImported} onBusy={setBusy} onSkip={() => setSkipped(true)} />

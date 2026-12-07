@@ -29,7 +29,7 @@ export const surfaces = [
 ] as const;
 
 export const steps = [
-  { n: '1', t: 'Collez le lien Ten’Up du club', d: 'N’importe quelle page du club sur tenup.fft.fr fait l’affaire.', time: '10 s' },
+  { n: '1', t: 'Tapez la ville du club', d: 'Choisissez-le parmi les clubs Ten’Up des environs, ou collez son lien Ten’Up.', time: '10 s' },
   { n: '2', t: '« C’est bien votre club ? »', d: 'Nom, logo, couleurs et adresse sont déjà remplis. Vous validez.', time: '30 s' },
   { n: '3', t: 'Un e-mail, et c’est en ligne', d: 'Vous confirmez votre adresse : le site et l’app s’ouvrent, et vos rencontres à venir arrivent de Ten’Up.', time: '1 min' },
 ];

@@ -4,6 +4,7 @@ interface ImportMetaEnv {
   readonly PUBLIC_ANALYTICS_DOMAIN?: string;
   readonly PUBLIC_PRICE_NOTE?: string;
   readonly PUBLIC_CONTACT_EMAIL?: string;
+  readonly PUBLIC_TENUP_LOOKUP_URL?: string;
 }
 
 interface Window {

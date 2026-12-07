@@ -7,7 +7,7 @@ import { logoChangesText } from '../../../shared/tenupLogo.mjs';
 import {
   cleanSlugInput, clubAddress, clubInitials, COLOR_SAMPLES, findProblem, firstFreeSlug, lookupSource, lookupTenupClub, teamsLine,
   MAX_SHORT_NAME, shortNameProblem, signupPhoto, slugMessage, suggestSlug, tenupLogo,
-  type LogoChoice, type LookupOutcome, type LookupResult, type SignupDraft, type SlugCheck, type TeamsCount,
+  type LandingCity, type LogoChoice, type LookupOutcome, type LookupResult, type SignupDraft, type SlugCheck, type TeamsCount,
 } from '../../lib/clubSignup';
 import { SIGNUP_IMAGE_TYPES } from '../../lib/signupImage';
 import { galleryFor } from '../../lib/defaultHeroPhotos';
@@ -42,16 +42,19 @@ async function slugFree(slug: string): Promise<boolean | null> {
 const SEARCH_UI: ClubSearchUi = {
   field: 'fl-field', label: 'fl-label', input: 'fl-input', small: 'fl-small', error: 'fl-field-error',
   list: 'fl-options', option: 'fl-option', optionMeta: 'fl-option-meta', link: 'fl-text-link',
+  status: 'fl-small fl-wait', spin: 'fl-spin',
 };
 
 type Failure = Exclude<LookupOutcome, { kind: 'found' | 'already' | 'bad_link' }>;
 
-export function FindStep({ draft, update, title, siteKey, endpoint, notice, takeAutoFind, onFound, onAlready, onManual }: {
+export function FindStep({ draft, update, title, siteKey, endpoint, notice, takeAutoFind, takeLandingCity, onFound, onAlready, onManual }: {
   draft: SignupDraft; update: Update; title: Title; siteKey: string; endpoint: string;
   /** Message venu d'ailleurs (jeton de lecture expiré à la création). */
   notice: string;
   /** Lien valide arrivé de la landing : vrai une seule fois, la recherche part alors seule (dès le jeton). */
   takeAutoFind: () => boolean;
+  /** Ville choisie sur la landing (08/12/2026) : servie une seule fois, la recherche des clubs part seule. */
+  takeLandingCity: () => LandingCity | null;
   onFound: (result: LookupResult) => void;
   onAlready: (tenupClubId: string, name: string | null) => void;
   onManual: () => void;
@@ -70,6 +73,7 @@ export function FindStep({ draft, update, title, siteKey, endpoint, notice, take
   const value = draft.tenupUrl;
   // 07/12/2026 : recherche par ville par défaut ; le lien collé reste possible (et vient de la landing).
   const [byLink, setByLink] = useState(() => Boolean(draft.tenupUrl.trim()));
+  const [landingCity] = useState(takeLandingCity);
 
   const focusField = () => document.getElementById('fl-tenup-url')?.focus();
 
@@ -117,7 +121,7 @@ export function FindStep({ draft, update, title, siteKey, endpoint, notice, take
       <p className="fl-lede">Nom, logo, adresse et équipes viennent de Ten’Up. Vous n’aurez presque rien à saisir.</p>
       {notice && <div role="alert" className="fl-alert">{notice}</div>}
       {!byLink && <>
-        <TenupClubSearch endpoint={endpoint} siteKey={siteKey} ui={SEARCH_UI} disabled={busy}
+        <TenupClubSearch endpoint={endpoint} siteKey={siteKey} ui={SEARCH_UI} disabled={busy} initial={landingCity}
           onPick={club => { const link = tenupClubUrl(club.tenup_club_id); update({ tenupUrl: link }); submit(link); }}>
           {message && <p role="alert" className="fl-field-error">{message}</p>}
           {manualOffer && (

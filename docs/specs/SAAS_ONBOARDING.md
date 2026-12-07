@@ -1511,6 +1511,29 @@ Tests : `tests/tenup-club-search.test.mjs` (parseur sur une page réelle allég�
 Mise en service : Edge `tenup-lookup` redéployée ; **worker Ten'Up à redéployer** (sans lui, la
 recherche répond « Ten'Up ne répond pas » et le visiteur garde le lien et la saisie à la main).
 
+**Suite du 08/12/2026 (`fix/club-search-landing-loading`)** — retours après la mise en service :
+
+- **Landing** : le champ du hero, de l'échauffement et du bas de page devient « Ville ou code
+  postal de votre club » (`TenupForm.astro`). Villes proposées pendant la frappe (même Edge publique,
+  mode `cities`, variable de build `PUBLIC_TENUP_LOOKUP_URL` du projet Vercel de la landing),
+  « Recherche des villes… » avec spinner, « Aucune ville trouvée » sinon. Choisir une ville (clic,
+  tap ou Entrée) ouvre `/inscription?ville=<libellé>&commune=<ville>&lat=…&lng=…` ; le tunnel
+  (`landingCity`) repart d'une saisie vide et l'écran 01 lance seul la recherche des clubs dès son
+  jeton Turnstile. Saisie envoyée sans choisir (ou sans JavaScript, ou sans la variable) :
+  `?ville=<texte>` seul, le tunnel propose les villes. Un lien Ten'Up tapé dans le champ part en
+  `?tenup=` (et `?ville=<lien>` vaut `?tenup=`, `draftFromLanding`). Les paramètres lus sont retirés
+  de l'adresse (`landingParams`), les `utm_*` restent.
+- **États de chargement** : chaque attente a sa ligne `role="status"` avec spinner (`ui.status`,
+  `ui.spin` de `TenupClubSearch` : `fl-wait` / `fl-spin` au tunnel, `fs-progress-line` / `fs-spin`
+  aux premiers pas) — villes, recherche des clubs (« jusqu'à 10 secondes », vérification anti-robot
+  comprise), lecture du club cliqué (spinner dans la ligne du club) ; premiers pas : « Chargement de
+  vos équipes… » avant la première lecture (`EquipesStep`, `AppReadyStep`), « Import des équipes ·
+  N sur M. Ne fermez pas la page. » pendant l'import en liste (`ClubImport`).
+
+Tests : `club-signup-tunnel.test.mjs` (`landingCity`, `draftFromLanding` avec `?ville=`,
+`landingParams`), `first-steps.test.mjs` (chaque attente de l'étape équipes), `landing/tests/build.test.mjs`
+(champ ville, coordonnées désactivées tant qu'aucune ville n'est choisie, endpoint).
+
 ### 14.13 Photo et logo par défaut (07/12/2026, `feat/onboarding-images-defaut`)
 
 Brief `ONBOARDING_IMAGES_DEFAUT`. Une fiche Ten'Up sans logo ni photo (ex. 62060421) donnait une carte

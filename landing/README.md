@@ -1,7 +1,7 @@
 # Landing `www.feelike.pro`
 
 Site marketing **statique** de la plateforme (brief S1). Astro 7, aucun JavaScript de framework :
-trois petits scripts en ligne (score animé, barre fixe mobile, menu mobile) et, si configuré,
+quatre petits scripts en ligne (score animé, barre fixe mobile, menu mobile, villes proposées sous le champ ville) et, si configuré,
 Plausible. Tout le texte est dans le HTML généré.
 
 Maquette de référence : `docs/briefs/design_handoff_saas_onboarding/Main.dc.html` (non versionnée).
@@ -37,7 +37,8 @@ Node 22 (Astro 7.3 exige ≥ 22.12).
 
 | Variable | Rôle | Si absente |
 |---|---|---|
-| `PUBLIC_SIGNUP_URL` | Cible des CTA d'essai (tunnel S3, `https://admin.feelike.pro/inscription`), complétée par `utm_source=landing&utm_content=<emplacement>` (`header`, `barre-mobile`, `saisie-manuelle`, `tarifs-essai`, `tarifs-saison` ; champs Ten'Up : `hero`, `echauffement`, `cta-final`) | Les CTA d'essai deviennent « Demander un accès » et mènent au call |
+| `PUBLIC_SIGNUP_URL` | Cible des CTA d'essai (tunnel S3, `https://admin.feelike.pro/inscription`), complétée par `utm_source=landing&utm_content=<emplacement>` (`header`, `barre-mobile`, `saisie-manuelle`, `tarifs-essai`, `tarifs-saison` ; champs ville : `hero`, `echauffement`, `cta-final`) | Les CTA d'essai deviennent « Demander un accès » et mènent au call |
+| `PUBLIC_TENUP_LOOKUP_URL` | Edge publique `tenup-lookup` du projet Supabase (`https://<ref>.supabase.co/functions/v1/tenup-lookup`, CORS ouvert, sans clé) : villes proposées sous le champ « Ville ou code postal » | Le champ reste une saisie libre : le tunnel propose les villes au prochain écran |
 | `PUBLIC_BOOKING_URL` | Call de 20 min (Cal.com ou agenda Google) | Repli sur `PUBLIC_CONTACT_EMAIL` ; sans les deux, le bouton « Réserver un créneau » est masqué |
 | `PUBLIC_ANALYTICS_DOMAIN` | Domaine Plausible (`www.feelike.pro`) | Aucun script chargé |
 | `PUBLIC_PRICE_NOTE` | Mention TVA sous le prix Saison | `[mention TVA à confirmer]` |
