@@ -1,10 +1,13 @@
 // Page de lecture d'une interview publiée, en mise en page d'article (brief interviews v4, §4.3.3) :
 // surtitre, titre-citation, chapô avec le score, signature, questions en gras et réponses en romain,
 // même taille et même couleur, sur fond clair. Lisible sans compte (sauf joueur mineur, cf. serveur).
+import { useCallback, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import AccountToast, { type Toast } from '../account/AccountToast';
+import { useHeaderAction } from '../layout/HeaderActionContext';
 import { fromHere, useGoBack } from '../layout/useGoBack';
-import { useAvatarUrls } from '../../hooks/useAvatarUrls';
+import { avatarLoadFailed, useAvatarUrls } from '../../hooks/useAvatarUrls';
 import { uiMessage } from '../../lib/uiMessage';
 import { deleteInterview, interviewScore, type PublicInterview } from '../../lib/interviews';
 import InterviewPlayerRow from '../actu/InterviewPlayerRow';
@@ -36,6 +39,43 @@ export function interviewLede(i: PublicInterview) {
   return `${after}, ${i.player} revient sur son match ${kind}${where}.`;
 }
 
+/**
+ * Partage : feuille de partage du système, sinon copie du lien. L'aperçu du lien reste celui de
+ * l'app (SPA sans rendu serveur) ; jamais de photo du joueur dans un partage.
+ */
+async function shareInterview(i: PublicInterview, notify: (text: string) => void) {
+  const url = `${window.location.origin}/interviews/${i.id}`;
+  const text = i.title_quote ? `«\u00a0${i.title_quote}\u00a0»` : `Interview de ${i.player}`;
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: `Interview de ${i.player}`, text, url });
+      return;
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    notify('Lien copié');
+  } catch {
+    notify(`Copie impossible. Lien : ${url}`);
+  }
+}
+
+/**
+ * Photo du joueur dans la signature (§4.7) : seulement si le serveur la juge lisible et qu'elle se
+ * charge. Sinon rien, pas d'initiales : le nom est écrit juste à côté.
+ */
+function Portrait({ src }: { src: string | undefined }) {
+  const [failed, setFailed] = useState<string | null>(null);
+  if (!src || failed === src) return null;
+  return (
+    <img src={src} alt="" aria-hidden="true" width={72} height={72} decoding="async" draggable={false}
+      onError={() => { setFailed(src); avatarLoadFailed(src); }}
+      className="h-[72px] w-[72px] shrink-0 rounded-full object-cover ring-1 ring-border" />
+  );
+}
+
 function MicIcon() {
   return (
     <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"
@@ -51,6 +91,14 @@ export default function InterviewReadView({ interview: i }: { interview: PublicI
   const queryClient = useQueryClient();
   const goBack = useGoBack('/actu?tab=actus');
   const photos = useAvatarUrls(i.others.map((o) => o.avatar_path), 40);
+  const portrait = useAvatarUrls([i.avatar_path], 72).get(i.avatar_path ?? '');
+  const [toast, setToast] = useState<Toast | null>(null);
+  const closeToast = useCallback(() => setToast(null), []);
+  // Interview réservée aux membres (joueur mineur) : jamais de partage.
+  useHeaderAction(i.members_only ? null : {
+    kind: 'icon', icon: 'share', label: 'Partager l’interview',
+    onClick: () => void shareInterview(i, (text) => setToast({ text })),
+  });
   const remove = useMutation({
     mutationFn: () => deleteInterview(i.id),
     onSuccess: () => {
@@ -74,14 +122,17 @@ export default function InterviewReadView({ interview: i }: { interview: PublicI
       </h1>
       <p className="mt-4 text-[18px] leading-[1.45] text-foreground">{interviewLede(i)}</p>
 
-      <div className="mt-5 border-t border-border pt-4">
-        <p className="text-[15px] text-foreground">
-          <span className="font-bold">{i.player}</span>
-          {me?.classement && <span className="text-muted-foreground"> · {me.classement}</span>}
-        </p>
-        <p className="mt-0.5 text-[13px] text-muted-foreground">
-          {[`Publiée le ${published}`, competition, i.members_only && '🔒 Membres seulement'].filter(Boolean).join(' · ')}
-        </p>
+      <div className="mt-5 flex items-center gap-3 border-t border-border pt-4">
+        <Portrait src={portrait} />
+        <div className="min-w-0">
+          <p className="text-[15px] text-foreground">
+            <span className="font-bold">{i.player}</span>
+            {me?.classement && <span className="text-muted-foreground"> · {me.classement}</span>}
+          </p>
+          <p className="mt-0.5 text-[13px] text-muted-foreground">
+            {[`Publiée le ${published}`, competition, i.members_only && '🔒 Membres seulement'].filter(Boolean).join(' · ')}
+          </p>
+        </div>
       </div>
 
       {i.items.map((item, n) => (
@@ -139,6 +190,7 @@ export default function InterviewReadView({ interview: i }: { interview: PublicI
           )}
         </div>
       )}
+      <AccountToast toast={toast} onClose={closeToast} />
     </article>
   );
 }

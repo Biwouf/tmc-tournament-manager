@@ -2,7 +2,7 @@ import { matchPath } from 'react-router-dom';
 
 export type HeaderAction =
   | { kind: 'text'; label: string; onClick: () => void; accent?: boolean }
-  | { kind: 'icon'; label: string; onClick: () => void };
+  | { kind: 'icon'; label: string; onClick: () => void; icon?: 'more' | 'share' };
 
 export type HeaderConfig = {
   mode: 'root' | 'sub';
