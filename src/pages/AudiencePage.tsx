@@ -18,6 +18,8 @@ interface Audience {
 const dayFormatter = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
 // `day` est une date sans heure : midi évite qu'un fuseau la fasse glisser d'un jour.
 const formatDay = (day: string) => dayFormatter.format(new Date(`${day}T12:00:00`));
+// Rapporté au nombre de membres d'aujourd'hui : pas d'historique des inscriptions.
+const share = (members: number, total: number) => (total > 0 ? `${Math.round((members / total) * 100)} %` : '—');
 
 export default function AudiencePage() {
   const { clubId } = useClub();
@@ -70,6 +72,7 @@ export default function AudiencePage() {
                   <tr>
                     <th className="py-2 font-medium">Jour</th>
                     <th className="py-2 text-right font-medium">Connectés</th>
+                    <th className="py-2 text-right font-medium" title="Part des membres inscrits sur l'app">% des membres</th>
                     <th className="py-2 text-right font-medium">Non connectés</th>
                     <th className="w-1/2 py-2" aria-hidden />
                   </tr>
@@ -79,6 +82,7 @@ export default function AudiencePage() {
                     <tr key={d.day} className="border-t">
                       <td className="py-1.5">{formatDay(d.day)}</td>
                       <td className="py-1.5 text-right tabular-nums">{d.members}</td>
+                      <td className="py-1.5 text-right tabular-nums text-muted-foreground">{share(d.members, audience.member_count)}</td>
                       <td className="py-1.5 text-right tabular-nums">{d.anonymous}</td>
                       <td className="py-1.5 pl-4" aria-hidden>
                         <div className="flex h-2.5 gap-px">

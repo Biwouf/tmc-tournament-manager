@@ -273,7 +273,7 @@ Après les premiers pas, le tableau de bord d'un club créé par inscription mon
 - **Tant qu'aucune page n'est connectée**, l'option « Publier aussi sur Facebook » d'une actu échoue avec un message qui renvoie ici. L'option reste proposée aux gestionnaires : eux publient les actus, mais ne voient pas les identifiants.
 
 ### Audience de l'app
-- Écran **Audience de l'app** (`/admin/audience`, administrateurs) : pour chacun des 30 derniers jours, le nombre de **membres connectés** (un membre sur deux appareils compte une fois) et de **visiteurs non connectés** (un par appareil), plus le nombre de membres venus sur la période
+- Écran **Audience de l'app** (`/admin/audience`, administrateurs) : pour chacun des 30 derniers jours, le nombre de **membres connectés** (un membre sur deux appareils compte une fois) avec leur part parmi les membres inscrits et de **visiteurs non connectés** (un par appareil), plus le nombre de membres venus sur la période
 - Contrairement à Vercel Web Analytics, un téléphone qui passe du Wi-Fi à la 4G ne compte pas deux fois. Seule l'application (PWA) est mesurée ici ; le site vitrine reste suivi par Vercel
 - Aucun cookie ni consentement : un identifiant aléatoire par appareil, renouvelé après 13 mois, sert uniquement à ces statistiques
 
