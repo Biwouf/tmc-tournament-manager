@@ -1121,6 +1121,18 @@ test('écran 02 : photo du club toujours modifiable — « Ajouter » sans photo
       assert.equal(pick.textContent, label);
       const input = pick.querySelector('input[type="file"]');
       assert.match(input.getAttribute('accept'), /image\/webp/);
+      // Galerie et message réservés aux clubs sans photo Ten'Up (07/12/2026).
+      const galleryButton = [...t.container.querySelectorAll('button')].find(b => /galerie/.test(b.textContent));
+      const note = t.container.querySelector('#fl-gallery-note');
+      if (lookup === MOISSAC) {
+        assert.equal(galleryButton, undefined, 'photo Ten’Up : pas de galerie');
+        assert.equal(note, null);
+        assert.equal(t.container.querySelector('#fl-gallery'), null);
+      } else {
+        assert.equal(note.textContent, 'Ten’Up n’a pas de photo de votre club\u00a0: nous en avons choisi une d’illustration.');
+        assert.equal(galleryButton.textContent, 'Choisir une autre photo dans la galerie');
+        assert.equal(galleryButton.getAttribute('aria-describedby'), 'fl-gallery-note');
+      }
     } finally { await t.unmount(); }
   }
 });
@@ -1183,7 +1195,11 @@ test('écran 02, club sans logo ni photo : photo de la galerie d’office, logo 
     assert.equal(t.container.querySelector('.fl-card-logo-pick').textContent, 'Ajouter un logo');
 
     // Galerie : le sport du club d'abord (Tennis), boutons radio, flèches.
-    await t.click(t.button('Choisir une photo dans la galerie'));
+    const open = t.button('Choisir une autre photo dans la galerie');
+    assert.equal(open.getAttribute('aria-expanded'), 'false');
+    assert.equal(open.getAttribute('aria-controls'), 'fl-gallery');
+    await t.click(open);
+    assert.equal(t.button('Fermer la galerie').getAttribute('aria-expanded'), 'true');
     const items = () => [...t.container.querySelectorAll('#fl-gallery [role="radio"]')];
     assert.equal(items().length, 10);
     assert.match(items()[0].getAttribute('aria-label'), /^Tennis/);
@@ -1195,6 +1211,7 @@ test('écran 02, club sans logo ni photo : photo de la galerie d’office, logo 
     await t.flush();
     assert.equal(banner().getAttribute('src'), '/default-photos/padel-couvert-2.jpg');
     assert.equal(JSON.parse(t.saved()).galleryPhoto, 'padel-couvert-2', 'gardée au rechargement');
+    assert.equal(t.container.querySelector('#fl-gallery-note').textContent, 'Ten’Up n’a pas de photo de votre club\u00a0: vous avez choisi une photo d’illustration.');
 
     await t.click(t.button('Oui, c’est mon club'));
     await t.type('fl-email', 'president@moissac-tc.fr');
@@ -1214,7 +1231,8 @@ test('écran 02 : une photo déposée l’emporte sur la galerie ; le formulaire
   const own = 'data:image/png;base64,iVBORw0KGgo=';
   const { banner_url: _b, logo_url: _l, ...bare } = MOISSAC;
   assert.deepEqual(lib.signupPhoto({ photo: own, galleryPhoto: 'tennis-dur-1' }, bare), { src: own, kind: 'own', gallery: null });
-  assert.equal(lib.signupPhoto({ photo: null, galleryPhoto: 'tennis-dur-1' }, MOISSAC).src, '/default-photos/tennis-dur-1.jpg', 'choisie à la main : avant le bandeau Ten’Up');
+  assert.equal(lib.signupPhoto({ photo: null, galleryPhoto: 'tennis-dur-1' }, bare).src, '/default-photos/tennis-dur-1.jpg', 'choisie à la main, sans bandeau Ten’Up');
+  assert.deepEqual(lib.signupPhoto({ photo: null, galleryPhoto: 'tennis-dur-1' }, MOISSAC), { src: MOISSAC.banner_url, kind: 'tenup', gallery: null }, 'brouillon ancien : le bandeau Ten’Up l’emporte');
   assert.equal(lib.signupPhoto({ photo: null, galleryPhoto: null }, MOISSAC).kind, 'tenup');
   assert.equal(lib.signupPhoto({ photo: null, galleryPhoto: 'inconnue' }, MOISSAC).kind, 'tenup');
   const blob = new Blob(['x'], { type: 'image/png' });
@@ -1231,6 +1249,28 @@ test('écran 02 : une photo déposée l’emporte sur la galerie ; le formulaire
   assert.equal(lib.loadDraft(store).galleryPhoto, null);
   store.setItem(lib.DRAFT_KEY, JSON.stringify({ ...lib.emptyDraft(), galleryPhoto: 'padel-exterieur-1' }));
   assert.equal(lib.loadDraft(store).galleryPhoto, 'padel-exterieur-1');
+});
+
+test('écran 02, brouillon ancien avec une photo de galerie sur un club à photo Ten’Up : bandeau Ten’Up partout, rien de la galerie à l’envoi', async () => {
+  const t = await renderTunnel({ turnstileToken: 'jeton', respond: network({}),
+    draft: { step: 'confirm', mode: 'tenup', tenup: MOISSAC, name: 'Moissac Tennis Club', city: 'Moissac', shortName: 'Moissac TC', galleryPhoto: 'tennis-dur-1' } });
+  try {
+    await t.settle();
+    const banner = t.container.querySelector('.fl-card-banner > img');
+    assert.equal(banner.getAttribute('src'), MOISSAC.banner_url);
+    assert.equal(banner.dataset.photo, 'tenup');
+    assert.equal(t.container.querySelector('#fl-gallery-note'), null);
+    assert.equal([...t.container.querySelectorAll('button')].find(b => /galerie/.test(b.textContent)), undefined);
+    await t.click(t.button('Oui, c’est mon club'));
+    await t.settle();
+    await t.type('fl-email', 'president@moissac-tc.fr');
+    await t.click(t.container.querySelector('#fl-consent'));
+    await t.click(t.button('Recevoir mon code'));
+    await t.settle(10);
+    const form = t.requests.find(r => r.kind === 'signup').form;
+    assert.equal(form.get('photo_illustration'), null);
+    assert.equal(t.galleryFetches.length, 0);
+  } finally { await t.unmount(); }
 });
 
 test('arrivée depuis la landing (?tenup=) : lien repris, recherche automatique s’il est valide', () => {
