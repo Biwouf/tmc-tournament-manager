@@ -23,7 +23,7 @@ rendu au moment de générer. L'équipe feelike ajoute de nouveaux modèles au f
 | V-D1 | **Un modèle s'ajoute par le code** : un dossier dans le dépôt, une PR, un déploiement. Pas d'upload de code ni de format déclaratif à l'exécution. | Toute la liberté du Canvas 2D reste disponible (impacts, effet derby, grain…). Un nouveau modèle naît, comme les deux premiers, d'une skill Claude portée en code. |
 | V-D2 | **Tous les clubs voient toute la bibliothèque.** Pas de filtrage par club ni par offre. | Pas de table de catalogue : le registre de code fait foi. Le seul filtre est le statut du modèle (`preview` réservé au super-admin, cf. §4.2). |
 | V-D3 | **Le choix est mémorisé comme défaut du club**, un défaut par sujet, et reste modifiable à chaque génération. | Nouvelle clé additive `config.videos` dans `club_settings.config`, sans migration (cf. §6). |
-| V-D4 | **Les vidéos d'abord.** Les affiches fixes (JPEG) restent hors périmètre. | Le contrat est nommé et rangé pour pouvoir accueillir plus tard des modèles d'affiche, sans rien prévoir de plus aujourd'hui. |
+| V-D4 | **Les vidéos d'abord.** Les affiches fixes (JPEG) restent hors périmètre. | Le contrat est nommé et rangé pour pouvoir accueillir plus tard des modèles d'affiche, sans rien prévoir de plus aujourd'hui. **Assoupli le 07/12/2026 pour le récap du week-end (§9)** : un modèle peut déclarer `buildStills`, ses images fixes sont des images de sa vidéo (même `render`, à `posterTime`). |
 
 Les variantes d'un modèle (story ou carré, avec ou sans compo) sont des **options de ce modèle**, pas
 des modèles distincts.
@@ -236,7 +236,7 @@ Nouvelle clé **additive** dans `club_settings.config`, déclarée dans `src/lib
 tolérante, avec sa copie `web/src/lib/clubConfig.ts`) :
 
 ```ts
-videos: { defaults: { tournoi?: string; rencontres?: string } }
+videos: { defaults: { tournoi?: string; rencontres?: string; recap?: string } }
 ```
 
 - **Pas de migration** : comme les autres groupes, `config = '{}'` reste le cas nominal, et
@@ -262,6 +262,7 @@ videos: { defaults: { tournoi?: string; rencontres?: string } }
 |---|---|---|---|
 | **VT0** ✅ | Contrat (`types.ts`), `_kit/`, registre, moteur piloté par `templateId`. Les deux modèles actuels deviennent `tournoi-classique` et `rencontres-classique`, avec un **rendu identique**. `useVideoExport` porte le moteur ; `useRencontresVideo` devient l'enveloppe du sujet rencontres, `ProgrammeAnimationSection` celle du tournoi. Mise à jour de `CODEBASE.md` et `GEN_PROG.md`. | Aucun | Les tests existants passent sans modification de leurs attentes. Fait : journal de **tous les appels de dessin** (contextes 2D et OffscreenCanvas, dégradés compris) sur 1 696 images (8 cas : story, carré, sans club, partie de story, rencontres avec et sans compo et partenaires ; 2 jeux de logos ; 2 couleurs), **identique** avant et après (1,9 M d'appels). Les pixels, eux, varient d'une passe à l'autre sur le même code (Chrome bascule le canvas entre GPU et CPU) : ils ne prouvent rien. Exporter un MP4 de chaque sujet et le publier en story sur DEV. |
 | **VT1** ✅ | `VideoTemplatePicker` (vignettes), `useTemplateChoice`, groupe `config.videos` (lecture et écriture), défaut appliqué dans `/medias` et les premiers pas. Fusionné avec la première livraison de modèles : **Affiche matchday**, **Court en caméra**, **Broadcast TV** (prototype validé du 28/11/2026, porté tel quel, cf. `GEN_PROG.md` « Modèles de la story ») en `preview`. `useVideoExport` décode les images propres au sujet (`images` → `assets.images`) pour les logos adverses. | Visible du super-admin seul tant que les 3 modèles sont en `preview` | `npm run test:video-templates` (registre, défaut, `config.videos`, contrat de chaque modèle) et `test:rencontres-templates` (11 tests du prototype). Appels de dessin des deux modèles classiques identiques à la référence. Export MP4 réel des 4 modèles de rencontres, avec et sans logos (dont une URL en 404), dans le worker. Sélecteur monté seul : vignettes et sélection. **Non vérifié** : `/medias` connecté, écriture du défaut par un admin, Safari. |
+| **Récap** | Sujet `recap` (§9) : sélection des rencontres terminées d'un week-end, 4 modèles en `preview` (images 4:5 et story, vidéo), type « Récap du week-end » de `/medias`. | Visible du super-admin seul | `npm run test:recap-weekend`, `test:video-templates` |
 | **Suite** | ✅ Passage des 3 modèles en `live` (02/12/2026, avec le sélecteur des premiers pas), sans recette Chrome + Safari préalable ; logos adverses côté données (migration `logo_path`, worker Ten'Up, données des rencontres, `posterHelpers`) dans un chantier séparé. | Choix ouvert à tous les clubs | §5 |
 
 VT0 est la plus risquée : c'est un déplacement d'environ 3 500 lignes. On n'y change **aucune**
@@ -270,11 +271,73 @@ des modifications de code, pour que la revue reste lisible (`git diff -M`).
 
 ## 8. Hors périmètre
 
-- **Affiches fixes (JPEG).** Le contrat les accueillera plus tard (un `render` à `T` fixe, sans
-  timeline), mais rien n'est prévu dans cette spec.
+- **Affiches fixes hors récap.** Le récap du week-end (§9) a ouvert le contrat aux images fixes
+  (`buildStills`) ; les visuels de fin de rencontre (`shared/renderResultPoster.ts`, modèles `photo` et
+  `details`) et l'affiche des rencontres à venir restent hors catalogue.
 - **Upload de modèles sans déploiement, éditeur visuel, modèles propres à un club.** Écartés par
   V-D1 et V-D2.
 - **Musique.** La piste audio reste possible dans le moteur (cf. le commentaire dans
   `encodeAnimation`), mais elle n'est liée à aucun modèle ici.
 - **Vidéos de fin de rencontre ou de résultats.** Hors périmètre aujourd'hui. Ce seraient de nouveaux
   sujets (`VideoDomain`), avec leur propre type d'entrée.
+
+## 9. Récap du week-end (sujet `recap`, images et vidéo)
+
+Demande du 07/12/2026 : récapituler un week-end entier, juste avec le score de chaque rencontre, en
+images **et** en motion, toujours avec plusieurs versions au choix.
+
+**Données** (`src/components/teamMatches/recap/weekendRecap.ts`, calcul pur) :
+
+- **Période** : un week-end au sens de `weekend.ts` (vendredi 18:00 → dimanche 23:59, heure locale),
+  ou une période libre (du jour J 00:00 au jour J' 23:59). Présélection : le week-end en cours s'il a
+  déjà des résultats (dimanche soir), sinon le dernier week-end, sinon le plus récent qui a des
+  résultats. Le sélecteur ne liste que les week-ends qui ont au moins une rencontre terminée.
+- **Rencontre retenue** : même règle que les visuels de fin de rencontre (`isRencontreFinished`, partagée
+  avec `SeasonResultPicker`) : tous les points du format attribués, WO compris, ou rencontre confirmée.
+  Étapes exemptes ignorées.
+- **Rencontres sans résultat définitif** (à venir, non saisies, score partiel) : **écartées** de l'image
+  et de la vidéo, et **comptées** sous le sélecteur (« 1 rencontre de la période n'a pas de résultat
+  définitif… »). Une image publiée ne montre que des résultats définitifs.
+- **Ligne** (`RecapRow`) : équipe (« ÉQUIPE 2 »), catégorie courte et division de l'équipe, adversaire
+  (nom complet jamais tronqué, logo `tenup_clubs.logo_path` s'il est connu, sinon typographie seule),
+  domicile / extérieur, score **toujours lu côté club** (points du club – points de l'adversaire),
+  résultat V / N / D, WO, stade de phase finale. Ordre : date, puis numéro d'équipe.
+- **Bilan** : « 3 victoires · 1 nul · 2 défaites » (un compte nul est omis).
+
+**Catalogue** (`src/videoTemplates/recap-{affiche,court,broadcast,tableau}/`, statut `preview`) :
+**Affiche** (aplat couleur du club, Big Shoulders, plaques papier), **Court** (court du club en
+perspective, carte blanche, Prompt), **Broadcast TV** (verre dépoli, IBM Plex Mono), **Tableau
+d'affichage** (palettes split-flap, nouveau). Les quatre partagent `_kit/recap.ts` :
+
+- **Formats** : `feed` 1080 × 1350 (publication 4:5, nouveau `VideoFormat`) et `story` 1080 × 1920
+  (zones sûres 220 – 1540 px). Le programme du tournoi ignore `feed`.
+- **Mise en page adaptative** : hauteur de ligne entre un minimum et un maximum par modèle, plus haute
+  quand il y a peu de rencontres (×1,4 jusqu'à 2, ×1,2 jusqu'à 4), liste centrée sous l'en-tête,
+  bandeau partenaires réservé s'il y en a (0 à 10 logos sur plaques claires, `_kit/partners.ts` :
+  une rangée jusqu'à 5, deux au-delà, bandeau plus haut si la liste tient encore à sa hauteur
+  minimale, sinon deux rangées plus petites dans le bandeau d'une rangée). Au-delà de **6 rencontres en 4:5 / 8 en story**, carrousel
+  en pages équilibrées (12 → 6 + 6) ; numérotation continue d'une page à l'autre.
+- **Vidéo** : en-tête, puis les lignes une à une (décompte du score, pastille du résultat qui tombe, bilan
+  qui se remplit), maintien, page suivante, courte sortie qui n'efface rien. 9 s pour 6 rencontres,
+  16 s pour 12 (story), toujours sous 30 s jusqu'à 12 ; au-delà, `buildStoryParts` coupe entre deux
+  pages.
+- **Image fixe** = **dernière image de la vidéo**, dessinée par le même `render` : `buildStills` rend une
+  timeline par page (bilan complet sur chacune), `posterTime` = fin de la timeline. Aucune image à
+  maintenir à part (`components/videoExport/stillImage.ts` pour le PNG).
+- Contrat : `VideoTemplate.buildStills?` (optionnel ; absent = vidéo seule), `VideoInput.recap`,
+  `VideoTexts.recap` (`kicker` club, `title`, `dateLabel`). Fabrique commune `recapTemplate(meta, style)`.
+- **Couleurs** (§ 4.6) : victoire dans la couleur du club, nul en or, défaite neutre ; Affiche :
+  ombre portée des plaques dans la secondaire ; Court : pastille de dates dans la secondaire, court
+  assombri pour une principale claire ; Broadcast : verre teinté du club, victoire dans l'accent lisible
+  sur fond sombre ; Tableau : lettrage des palettes dans l'accent du club (plus d'ambre fixe).
+
+**Interface** : type « Récap du week-end » de `/medias` (carte affichée dès qu'un modèle `recap` est
+proposé au visiteur, donc au super-admin seul tant qu'ils sont en `preview`), saison puis
+`WeekendRecapPanel` : période, case partenaires, sélecteur de modèle (vignettes), format 4:5 / story,
+aperçu de l'image (onglets du carrousel) et « Télécharger l'image / les N images (PNG) », lecteur vidéo,
+« Télécharger la vidéo (MP4) » et, en story, « Publier en story Facebook » (mêmes règles que les autres
+vidéos). Fichiers : `recap-AAAA-MM-JJ-<format>[-<modèle>][-<page>].png|mp4` (modèle omis s'il est le
+défaut). Défaut du club : `config.videos.defaults.recap`.
+
+**Restes ouverts** : passage en `live` après recette ; récap aussi dans la PWA (partage depuis
+« Matches par équipe ») ; légende de publication (texte du post) non générée.
