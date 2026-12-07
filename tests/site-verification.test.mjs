@@ -131,12 +131,13 @@ const attractive = () => card('Pour un site attractif');
 test('complete site: no « indispensable », the attractive list in order with return links; open in one click', async () => {
   const { unmount } = await mount({ config: COMPLETE });
   assert.equal(card('Indispensable avant Google'), undefined);
-  assert.match(attractive().textContent, /0 sur 5/);
+  assert.match(attractive().textContent, /0 sur 6/);
   assert.deepEqual([...attractive().querySelectorAll('li p.font-semibold')].map((p) => p.textContent), [
-    'Une photo d’accueil', 'Le mot du président·e', 'Vos chiffres clés', 'Vos partenaires', 'Vos réseaux sociaux',
+    'Une photo d’accueil', 'Votre logo', 'Le mot du président·e', 'Vos chiffres clés', 'Vos partenaires', 'Vos réseaux sociaux',
   ]);
   assert.deepEqual(links(attractive()), [
     ['Ajouter', '/admin/site/accueil?retour=site'],
+    ['Ajouter', '/admin/site?retour=site#panneau-brand'],
     ['Ajouter', '/admin/site?retour=site#panneau-club'],
     ['Ajouter', '/admin/site/accueil?retour=site'],
     ['Ajouter', '/admin/site/partenaires?retour=site'],
@@ -170,7 +171,7 @@ test('done items: ✓, « Modifier », counted; Ten’Up applied is said; a pend
     config: { ...COMPLETE, home: { ...COMPLETE.home, hero_image: `${STORE}hero.webp` }, social: { facebook_url: 'https://www.facebook.com/TCAlpha' }, onboarding: { tenup_applied_at: '2026-12-05T10:00:00Z' } },
     tenup: { club: {} },
   });
-  assert.match(attractive().textContent, /2 sur 5/);
+  assert.match(attractive().textContent, /2 sur 6/);
   assert.equal(attractive().querySelector('a').textContent, 'Modifier');
   assert.equal(attractive().querySelector('a').getAttribute('aria-label'), 'Modifier — Une photo d’accueil');
   assert.match(text(), /Prérempli depuis Ten’Up/);

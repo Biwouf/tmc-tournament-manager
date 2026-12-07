@@ -22,6 +22,12 @@
 // est remplacé (`club_self_serve_change_email`), l'ancien compte supprimé s'il est né ici, et le code
 // part à la nouvelle adresse. Sans jeton, rien ne change : connaître le slug ne suffit jamais.
 //
+// Images par défaut (brief ONBOARDING_IMAGES_DEFAUT, 07/12/2026) : `photo_illustration` (photo de la
+// galerie, ignorée si `photo` est là) → `<ts>-hero-illustration.<ext>`, et `logo_generated` (PNG du
+// logo dessiné, ignoré si `logo` est là) → `<ts>-logo-generated.png`, posé seulement si le club n'a
+// aucun autre logo, sinon supprimé. Ces noms portent la mention « Photo d'illustration » et la tâche
+// « Votre logo » du BO (`shared/defaultImages.mjs`). Aucun changement SQL.
+//
 // La réponse ne dit jamais si l'adresse avait déjà un compte : même statut, même corps.
 // Rien n'est journalisé de l'adresse, de l'IP, du jeton ni des fichiers.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
@@ -30,6 +36,7 @@ import { validLookupSecret, verifyLookupToken } from '../_shared/lookup-token.ts
 import { signResumeToken, verifyResumeToken } from '../_shared/resume-token.ts';
 import { clientIp } from '../_shared/client-ip.ts';
 import { LOGO_VARIANTS } from '../../../shared/tenupLogo.mjs';
+import { GENERATED_LOGO_FIELD, ILLUSTRATION_PHOTO_FIELD } from '../../../shared/defaultImages.mjs';
 
 const headers = {
   'Access-Control-Allow-Origin': '*',
@@ -164,16 +171,25 @@ Deno.serve(async (req: Request) => {
   }
   const logoVariant = text(form, 'logo_variant');
   if (logoVariant && logoVariant !== 'clean' && logoVariant !== 'original') return json(400, { error: 'Informations incomplètes ou invalides.' });
-  const files: { field: string; data: Uint8Array; type: string; ext: string }[] = [];
-  for (const [key, field] of [['logo', 'logo'], ['photo', 'hero-image']]) {
+  // `name` : suffixe du fichier. Photo de la galerie et logo dessiné (brief ONBOARDING_IMAGES_DEFAUT) :
+  // rangés sous un nom reconnaissable (`isIllustrationPhoto`, `isGeneratedLogo`) ; la photo de la
+  // galerie compte comme une photo envoyée, le logo dessiné ne sert que si le club n'en a pas d'autre.
+  const files: { field: string; name: string; data: Uint8Array; type: string; ext: string }[] = [];
+  const hasFile = (key: string) => { const value = form.get(key); return value !== null && value !== ''; };
+  for (const [key, field, name] of [
+    ['logo', 'logo', 'logo'], ['photo', 'hero-image', 'hero-image'],
+    ['photo_illustration', 'hero-image', ILLUSTRATION_PHOTO_FIELD], ['logo_generated', GENERATED_LOGO_FIELD, GENERATED_LOGO_FIELD],
+  ]) {
+    if (key === 'photo_illustration' && hasFile('photo')) continue;
+    if (key === 'logo_generated' && hasFile('logo')) continue;
     const value = form.get(key);
     if (value === null || value === '') continue;
     if (typeof value === 'string') return json(400, { error: 'Fichier invalide.' });
     if (value.size > MAX_FILE) return json(413, { error: 'Fichiers trop volumineux (5 Mo maximum chacun).' });
     const data = new Uint8Array(await value.arrayBuffer());
     const kind = imageType(data);
-    if (!kind) return json(400, { error: 'Image attendue : PNG, JPEG ou WebP.' });
-    files.push({ field, data, ...kind });
+    if (!kind || (field === GENERATED_LOGO_FIELD && kind.ext !== 'png')) return json(400, { error: 'Image attendue : PNG, JPEG ou WebP.' });
+    files.push({ field, name, data, ...kind });
   }
 
   // 4. Compte.
@@ -191,7 +207,7 @@ Deno.serve(async (req: Request) => {
     if (createdAccount) await admin.auth.admin.deleteUser(createdAccount).catch(() => undefined);
   };
   for (const file of files) {
-    const path = `${clubId}/config/${stamp}-${file.field}.${file.ext}`;
+    const path = `${clubId}/config/${stamp}-${file.name}.${file.ext}`;
     const { error } = await admin.storage.from(BUCKET).upload(path, file.data, { contentType: file.type, cacheControl: '3600' });
     if (error) { await rollback(); return json(500, { error: 'Envoi des images impossible. Réessayez.' }); }
     uploaded[file.field] = path;
@@ -251,11 +267,20 @@ Deno.serve(async (req: Request) => {
     }
   }
   const publicUrl = (field: string) => uploaded[field] ? admin.storage.from(BUCKET).getPublicUrl(uploaded[field]).data.publicUrl : null;
+  // Logo dessiné : seulement à défaut de tout autre logo (Ten'Up copié, retouché ou trop petit compris).
+  let logo = logoOverride === undefined ? publicUrl('logo') : logoOverride;
+  if (uploaded[GENERATED_LOGO_FIELD]) {
+    if (!logo) logo = publicUrl(GENERATED_LOGO_FIELD);
+    else {
+      await admin.storage.from(BUCKET).remove([uploaded[GENERATED_LOGO_FIELD]]).catch(() => undefined);
+      delete uploaded[GENERATED_LOGO_FIELD];
+    }
+  }
 
   // 6. Club, réglages et appartenance en une transaction.
   const { data: result, error: createError } = await admin.rpc('club_self_serve_create', {
     p_club: clubId, p_email: email, p_name: name, p_city: city, p_sport: sport, p_slug: slug,
-    p_color: color, p_logo: logoOverride === undefined ? publicUrl('logo') : logoOverride, p_hero_image: publicUrl('hero-image'),
+    p_color: color, p_logo: logo, p_hero_image: publicUrl('hero-image'),
     // Seulement s'ils sont fournis : le parcours manuel garde l'appel S2 tel quel.
     ...(lookup ? { p_tenup_club_id: lookup.tenup_club_id } : {}),
     ...(shortName ? { p_short_name: shortName } : {}),

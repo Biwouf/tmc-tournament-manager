@@ -6,6 +6,7 @@ import { BRAND_FALLBACK } from '../../shared/brandTokens.mjs';
 import { normalizeTenupClubProfileUrl } from '../../shared/tenupSite.mjs';
 import type { TenupCity } from '../../shared/tenupClubSearch.mjs';
 import { LOGO_VARIANTS, type LogoChanges, type LogoSource, type LogoVariantName, type LogoVerdict } from '../../shared/tenupLogo.mjs';
+import { defaultPhotoById, defaultPhotoFor, type DefaultPhoto } from './defaultHeroPhotos.ts';
 
 export { BRAND_FALLBACK };
 
@@ -237,6 +238,22 @@ export function tenupLogo(tenup: LookupResult, choice: LogoChoice): { retouched:
   return { retouched, card: tenup.logo_url, full: tenup.logo_url };
 }
 
+export type SignupPhoto = { src: string; kind: 'own' | 'tenup' | 'gallery'; gallery: DefaultPhoto | null };
+
+/**
+ * Photo du bandeau de la branche Ten'Up (brief ONBOARDING_IMAGES_DEFAUT) : celle déposée par le club,
+ * sinon celle choisie dans la galerie, sinon le bandeau Ten'Up, sinon une photo de la galerie choisie
+ * d'office (toujours la même pour ce club). Jamais vide.
+ */
+export function signupPhoto(draft: Pick<SignupDraft, 'photo' | 'galleryPhoto'>, tenup: LookupResult): SignupPhoto {
+  if (draft.photo) return { src: draft.photo, kind: 'own', gallery: null };
+  const picked = defaultPhotoById(draft.galleryPhoto);
+  if (picked) return { src: picked.src, kind: 'gallery', gallery: picked };
+  if (tenup.banner_url) return { src: tenup.banner_url, kind: 'tenup', gallery: null };
+  const auto = defaultPhotoFor(tenup.tenup_club_id, tenup.sports);
+  return { src: auto.src, kind: 'gallery', gallery: auto };
+}
+
 /** Un code de `tenup-lookup` → la suite de l'écran 01 (brief §3.1, états). */
 export function lookupOutcome(status: number | 'offline' | 'network', body?: Record<string, unknown>): LookupOutcome {
   if (status === 'offline') return { kind: 'offline', message: LOOKUP_MESSAGES.offline };
@@ -397,6 +414,8 @@ export type SignupDraft = {
   /** Images en data URL, seulement si elles tiennent dans le stockage de session. */
   logo: string | null;
   photo: string | null;
+  /** Photo de la galerie choisie à la main à l'écran 02 (`DEFAULT_PHOTOS`) ; `null` : choix d'office. */
+  galleryPhoto: string | null;
 };
 
 export const DRAFT_KEY = 'feelike_signup_draft';
@@ -406,7 +425,7 @@ export const MAX_STORED_IMAGE = 1_500_000;
 export const emptyDraft = (): SignupDraft => ({
   step: 'find', mode: 'tenup', tenupUrl: '', tenup: null, alreadyName: null, logoChoice: 'clean',
   name: '', city: '', slug: '', slugEdited: false, shortName: '', shortNameEdited: false, color: BRAND_FALLBACK, palette: [],
-  sample: null, email: '', sent: null, logo: null, photo: null,
+  sample: null, email: '', sent: null, logo: null, photo: null, galleryPhoto: null,
 });
 
 const STEPS: SignupStep[] = ['find', 'already', 'confirm', 'account', 'code', 'sent', 1, 2, 3];
@@ -443,6 +462,7 @@ export function loadDraft(storage: Pick<Storage, 'getItem'>): SignupDraft {
     sent: valid ? { email: String(sent.email), slug: String(sent.slug), ...(Number.isFinite(sent.at) ? { at: sent.at as number } : {}),
       ...(Number.isInteger(sent.tries) ? { tries: sent.tries as number } : {}), ...(typeof sent.resume === 'string' && sent.resume.length <= 1024 ? { resume: sent.resume } : {}) } : null,
     logo: image(raw.logo), photo: image(raw.photo),
+    galleryPhoto: defaultPhotoById(typeof raw.galleryPhoto === 'string' ? raw.galleryPhoto : null)?.id ?? null,
   };
 }
 
@@ -521,6 +541,10 @@ export type SignupPayload = {
   lookupToken?: string; shortName?: string;
   /** W3 : seulement quand le logo Ten'Up a été retouché. */
   logoVariant?: LogoChoice;
+  /** Photo de la galerie (sans `photo`) : rangée par le serveur en `<ts>-hero-illustration`. */
+  photoIllustration?: Blob | null;
+  /** Logo dessiné : le serveur ne le pose que si le club n'a pas d'autre logo. */
+  logoGenerated?: Blob | null;
 };
 
 export type SignupOutcome =
@@ -541,6 +565,8 @@ export function signupForm(payload: SignupPayload): FormData {
   form.set('turnstile_token', payload.turnstileToken);
   if (payload.logo) form.set('logo', payload.logo, fileName('logo', payload.logo));
   if (payload.photo) form.set('photo', payload.photo, fileName('photo', payload.photo));
+  else if (payload.photoIllustration) form.set('photo_illustration', payload.photoIllustration, fileName('photo', payload.photoIllustration));
+  if (!payload.logo && payload.logoGenerated) form.set('logo_generated', payload.logoGenerated, fileName('logo', payload.logoGenerated));
   if (payload.lookupToken) form.set('lookup_token', payload.lookupToken);
   if (payload.shortName?.trim()) form.set('short_name', payload.shortName.trim());
   if (payload.lookupToken && payload.logoVariant) form.set('logo_variant', payload.logoVariant);

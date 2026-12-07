@@ -1,14 +1,15 @@
-import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { signupSlugProblem } from '../../shared/clubSlug.mjs';
 import { formatClubName, shortNameFor } from '../../shared/clubName.mjs';
 import {
   accountProblem, BRAND_FALLBACK, clubProblem, COLOR_SAMPLES, cleanSlugInput, draftFromLanding, DRAFT_KEY, landingCity, landingParams, loadDraft, rememberTenupLink, saveDraft, signupConfig, slugify,
-  slugMessage, stepPosition, submitClubSignup, suggestSlug, tenupLogo, fetchTeamsCount,
+  clubInitials, signupPhoto, slugMessage, stepPosition, submitClubSignup, suggestSlug, tenupLogo, fetchTeamsCount,
   type FieldProblem, type TeamsCount, changeSignupEmail, type LookupResult, type SignupDraft, type SignupOutcome, type SignupStep, type SlugCheck,
 } from '../lib/clubSignup';
 import { tidyCase } from '../lib/tenupSiteImport';
+import { generatedLogoDataUrl } from '../lib/generatedLogo';
 import { dataUrlToBlob, paletteFromUrl, prepareSignupImage, SIGNUP_IMAGE_TYPES } from '../lib/signupImage';
 import Turnstile, { type TurnstileHandle } from '../components/signup/Turnstile';
 import { AlreadyStep, ConfirmStep, FindStep } from '../components/signup/TenupSteps';
@@ -191,7 +192,7 @@ function Tunnel() {
     const name = same ? draft.name : formatClubName(result.name);
     const sample = COLOR_SAMPLES[0].colors[0];
     update({
-      mode: 'tenup', tenup: result, alreadyName: null, logo: null, photo: null, name,
+      mode: 'tenup', tenup: result, alreadyName: null, logo: null, photo: null, galleryPhoto: same ? draft.galleryPhoto : null, name,
       logoChoice: same ? draft.logoChoice : 'clean',
       city: same ? draft.city : tidyCase(result.city ?? ''),
       shortName: same && draft.shortNameEdited ? draft.shortName : shortNameFor(name).slice(0, 12),
@@ -221,6 +222,11 @@ function Tunnel() {
 
   const name = draft.name.trim();
   const city = draft.city.trim();
+  // Branche Ten'Up sans logo (ni Ten'Up, ni déposé) : logo dessiné aux initiales, sur la couleur choisie.
+  const fromTenup = draft.mode === 'tenup' ? draft.tenup : null;
+  const needsLogo = Boolean(fromTenup && !draft.logo && !tenupLogo(fromTenup, draft.logoChoice).full);
+  const generatedLogo = useMemo(() => (needsLogo ? generatedLogoDataUrl(clubInitials(draft.name), draft.color) : null),
+    [needsLogo, draft.name, draft.color]);
   const slugReady = slugCheck.state === 'available' || slugCheck.state === 'error';
   useEffect(() => {
     if (advance && step === 3 && slugReady) go('account');
@@ -235,7 +241,7 @@ function Tunnel() {
     setError(''); setBusy(true); setPicking(kind);
     try {
       const { dataUrl, palette } = await prepareSignupImage(file, kind);
-      if (kind === 'photo') update({ photo: dataUrl });
+      if (kind === 'photo') update({ photo: dataUrl, galleryPhoto: null });
       else {
         const colors = palette.length ? palette : [BRAND_FALLBACK];
         update({ logo: dataUrl, palette: colors, color: colors[0], sample: null });
@@ -326,11 +332,17 @@ function Tunnel() {
       const [logo, photo] = resend ? [null, null] : await Promise.all([
         draft.logo ? dataUrlToBlob(draft.logo) : null, draft.photo ? dataUrlToBlob(draft.photo) : null,
       ]);
+      // Branche Ten'Up sans photo ni logo à soi : photo de la galerie et logo dessiné (ONBOARDING_IMAGES_DEFAUT).
+      const shown = !resend && !draft.photo && draft.mode === 'tenup' && draft.tenup ? signupPhoto(draft, draft.tenup) : null;
+      const [photoIllustration, logoGenerated] = await Promise.all([
+        shown?.kind === 'gallery' ? fetch(shown.src).then(r => (r.ok ? r.blob() : null)).catch(() => null) : null,
+        !resend && generatedLogo ? dataUrlToBlob(generatedLogo) : null,
+      ]);
       // Branche Ten'Up : jeton de lecture et nom court ; logo et bandeau sont copiés par le serveur.
       const tenup = draft.mode === 'tenup' && draft.tenup ? { lookupToken: draft.tenup.lookup_token, shortName: draft.shortName,
         ...(!draft.logo && tenupLogo(draft.tenup, draft.logoChoice).retouched ? { logoVariant: draft.logoChoice } : {}) } : {};
       const outcome = await submitClubSignup(fetch, ENDPOINT, {
-        name, city, slug: draft.slug, color: draft.color, email, turnstileToken: token, logo, photo, ...tenup,
+        name, city, slug: draft.slug, color: draft.color, email, turnstileToken: token, logo, photo, photoIllustration, logoGenerated, ...tenup,
       });
       if (outcome.ok) {
         // Branche manuelle : le lien Ten'Up collé en 01 préremplira l'étape Équipes (autre onglet).
@@ -391,9 +403,9 @@ function Tunnel() {
     if (renew) void resendCode(true);
   }
 
-  const fromTenup = draft.mode === 'tenup' ? draft.tenup : null;
   const previewData = { name: draft.name, city: draft.city, slug: draft.slug, color: draft.color,
-    logo: draft.logo ?? (fromTenup ? tenupLogo(fromTenup, draft.logoChoice).full : null), photo: draft.photo ?? fromTenup?.banner_url ?? null };
+    logo: draft.logo ?? (fromTenup ? tenupLogo(fromTenup, draft.logoChoice).full ?? generatedLogo : null),
+    photo: fromTenup ? signupPhoto(draft, fromTenup).src : draft.photo };
   const kicker = (time: string) => <span className="fl-kicker">{time}</span>;
   const openPreview = () => {
     setPreview({ open: true, tab: 'app' });
@@ -449,7 +461,7 @@ function Tunnel() {
           {step === 'confirm' && draft.tenup && (
             <ConfirmStep draft={{ ...draft, tenup: draft.tenup }} update={update} title={title} error={alert}
               slugCheck={slugCheck} setSlugCheck={setSlugCheck} onConfirm={() => go('account')} onNotMine={notMine}
-              onPickPhoto={event => void pickImage(event, 'photo')} onPickLogo={event => void pickImage(event, 'logo')} picking={picking}
+              onPickPhoto={event => void pickImage(event, 'photo')} onPickLogo={event => void pickImage(event, 'logo')} picking={picking} generatedLogo={generatedLogo}
               teams={teams?.id === draft.tenup.tenup_club_id ? teams.count : null} />
           )}
 

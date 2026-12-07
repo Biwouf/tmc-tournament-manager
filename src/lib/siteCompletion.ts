@@ -3,6 +3,7 @@
 // attractif. Lu par l'écran `/admin/site/verification` et par la ligne « site » de la checklist.
 // Chaque lien porte `?retour=site` : l'écran d'édition affiche alors le chemin du retour.
 import { siteGaps } from '../../shared/siteReadiness.mjs';
+import { isGeneratedLogo, isIllustrationPhoto } from '../../shared/defaultImages.mjs';
 import type { ClubConfig } from './clubConfig';
 import { groupPath } from './siteScreens';
 
@@ -21,7 +22,7 @@ export function isReturnSearch(search: string): boolean {
 }
 
 export type AttractiveItem = {
-  id: 'hero_image' | 'president_quote' | 'stats' | 'partners' | 'social';
+  id: 'hero_image' | 'logo' | 'president_quote' | 'stats' | 'partners' | 'social';
   title: string;
   detail: string;
   done: boolean;
@@ -30,13 +31,22 @@ export type AttractiveItem = {
 
 const text = (v: string | undefined) => Boolean(v?.trim());
 
-/** Ordre fixé par l'impact sur la première impression : l'accueil d'abord, puis la page « Le club »,
- * les chiffres, les sponsors, les réseaux. */
+/** Ordre fixé par l'impact sur la première impression : l'accueil d'abord, le logo, puis la page
+ * « Le club », les chiffres, les sponsors, les réseaux. La photo de la galerie et le logo dessiné posés
+ * à l'inscription (ONBOARDING_IMAGES_DEFAUT) ne comptent pas : ils attendent ceux du club. */
 export function attractiveItems(config: ClubConfig): AttractiveItem[] {
   return [
     {
-      id: 'hero_image', title: 'Une photo d’accueil', done: text(config.home.hero_image),
-      detail: 'La première chose que voient les visiteurs : vos courts, une équipe, un tournoi.', path: groupPath('home'),
+      id: 'hero_image', title: 'Une photo d’accueil', done: text(config.home.hero_image) && !isIllustrationPhoto(config.home.hero_image),
+      detail: isIllustrationPhoto(config.home.hero_image)
+        ? 'Remplacez la photo d’illustration par la vôtre : vos courts, une équipe, un tournoi.'
+        : 'La première chose que voient les visiteurs : vos courts, une équipe, un tournoi.', path: groupPath('home'),
+    },
+    {
+      id: 'logo', title: 'Votre logo', done: text(config.brand.logo) && !isGeneratedLogo(config.brand.logo),
+      detail: isGeneratedLogo(config.brand.logo)
+        ? 'Vos initiales tiennent lieu de logo : ajoutez le vrai, il passe sur le site, l’app et les affiches.'
+        : 'Sur le site, l’app et les affiches.', path: groupPath('brand'),
     },
     {
       id: 'president_quote', title: 'Le mot du président·e', done: text(config.club.president.quote),

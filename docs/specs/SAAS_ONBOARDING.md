@@ -1533,3 +1533,38 @@ recherche répond « Ten'Up ne répond pas » et le visiteur garde le lien et la
 Tests : `club-signup-tunnel.test.mjs` (`landingCity`, `draftFromLanding` avec `?ville=`,
 `landingParams`), `first-steps.test.mjs` (chaque attente de l'étape équipes), `landing/tests/build.test.mjs`
 (champ ville, coordonnées désactivées tant qu'aucune ville n'est choisie, endpoint).
+
+### 14.13 Photo et logo par défaut (07/12/2026, `feat/onboarding-images-defaut`)
+
+Brief `ONBOARDING_IMAGES_DEFAUT`. Une fiche Ten'Up sans logo ni photo (ex. 62060421) donnait une carte
+et un aperçu vides. Branche Ten'Up seulement ; la branche manuelle et les clubs existants ne changent pas.
+
+- **Galerie** (`lib/defaultHeroPhotos.ts`, fichiers dans `public/default-photos/`, servis tels quels) :
+  10 photos, 6 tennis et 4 padel, chacune avec sa vignette `-vignette` (480 px). Bandeau de l'écran 02 et
+  de l'aperçu (`signupPhoto`) : photo déposée > photo choisie dans la galerie (`draft.galleryPhoto`) >
+  bandeau Ten'Up > photo de la galerie choisie d'office (`defaultPhotoFor` : hachage de l'identifiant
+  Ten'Up, dans le sport du club — premier sport Ten'Up reconnu, sinon tennis). Mention « Photo
+  d'illustration » sur le bandeau. « Choisir une photo dans la galerie » ouvre la grille (boutons radio,
+  flèches, sport du club d'abord). Déposer une photo efface le choix de galerie.
+- **Logo dessiné** (`lib/generatedLogo.ts`) : sans logo déposé ni logo Ten'Up affichable (absent ou
+  `monogram`), disque `--brand-fill` et initiales `--brand-foreground` (`brandTokens`, ≥ 4,5:1 même
+  sur `#e8c547`), 512 px, initiales de `clubInitials` (celles de la carte). Il suit le nom et la couleur.
+- **Envoi** : le navigateur relit la photo de la galerie et l'envoie en `photo_illustration`, le logo
+  dessiné en `logo_generated` (PNG). `club-signup` ignore chacun si `photo` ou `logo` est là ; la photo
+  de galerie compte comme une photo envoyée (elle l'emporte sur le bandeau Ten'Up, jamais copié) ; le
+  logo dessiné n'est posé que si aucun autre logo n'en sort (copie Ten'Up, retouché, monogramme →
+  dessiné et original gardé), sinon il est supprimé du stockage.
+- **Reconnaissance par le nom de fichier** (`shared/defaultImages.mjs`) : `<ts>-hero-illustration.<ext>`
+  (`isIllustrationPhoto`) et `<ts>-logo-generated.png` (`isGeneratedLogo`). Aucune migration, aucun
+  indicateur : remplacer l'image dans le BO change l'URL. La vitrine affiche « Photo d'illustration »
+  sur le bandeau (`HeroSection`) ; « Compléter votre site » garde « Une photo d'accueil » à faire
+  (« Remplacez la photo d'illustration… ») et ajoute **« Votre logo »** (6 éléments au lieu de 5),
+  fait dès qu'un logo autre que dessiné est posé.
+- **Photos provisoires** : les fichiers livrés sont des courts dessinés (SVG rendus en JPEG), en
+  attendant les photos générées. Les remplacer en gardant les noms (2400 × 1350 environ, < 5 Mo,
+  vignette 480 px), ou changer l'extension dans `DEFAULT_PHOTOS`. Ni visage reconnaissable, ni logo, ni
+  texte. Prompts de génération : brief `ONBOARDING_IMAGES_DEFAUT` §8.
+- **Tests** : `tests/default-images.test.mjs` (fichiers, choix stable, contraste, dessin, noms),
+  `club-signup-tunnel` (carte, galerie au clavier, envoi, monogramme), `club-signup-edge` (noms rangés,
+  logo dessiné seulement à défaut, PNG seul), `site-verification`, `tenup-site-import`,
+  `dashboard-checklist` (« Votre logo »).

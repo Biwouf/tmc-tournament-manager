@@ -6,10 +6,11 @@ import { formatClubName, shortNameFor, shortSlugCandidates } from '../../../shar
 import { logoChangesText } from '../../../shared/tenupLogo.mjs';
 import {
   cleanSlugInput, clubAddress, clubInitials, COLOR_SAMPLES, findProblem, firstFreeSlug, lookupSource, lookupTenupClub, teamsLine,
-  MAX_SHORT_NAME, shortNameProblem, slugMessage, suggestSlug, tenupLogo,
+  MAX_SHORT_NAME, shortNameProblem, signupPhoto, slugMessage, suggestSlug, tenupLogo,
   type LandingCity, type LogoChoice, type LookupOutcome, type LookupResult, type SignupDraft, type SlugCheck, type TeamsCount,
 } from '../../lib/clubSignup';
 import { SIGNUP_IMAGE_TYPES } from '../../lib/signupImage';
+import { galleryFor } from '../../lib/defaultHeroPhotos';
 import Turnstile, { type TurnstileHandle } from './Turnstile';
 import TenupClubSearch, { type ClubSearchUi } from './TenupClubSearch';
 import { tenupClubUrl } from '../../lib/tenupClubSearch';
@@ -193,7 +194,7 @@ export function AlreadyStep({ name, title, onNotMine }: { name: string | null; t
 
 type Missing = { field: 'name' | 'city' | 'short'; message: string } | null;
 
-export function ConfirmStep({ draft, update, title, error, slugCheck, setSlugCheck, onConfirm, onNotMine, onPickPhoto, onPickLogo, picking = null, teams = null }: {
+export function ConfirmStep({ draft, update, title, error, slugCheck, setSlugCheck, onConfirm, onNotMine, onPickPhoto, onPickLogo, picking = null, teams = null, generatedLogo = null }: {
   draft: SignupDraft & { tenup: LookupResult }; update: Update; title: Title; error: ReactNode;
   /** P2 : « N équipes en championnat », lu après l'identité si le worker est libre ; sinon rien. */
   teams?: TeamsCount | null;
@@ -205,6 +206,8 @@ export function ConfirmStep({ draft, update, title, error, slugCheck, setSlugChe
   onPickLogo: (event: ChangeEvent<HTMLInputElement>) => void;
   /** Image en préparation : les deux pastilles sont grisées, « Préparation… » sur la bonne. */
   picking?: 'logo' | 'photo' | null;
+  /** Logo dessiné (initiales sur la couleur) quand le club n'a pas de logo : data URL PNG. */
+  generatedLogo?: string | null;
 }) {
   const { tenup } = draft;
   const [editing, setEditing] = useState({ name: false, short: false, slug: false });
@@ -213,7 +216,12 @@ export function ConfirmStep({ draft, update, title, error, slugCheck, setSlugChe
   const [advance, setAdvanceState] = useState(false);
   const advanceRef = useRef(false);
   const setAdvance = (value: boolean) => { advanceRef.current = value; setAdvanceState(value); };
-  const [images, setImages] = useState({ banner: tenup.banner_url ? 'loading' : 'none' });
+  // Bandeau jamais vide : photo déposée, galerie, Ten'Up, puis galerie d'office (ONBOARDING_IMAGES_DEFAUT).
+  const photo = signupPhoto(draft, tenup);
+  const [photoStates, setPhotoStates] = useState<Partial<Record<string, 'ok' | 'error'>>>({});
+  const photoState = photoStates[photo.src] ?? 'loading';
+  const setPhotoState = (src: string, state: 'ok' | 'error') => setPhotoStates(states => ({ ...states, [src]: state }));
+  const [gallery, setGallery] = useState(false);
   // W3 : le logo affiché suit le choix Retouché / Original ; état de chargement par image.
   // Logo déposé à la main : il l'emporte sur celui de Ten'Up (retouché ou non).
   const logo = draft.logo ? { retouched: false, card: draft.logo } : tenupLogo(tenup, draft.logoChoice);
@@ -295,22 +303,24 @@ export function ConfirmStep({ draft, update, title, error, slugCheck, setSlugChe
       {title('C’est bien votre club\u00a0?')}
       <section className="fl-card" aria-labelledby="fl-card-name">
         <div className="fl-card-banner" style={{ background: draft.color }}>
-          {draft.photo && <img src={draft.photo} alt="" data-loaded="true" />}
-          {!draft.photo && tenup.banner_url && images.banner !== 'error' && (
-            <img src={tenup.banner_url} alt="" data-loaded={images.banner === 'ok'}
-              onLoad={() => setImages(i => ({ ...i, banner: 'ok' }))} onError={() => setImages(i => ({ ...i, banner: 'error' }))} />
+          {photoState !== 'error' && (
+            <img key={photo.src} src={photo.src} alt="" data-loaded={photoState === 'ok'} data-photo={photo.kind}
+              onLoad={() => setPhotoState(photo.src, 'ok')} onError={() => setPhotoState(photo.src, 'error')} />
           )}
-          {!draft.photo && images.banner === 'loading' && <span className="fl-skeleton" aria-hidden="true" />}
+          {photoState === 'loading' && <span className="fl-skeleton" aria-hidden="true" />}
+          {photo.kind === 'gallery' && photoState === 'ok' && <span className="fl-card-illustration">Photo d’illustration</span>}
           <label className="fl-card-photo">
             <input type="file" accept={SIGNUP_IMAGE_TYPES.join(',')} disabled={picking !== null} onChange={onPickPhoto} />
-            {picking === 'photo' ? 'Préparation…' : draft.photo || (tenup.banner_url && images.banner !== 'error') ? 'Changer la photo' : 'Ajouter une photo'}
+            {picking === 'photo' ? 'Préparation…' : photoState !== 'error' ? 'Changer la photo' : 'Ajouter une photo'}
           </label>
           <span className="fl-card-logo" style={{ background: draft.color }}>
             {logo.card && logoState !== 'error' && (
               <img key={logo.card} src={logo.card} alt="" data-loaded={logoState === 'ok'} data-logo={draft.logoChoice}
                 onLoad={() => setLogoState(logo.card!, 'ok')} onError={() => setLogoState(logo.card!, 'error')} />
             )}
-            {logoState === 'loading' ? <span className="fl-skeleton" aria-hidden="true" /> : logoState !== 'ok' && <b aria-hidden="true">{clubInitials(draft.name)}</b>}
+            {logoState === 'loading' ? <span className="fl-skeleton" aria-hidden="true" /> : logoState !== 'ok' && (generatedLogo
+              ? <img src={generatedLogo} alt="" data-loaded="true" data-logo="generated" />
+              : <b aria-hidden="true">{clubInitials(draft.name)}</b>)}
           </span>
           <label className="fl-card-logo-pick">
             <input type="file" accept={SIGNUP_IMAGE_TYPES.join(',')} disabled={picking !== null} onChange={onPickLogo} />
@@ -331,6 +341,11 @@ export function ConfirmStep({ draft, update, title, error, slugCheck, setSlugChe
       </section>
       {/* W3 : la ligne « Logo retouché » sous la carte, sur mobile comme sur ordinateur (l'aperçu du site reste visible, 28/11/2026). */}
       {logo.retouched && <LogoChoiceRow tenup={tenup} choice={draft.logoChoice} onChange={logoChoice => update({ logoChoice })} />}
+      <button type="button" className="fl-link" aria-expanded={gallery} aria-controls="fl-gallery" onClick={() => setGallery(open => !open)}>
+        {gallery ? 'Fermer la galerie' : 'Choisir une photo dans la galerie'}
+      </button>
+      {gallery && <PhotoGallery id="fl-gallery" sports={tenup.sports} selected={photo.gallery?.id ?? null}
+        onPick={id => update({ galleryPhoto: id, photo: null })} />}
       {editing.name
         ? <div className="fl-field">
             <label htmlFor="fl-club" className="fl-label">Nom du club</label>
@@ -432,6 +447,35 @@ function ColorRow({ draft, onChange }: { draft: SignupDraft; onChange: (color: s
         Autre
       </label>
     </div>
+  );
+}
+
+/** Galerie de photos par défaut : boutons radio (une photo choisie), le sport du club d'abord. */
+function PhotoGallery({ id, sports, selected, onPick }: { id: string; sports: string[]; selected: string | null; onPick: (id: string) => void }) {
+  const photos = galleryFor(sports);
+  const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  const current = photos.findIndex(p => p.id === selected);
+  const onKey = (event: KeyboardEvent, index: number) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const next = (index + step + photos.length) % photos.length;
+    onPick(photos[next].id);
+    refs.current[next]?.focus();
+  };
+  return (
+    <section id={id} className="fl-gallery" aria-labelledby={`${id}-title`}>
+      <p id={`${id}-title`} className="fl-label">Photos d’illustration · remplaçables à tout moment par les vôtres</p>
+      <div className="fl-gallery-grid" role="radiogroup" aria-labelledby={`${id}-title`}>
+        {photos.map((photo, i) => (
+          <button key={photo.id} ref={el => { refs.current[i] = el; }} type="button" role="radio" className="fl-gallery-item"
+            aria-checked={photo.id === selected} aria-label={photo.label} tabIndex={i === (current < 0 ? 0 : current) ? 0 : -1}
+            onClick={() => onPick(photo.id)} onKeyDown={event => onKey(event, i)}>
+            <img src={photo.thumb} alt="" loading="lazy" />
+          </button>
+        ))}
+      </div>
+    </section>
   );
 }
 

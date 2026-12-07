@@ -170,7 +170,7 @@ test('checklist states, order and counter; password optional and out of the coun
   assert.match(lib.checklistItems(facts({}, { tenupPrefilled: true }))[1].detail, /^Prérempli depuis Ten’Up · \d+ éléments à ajouter$/);
   assert.match(lib.checklistItems(facts({ onboarding: { tenup_applied_at: '2026-12-05' } }))[1].detail, /^Prérempli depuis Ten’Up · /);
   // Site indexable et attractif : prêt à ouvrir.
-  const full = { ...COMPLETE, home: { ...COMPLETE.home, hero_image: 'x.webp', stats: [{ value: '6', label: 'courts' }] }, club: { president: { quote: 'Bienvenue' } }, partners: [{ logo: 'x' }], social: { facebook_url: 'https://www.facebook.com/x' } };
+  const full = { ...COMPLETE, brand: { logo: 'x.png' }, home: { ...COMPLETE.home, hero_image: 'x.webp', stats: [{ value: '6', label: 'courts' }] }, club: { president: { quote: 'Bienvenue' } }, partners: [{ logo: 'x' }], social: { facebook_url: 'https://www.facebook.com/x' } };
   assert.equal(lib.checklistItems(facts(full))[1].detail, 'Prêt à ouvrir à Google');
   assert.deepEqual(lib.checklistProgress(items), { done: 0, total: 3 });
   // Site complet mais pas ouvert à Google : la ligne n'est pas faite.
