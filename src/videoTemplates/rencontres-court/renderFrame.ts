@@ -8,6 +8,8 @@ import { font, measure, type Ctx2D, type FrameAssets } from '../_kit/draw';
 import type { RencontresTexts } from '../types';
 import { HOUSE, PLANE, crest, logoPlate, drawFit, ease, filmGrain, fitText, hash, icon, lerp, partnerStrip, prog, spring, stagePill, tennisBall, text } from '../_kit/fx';
 import { GOLD, SAFE_TOP, opponentLogo, dateHeadline } from '../_kit/rencontres';
+import { drawPlayerPhoto, lineupCols, lineupGrid, playerBig, playerPhoto, playerSmall } from '../_kit/lineup';
+import { CELL_EXTRA, LGAP, PAD, lineupCardHeight, portraitD } from './lineupLayout';
 import { COURT, type CamKey, type CourtLeg, type CourtTimeline, type V3 } from './timeline';
 
 const INK = '#141012';
@@ -258,16 +260,20 @@ function marker(g: Ctx2D, { cam, T, pal }: Ctx, leg: CourtLeg) {
 
 /* ---------- Carte d'une rencontre, qui atterrit sur le court ---------- */
 const CW = 900, HEAD = 92, BODY = 330, FOOT = 78, CH = HEAD + BODY + FOOT;
-function card(g: Ctx2D, c: Ctx, leg: CourtLeg) {
-  const { T, cam, pal, texts, assets } = c, m = leg.m;
-  const land = leg.impact + 0.04;
-  if (T < leg.impact - 0.3 || T > leg.e + 0.05) return;
-  const anchor = project(cam, leg.spot);
+/**
+ * Carte blanche à coins ronds qui tombe sur `spot`, s'écrase à l'atterrissage (`impact`) et bascule
+ * à plat avant `e` ; `body` dessine à l'intérieur (origine en haut à gauche, largeur CW, hauteur `ch`).
+ */
+function dropCard(g: Ctx2D, c: Ctx, o: { spot: V3; impact: number; e: number; ch: number; gold?: boolean }, body: (land: number) => void) {
+  const { T, cam } = c, { spot, impact, e, ch: CH } = o;
+  const land = impact + 0.04;
+  if (T < impact - 0.3 || T > e + 0.05) return;
+  const anchor = project(cam, spot);
   if (!anchor) return;
   // Chute (expo in) puis écrasement / rebond (ressort) à l'atterrissage
   const fall = T < land ? ease.expoIn(clamp((T - (land - 0.3)) / 0.3, 0, 1)) : 1;
   const squash = T >= land ? (1 - spring(T, land, 3.2, 0.3)) : 0;
-  const exit = prog(T, leg.e - 0.28, 0.28, ease.expoIn);
+  const exit = prog(T, e - 0.28, 0.28, ease.expoIn);
   const sx = 1 + squash * 0.12, sy = 1 - squash * 0.18;
   const y = anchor[1] - 26 - (1 - fall) * 1400;
   g.save();
@@ -294,6 +300,24 @@ function card(g: Ctx2D, c: Ctx, leg: CourtLeg) {
   g.shadowColor = 'transparent';
   g.save();
   g.clip();
+  body(land);
+  g.restore();
+  // Phase finale : liseré doré autour de la carte.
+  if (o.gold) {
+    g.beginPath();
+    g.roundRect(-5, -5, CW + 10, CH + 10, 38);
+    g.lineWidth = 10;
+    g.strokeStyle = GOLD;
+    g.stroke();
+  }
+  g.restore();
+}
+
+function card(g: Ctx2D, c: Ctx, leg: CourtLeg) {
+  dropCard(g, c, { spot: leg.spot, impact: leg.impact, e: leg.e, ch: CH, gold: !!leg.m.stage }, (land) => cardBody(g, c, leg, land));
+}
+function cardBody(g: Ctx2D, c: Ctx, leg: CourtLeg, land: number) {
+  const { T, pal, texts, assets } = c, m = leg.m;
   // Bandeau : heure, catégorie (une seule fois), compétition
   g.fillStyle = pal.red;
   g.fillRect(0, 0, CW, HEAD);
@@ -349,19 +373,108 @@ function card(g: Ctx2D, c: Ctx, leg: CourtLeg) {
   const lw = measure(g, label, 3) + 52;
   icon(g, m.home ? HOUSE : PLANE, CW / 2 - lw / 2, CH - FOOT / 2 - 18, 36, '#fff');
   text(g, label, CW / 2 - lw / 2 + 52, CH - FOOT / 2 - 18, 32, 700, PROMPT, '#fff', 'left', 3);
-  g.restore();
-  // Phase finale : liseré doré autour de la carte.
-  if (m.stage) {
-    g.beginPath();
-    g.roundRect(-5, -5, CW + 10, CH + 10, 38);
-    g.lineWidth = 10;
-    g.strokeStyle = GOLD;
-    g.stroke();
-  }
-  g.restore();
 }
 
 /* ---------- Titres ---------- */
+/* ---------- Carte de compo : portraits ronds en grille, même carte blanche ---------- */
+const LHEAD = HEAD;
+function lineupCard(g: Ctx2D, c: Ctx, leg: CourtLeg) {
+  const lu = leg.lineup;
+  if (!lu) return;
+  const ps = leg.m.players ?? [];
+  dropCard(g, c, { spot: lu.spot, impact: lu.impact, e: lu.e, ch: lineupCardHeight(ps.length) }, (land) => lineupBody(g, c, leg, land));
+}
+function lineupBody(g: Ctx2D, c: Ctx, leg: CourtLeg, land: number) {
+  const { T, pal, assets } = c, m = leg.m, lu = leg.lineup!, ps = m.players ?? [], u = T - land;
+  // Bandeau : « COMPO » en pastille, équipe et adversaire
+  g.fillStyle = pal.red;
+  g.fillRect(0, 0, CW, LHEAD);
+  g.font = font(800, 46, PROMPT);
+  const tw = measure(g, 'COMPO', 3) + 44;
+  g.beginPath();
+  g.roundRect(24, 16, tw, 60, 30);
+  g.fillStyle = '#fff';
+  g.fill();
+  text(g, 'COMPO', 24 + tw / 2, 18, 46, 800, PROMPT, pal.red, 'center', 3);
+  const rx = 24 + tw + 24, rw = CW - rx - 26;
+  const fr = fitText(g, `${m.team} · VS ${m.opp.name}`, { maxW: rw, maxH: 64, max: 32, weight: 700, family: PROMPT, lh: 1.08, maxLines: 2, ls: 0.02 });
+  drawFit(g, fr, { x: rx, w: rw, top: (LHEAD - fr.lines.length * fr.size * 1.08) / 2, weight: 700, family: PROMPT, color: '#fff', lh: 1.08, align: 'right', ls: 0.02 });
+  if (!ps.length) {
+    // Compo pas encore saisie : « À VENIR » et trois cercles vides en pointillés
+    text(g, 'À VENIR', CW / 2, LHEAD + 22, 84, 800, PROMPT, INK, 'center', 3);
+    for (let i = 0; i < 3; i++) {
+      const p = prog(u, 0.05 + i * 0.08, 0.3, ease.expoOut);
+      if (p <= 0) continue;
+      g.save();
+      g.globalAlpha *= p;
+      g.setLineDash([12, 10]);
+      g.lineWidth = 4;
+      g.strokeStyle = '#cfc6c8';
+      g.beginPath();
+      g.arc(CW / 2 + (i - 1) * 190, LHEAD + 176, 46, 0, Math.PI * 2);
+      g.stroke();
+      g.restore();
+    }
+    return;
+  }
+  const D = portraitD(ps.length), cols = lineupCols(ps.length), cellW0 = (CW - 2 * PAD - (cols - 1) * LGAP) / cols;
+  const { slots } = lineupGrid(ps.length, { x: PAD, y: LHEAD + PAD, w: CW - 2 * PAD, h: lineupCardHeight(ps.length) - LHEAD - PAD - 14 }, { gap: LGAP, ratio: (D + CELL_EXTRA) / cellW0 });
+  const dur = lu.e - lu.impact;
+  ps.forEach((p, i) => {
+    const sl = slots[i], pe = spring(u, 0.04 + i * 0.07, 3, 0.5);
+    if (pe <= 0.001) return;
+    const cx = sl.x + sl.w / 2, top = sl.y;
+    g.save();
+    g.translate(cx, top + D / 2);
+    g.scale(Math.min(1, pe), Math.min(1, pe));
+    g.globalAlpha *= Math.min(1, pe * 1.6);
+    g.translate(-cx, -(top + D / 2));
+    // Portrait rond : photo en travelling lent, ou monogramme gris clair sous anneau d'accent
+    const img = playerPhoto(p, assets.images);
+    g.save();
+    g.beginPath();
+    g.arc(cx, top + D / 2, D / 2, 0, Math.PI * 2);
+    g.clip();
+    if (img) drawPlayerPhoto(g, img, cx - D / 2, top, D, D, T, lu.impact, dur, { index: i });
+    else {
+      g.fillStyle = '#efe9ea';
+      g.fillRect(cx - D / 2, top, D, D);
+      text(g, p.initials, cx, top + D * 0.2, D * 0.46, 800, PROMPT, pal.red, 'center', 2);
+    }
+    g.restore();
+    g.beginPath();
+    g.arc(cx, top + D / 2, D / 2 - 2, 0, Math.PI * 2);
+    g.lineWidth = 6;
+    g.strokeStyle = pal.red;
+    g.stroke();
+    // Nom en grand, prénom dessous, puis classement (et capitaine) sur une ligne de pastilles
+    const nameW = sl.w - 12, ny = top + D + 14;
+    const fn = fitText(g, playerBig(p), { maxW: nameW, maxH: 44, max: 42, weight: 800, family: PROMPT, maxLines: 1 });
+    drawFit(g, fn, { x: cx - nameW / 2, w: nameW, top: ny, weight: 800, family: PROMPT, color: INK, align: 'center' });
+    const small = playerSmall(p);
+    if (small) {
+      const fs = fitText(g, small, { maxW: nameW, maxH: 28, max: 26, weight: 600, family: MANROPE, maxLines: 1 });
+      drawFit(g, fs, { x: cx - nameW / 2, w: nameW, top: ny + 46, weight: 600, family: MANROPE, color: '#6b6164', align: 'center' });
+    }
+    const pills: { label: string; fill: string; size: number }[] = [];
+    if (p.rank) pills.push({ label: p.rank, fill: pal.red, size: 26 });
+    if (p.captain) pills.push({ label: 'CAPITAINE', fill: INK, size: 19 });
+    const widths = pills.map((q) => (g.font = font(700, q.size, PROMPT), measure(g, q.label, 1.5) + 24));
+    const total = widths.reduce((a, w) => a + w, 0) + (pills.length - 1) * 8;
+    let px = cx - total / 2;
+    const py = ny + 46 + 32 + 8;
+    pills.forEach((q, k) => {
+      g.beginPath();
+      g.roundRect(px, py, widths[k], 34, 17);
+      g.fillStyle = q.fill;
+      g.fill();
+      text(g, q.label, px + widths[k] / 2, py + (34 - q.size) / 2 - 1, q.size, 700, PROMPT, '#fff', 'center', 1.5);
+      px += widths[k] + 8;
+    });
+    g.restore();
+  });
+}
+
 function titles(g: Ctx2D, c: Ctx) {
   const { T, tl, pal, texts, assets } = c, dh = dateHeadline(tl.days);
   // Intro : grand titre au-dessus du court, puis il se range en en-tête
@@ -521,7 +634,7 @@ export function renderCourtFrame(g: Ctx2D, tl: CourtTimeline, T: number, pal: An
   g.rect(0, 0, tl.W, tl.H);
   g.clip();
   // Secousse légère à chaque impact
-  const kick = tl.legs.reduce((a, l) => a + decay(T, l.impact, 12), 0);
+  const kick = tl.legs.reduce((a, l) => a + decay(T, l.impact, 12) + (l.lineup ? decay(T, l.lineup.impact, 12) : 0), 0);
   g.translate(Math.sin(T * 80) * kick * 6, Math.cos(T * 60) * kick * 6);
   scene(g, c);
   const b = ballAt(tl, T);
@@ -536,7 +649,10 @@ export function renderCourtFrame(g: Ctx2D, tl: CourtTimeline, T: number, pal: An
   g.fillStyle = v;
   g.fillRect(0, 0, 1080, 1920);
   scoreboard(g, c);
-  for (const leg of tl.legs) card(g, c, leg);
+  for (const leg of tl.legs) {
+    card(g, c, leg);
+    lineupCard(g, c, leg);
+  }
   titles(g, c);
   outro(g, c);
   filmGrain(g, T, 0.07);

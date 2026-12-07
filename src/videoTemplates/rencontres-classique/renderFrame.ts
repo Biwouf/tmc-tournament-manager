@@ -13,6 +13,7 @@ import {
 } from '../_kit/draw';
 import type { RencontresTexts } from '../types';
 import { FINALE_GOLD } from '../../../shared/resultPoster.ts';
+import { drawPlayerPhoto } from '../_kit/lineup';
 import { BEAT, partnersPanelH, partnersPanelTop, type AnimDay, type AnimPlayer, type LineupScreen, type RencontreCard, type RencontresTimeline } from './timeline';
 
 const MUTED = '#6b6164';
@@ -708,7 +709,7 @@ function lineupPending(g: Ctx2D, L: LineupScreen, { tl, T }: Ctx) {
 }
 
 /** Carte d'un joueur : photo (ou silhouette), numéro, classement, CAPITAINE, prénom + NOM. */
-function playerCard(g: Ctx2D, p: AnimPlayer, i: number, st: number, x: number, y: number, cw: number, ch: number, { T, pal, assets }: Ctx) {
+function playerCard(g: Ctx2D, p: AnimPlayer, i: number, st: number, end: number, x: number, y: number, cw: number, ch: number, { T, pal, assets }: Ctx) {
   const rk = M.pop(T, st + 0.35, 0.4), photoH = ch - 112;
   g.save();
   shadow(g, pal.shadeA(0.4, 10), 50, 0, 22);
@@ -721,8 +722,12 @@ function playerCard(g: Ctx2D, p: AnimPlayer, i: number, st: number, x: number, y
     // coupée à sa zone : une photo en portrait déborderait sous le bandeau du nom
     g.save();
     clipRect(g, x, y, cw, photoH);
-    // La carte est bien plus large que la photo carrée : recadrée vers le haut, où est le visage.
-    drawCover(g, photo, x, y, cw, photoH, 0.25);
+    // La carte est bien plus large que la photo carrée : cadrage de base vers le haut, où est le
+    // visage (un quart du surplus coupé au-dessus), puis travelling lent pendant toute la présence
+    // de la carte, sans jamais sortir de ce cadrage.
+    const sh = Math.min(photo.height, (photo.width * photoH) / cw);
+    const crop = { x: 50, y: ((0.25 * (photo.height - sh) + sh / 2) / photo.height) * 100, zoom: 1 };
+    drawPlayerPhoto(g, photo, x, y, cw, photoH, T, st, end - st, { crop, index: i });
     g.restore();
     // voile blanc dans le coin du numéro seulement : il reste lisible sans masquer le haut de la photo
     const veil = g.createRadialGradient(x + 60, y + 46, 0, x + 60, y + 46, 140);
@@ -795,7 +800,7 @@ function lineupPlayers(g: Ctx2D, L: LineupScreen, ctx: Ctx) {
       g.rotate((1 - k) * dir * 10 * RAD);
       g.scale(0.9 + 0.1 * k, 0.9 + 0.1 * k);
     });
-    withAlpha(g, clamp(k * 1.6, 0, 1) * (1 - o), (g) => playerCard(g, p, i, st, x, y, cw, ch, ctx));
+    withAlpha(g, clamp(k * 1.6, 0, 1) * (1 - o), (g) => playerCard(g, p, i, st, L.end, x, y, cw, ch, ctx));
     g.restore();
   });
 }

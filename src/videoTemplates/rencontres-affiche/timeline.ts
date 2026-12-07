@@ -5,12 +5,16 @@ import { STORY_MAX_SECONDS } from '../_kit/storyParts.ts';
 import { H, W, groupDays, splitByDuration, type TplDay, type TplRencontre } from '../_kit/rencontres.ts';
 
 export type AfficheScreen = { m: TplRencontre; day: TplDay; i: number; s: number; e: number; /** Fond encre (déplacement) ou couleur du club (domicile). */ dark: boolean };
+/** Écran de compo (option `compo`), juste après l'écran de sa rencontre. `m.players` est vide : « Compo à venir ». */
+export type AfficheLineup = { m: TplRencontre; day: TplDay; i: number; s: number; e: number; dark: boolean };
 export type AfficheTimeline = {
   W: number; H: number;
   days: TplDay[];
   n: number;
   intro: { s: number; e: number };
   screens: AfficheScreen[];
+  /** Écrans de compo, dans l'ordre des rencontres ; vide sans l'option `compo`. */
+  lineups: AfficheLineup[];
   recap: { s: number; e: number } | null;
   outro: { s: number; e: number };
   /** Instants des coupes (transitions en biseau). */
@@ -21,19 +25,26 @@ export type AfficheTimeline = {
 };
 
 export const AFFICHE_BEAT = 0.5;
+/** Écran de compo : 2,5 s (5 temps) ; compo pas encore saisie : 1,5 s. */
+export const afficheLineupSeconds = (m: TplRencontre) => (m.players?.length ? 2.5 : 1.5);
+export type AfficheOptions = { compo?: boolean };
 
-export function buildAfficheTimeline(matches: TeamMatch[]): AfficheTimeline {
-  const days = groupDays(matches);
+export function buildAfficheTimeline(matches: TeamMatch[], { compo = false }: AfficheOptions = {}): AfficheTimeline {
+  const days = groupDays(matches, compo);
   const all = days.flatMap((d) => d.matches.map((m) => ({ m, day: d })));
   const n = all.length;
   let t = 0;
   const intro = { s: t, e: (t += 1.5) };
   // Rythme varié : premier et dernier écrans plus longs (2,5 s), les autres 2 s ; seul : 3 s.
+  const lineups: AfficheLineup[] = [];
   const screens: AfficheScreen[] = all.map(({ m, day }, i) => {
     const d = n === 1 ? 3 : i === 0 || i === n - 1 ? 2.5 : 2;
     const s = t;
     t += d;
-    return { m, day, i, s, e: t, dark: !m.home };
+    const scr = { m, day, i, s, e: t, dark: !m.home };
+    // Avec la compo : son écran suit la rencontre, même fond, avant la coupe vers la suivante.
+    if (compo) lineups.push({ m, day, i, s: t, e: (t += afficheLineupSeconds(m)), dark: !m.home });
+    return scr;
   });
   let recap: AfficheTimeline['recap'] = null;
   if (n > 1) {
@@ -41,12 +52,12 @@ export function buildAfficheTimeline(matches: TeamMatch[]): AfficheTimeline {
     recap = { s: t, e: (t += d) };
   }
   const outro = { s: t, e: (t += 3) };
-  const cuts = [intro.e, ...screens.map((s) => s.e)];
+  const cuts = [intro.e, ...screens.flatMap((s, i) => (lineups[i] ? [s.e, lineups[i].e] : [s.e]))];
   const nHome = all.filter((x) => x.m.home).length;
-  return { W, H, days, n, intro, screens, recap, outro, cuts, total: t, nHome, nAway: n - nHome };
+  return { W, H, days, n, intro, screens, lineups, recap, outro, cuts, total: t, nHome, nAway: n - nHome };
 }
 
 /** Stories Facebook de 30 s au plus, coupées entre deux rencontres. */
-export function buildAfficheStoryParts(matches: TeamMatch[], maxSeconds = STORY_MAX_SECONDS): AfficheTimeline[] {
-  return splitByDuration(matches, (ms) => buildAfficheTimeline(ms).total, maxSeconds).map(buildAfficheTimeline);
+export function buildAfficheStoryParts(matches: TeamMatch[], maxSeconds = STORY_MAX_SECONDS, o: AfficheOptions = {}): AfficheTimeline[] {
+  return splitByDuration(matches, (ms) => buildAfficheTimeline(ms, o).total, maxSeconds).map((ms) => buildAfficheTimeline(ms, o));
 }
