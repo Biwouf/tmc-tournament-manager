@@ -327,7 +327,7 @@ vitrine rend en `cover`) :
 
 | Champ de config | Composant | Cadre |
 |---|---|---|
-| `home.hero_image` | `HeroSection` | fond plein du bandeau |
+| `home.hero_image` | `HeroSection` | fond plein du bandeau ; « Photo d'illustration » en bas à droite si c'est la photo de galerie posée à l'inscription (`isIllustrationPhoto`, SAAS_ONBOARDING §14.12) |
 | `home.school_teaser_image` | `SchoolTeaserSection` | moitié de la carte, `min-h-64` |
 | `home.infra_teaser[].image` | `InfraTeaserSection` | `4/3` |
 | `club.president.photo` | `PresidentSection` | médaillon rond `176×176` |

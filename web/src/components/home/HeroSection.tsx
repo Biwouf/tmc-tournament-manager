@@ -5,6 +5,7 @@ import { useContactDrawer } from '../../contexts/ContactDrawerContext';
 import { isPublished, PAGES } from '../../lib/site';
 import { configImageUrl } from '../../lib/configImage';
 import { focalPointStyle } from '../../lib/focalPoint';
+import { isIllustrationPhoto } from '../../../../shared/defaultImages.mjs';
 
 /** Hero de l'accueil — titre réel, ou nom du club en l'absence de titre. */
 export default function HeroSection() {
@@ -23,6 +24,10 @@ export default function HeroSection() {
         <>
           <ConfigImage sizes="100vw" fetchPriority="high" loading="eager" decoding="async" src={image} alt="" className="absolute inset-0 h-full w-full object-cover" style={focalPointStyle(home.hero_image_focal)} />
           <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/45 to-black/20" />
+          {/* Photo de la galerie posée à l'inscription : mention tant que le club ne l'a pas remplacée. */}
+          {isIllustrationPhoto(home.hero_image) && (
+            <span className="absolute right-3 bottom-2 z-10 text-[11px] text-white/70">Photo d’illustration</span>
+          )}
         </>
       )}
       <div className="shell relative flex min-h-[62vh] flex-col justify-end py-16 sm:py-24">

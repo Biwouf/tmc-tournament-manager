@@ -91,10 +91,19 @@
 .fl-card-photo { position: absolute; top: 10px; right: 10px; z-index: 1; display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; background: rgba(10, 10, 10, 0.72); color: var(--fl-chalk); font-family: var(--mono); font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer; }
 .fl-card-photo:focus-within { outline: 2px solid var(--fl-chalk); outline-offset: 2px; }
 .fl-card-photo input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+/* Photo de la galerie (ONBOARDING_IMAGES_DEFAUT, 07/12/2026) : mention en bas à droite, comme sur le site. */
+.fl-card-illustration { position: absolute; right: 10px; bottom: 8px; z-index: 1; padding: 2px 8px; background: rgba(10, 10, 10, 0.55); color: rgba(255, 255, 255, 0.85); font-size: 11px; }
+.fl-gallery { display: flex; flex-direction: column; gap: 8px; }
+.fl-gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.fl-gallery-item { position: relative; aspect-ratio: 16 / 9; padding: 0; border: 0; background: var(--fl-night-2); cursor: pointer; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14); }
+.fl-gallery-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fl-gallery-item[aria-checked='true'] { box-shadow: 0 0 0 3px var(--fl-chalk); }
+.fl-gallery-item:focus-visible { outline: 2px solid var(--fl-chalk); outline-offset: 3px; }
 .fl-card img[data-loaded='false'] { opacity: 0; }
 .fl-skeleton { position: absolute; inset: 0; background: linear-gradient(90deg, #2a2722, #34302a, #2a2722); background-size: 200% 100%; animation: fl-shimmer 1.2s linear infinite; }
 .fl-card-logo { position: absolute; left: 18px; bottom: -30px; width: 64px; height: 64px; border-radius: 50%; border: 3px solid var(--fl-night-2); overflow: hidden; display: flex; align-items: center; justify-content: center; color: #fff; }
 .fl-card-logo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #fff; }
+.fl-card-logo img[data-logo='generated'] { object-fit: cover; background: transparent; }
 .fl-card-logo b { font-size: 17px; letter-spacing: 0.02em; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35); }
 /* Logo déposé à la main (30/11/2026) : à droite de la pastille, sous le bandeau. */
 .fl-card-logo-pick { position: absolute; left: 92px; bottom: -28px; z-index: 1; display: inline-flex; align-items: center; min-height: 24px; color: var(--fl-stone-400); font-family: var(--mono); font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }

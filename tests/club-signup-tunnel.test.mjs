@@ -206,9 +206,12 @@ async function renderTunnel({ draft, rawDraft, mobile = false, turnstileToken = 
   const requests = [];
   // P2 : « N équipes en championnat » (`tenup-lookup`, `{ lookup_token, teams: true }`), à part.
   const teamsRequests = [];
+  const galleryFetches = [];
   globalThis.fetch = async (url, init) => {
     // Image déposée (`dataUrlToBlob`) : relue sans réseau.
     if (String(url).startsWith('data:image/')) return new Response(new Blob(['img'], { type: 'image/png' }));
+    // Photo de la galerie (`public/default-photos/`), relue par le navigateur à l'envoi.
+    if (String(url).startsWith('/default-photos/')) { galleryFetches.push(String(url)); return new Response(new Blob(['jpg'], { type: 'image/jpeg' })); }
     const lookup = String(url).endsWith('/tenup-lookup');
     if (lookup && JSON.parse(init.body).teams === true) {
       teamsRequests.push(JSON.parse(init.body));
@@ -254,6 +257,8 @@ async function renderTunnel({ draft, rawDraft, mobile = false, turnstileToken = 
       const exports = read([p, `${p}.ts`, `${p}.tsx`, `${p}.mjs`].find(existsSync));
       // Le canvas n'existe pas sous jsdom : les teintes du logo sont simulées.
       if (name.endsWith('/signupImage')) return { ...exports, paletteFromUrl: async () => palette };
+      // … et le logo dessiné : une data URL qui dit ses initiales et sa couleur.
+      if (name.endsWith('/generatedLogo')) return { ...exports, generatedLogoDataUrl: (initials, color) => `data:image/png;base64,${initials}${color}` };
       return exports;
     };
     vm.runInThisContext(`(function(require,module,exports){${code}\n})`, { filename: file })(require, mod, mod.exports);
@@ -282,7 +287,7 @@ async function renderTunnel({ draft, rawDraft, mobile = false, turnstileToken = 
   /** Laisse passer les vérifications d'adresse (300 ms) et les réponses simulées. */
   const settle = async (ms = 350) => { await act(async () => { await new Promise(r => setTimeout(r, ms)); }); await flush(); await flush(); };
   const saved = () => dom.window.sessionStorage.getItem(lib.DRAFT_KEY);
-  return { dom, container, requests, teamsRequests, auth, rpcs, widgets, button, click, type, settle, saved, flush, act, unmount: () => act(async () => rootNode.unmount()) };
+  return { dom, container, requests, teamsRequests, galleryFetches, auth, rpcs, widgets, button, click, type, settle, saved, flush, act, unmount: () => act(async () => rootNode.unmount()) };
 }
 
 test('P0 étape 1 : ni champ Sport ni placeholder d’exemple, nom en casse réelle ; club-signup reçoit tennis', async () => {
@@ -630,6 +635,9 @@ test('P1 parcours Ten’Up complet : lien → carte préremplie → e-mail → c
       email: 'president@moissac-tc.fr', turnstile_token: fields.turnstile_token, lookup_token: MOISSAC.lookup_token, short_name: 'Moissac' });
     assert.equal(signup.form.get('logo'), null, 'logo et bandeau copiés par le serveur, rien d’envoyé');
     assert.equal(signup.form.get('photo'), null);
+    assert.equal(signup.form.get('photo_illustration'), null, 'bandeau Ten’Up : pas de photo de galerie');
+    assert.equal(signup.form.get('logo_generated'), null, 'logo Ten’Up : pas de logo dessiné');
+    assert.equal(t.galleryFetches.length, 0);
     assert.equal(signup.form.get('tenup_url'), null, 'le lien Ten’Up n’est jamais envoyé');
     // P2 : on reste dans l'onglet, le code s'attend.
     assert.match(text(), /Code envoyé\. Il arrive en moins d’une minute\./);
@@ -1014,8 +1022,9 @@ test('W3 ordinateur : ligne « Logo retouché » dans le formulaire, l’aperçu
       await u.settle();
       assert.equal(u.container.querySelector('.fl-logo-row'), null, lookup.logo_verdict);
       if (lookup.logo_verdict === 'monogram') {
-        assert.equal(u.container.querySelector('.fl-card-logo img'), null);
-        assert.equal(u.container.querySelector('.fl-card-logo b').textContent, 'MTC', 'initiales');
+        // Logo trop petit : le logo dessiné aux initiales (ONBOARDING_IMAGES_DEFAUT), envoyé à part.
+        assert.equal(u.container.querySelector('.fl-card-logo img').dataset.logo, 'generated');
+        assert.match(u.container.querySelector('.fl-card-logo img').getAttribute('src'), /base64,MTC#/, 'initiales');
       }
       await u.click(u.button('Oui, c’est mon club'));
       await u.type('fl-email', 'president@moissac-tc.fr');
@@ -1023,13 +1032,15 @@ test('W3 ordinateur : ligne « Logo retouché » dans le formulaire, l’aperçu
       await u.click(u.button('Recevoir mon code'));
       await u.settle(10);
       assert.equal(u.requests.find(r => r.kind === 'signup').form.get('logo_variant'), null, 'rien à choisir');
+      assert.equal(Boolean(u.requests.find(r => r.kind === 'signup').form.get('logo_generated')), lookup.logo_verdict === 'monogram');
     } finally { await u.unmount(); }
   }
 });
 
 test('écran 02 : photo du club toujours modifiable — « Ajouter » sans photo Ten’Up, « Changer » sinon', async () => {
   const { banner_url: _b, ...noBanner } = MOISSAC;
-  for (const [lookup, label] of [[MOISSAC, 'Changer la photo'], [noBanner, 'Ajouter une photo']]) {
+  // Sans bandeau Ten'Up, une photo de la galerie est posée d'office (ONBOARDING_IMAGES_DEFAUT) : « Changer ».
+  for (const [lookup, label] of [[MOISSAC, 'Changer la photo'], [noBanner, 'Changer la photo']]) {
     const t = await renderTunnel({ turnstileToken: 'jeton', respond: network({ lookup: () => json(200, lookup) }) });
     try {
       await t.type('fl-tenup-url', LINK, { paste: true });
@@ -1076,6 +1087,79 @@ test('écran 02 : logo toujours modifiable — « Ajouter » sans logo Ten’Up,
     assert.ok(form.get('logo'), 'le fichier part');
     assert.equal(form.get('logo_variant'), null);
   } finally { await t.unmount(); }
+});
+
+test('écran 02, club sans logo ni photo : photo de la galerie d’office, logo dessiné ; galerie au clavier ; les deux partent à l’envoi', async () => {
+  const { banner_url: _b, logo_url: _l, ...bare } = MOISSAC;
+  const t = await renderTunnel({ turnstileToken: 'jeton', respond: network({ lookup: () => json(200, bare) }) });
+  try {
+    await t.type('fl-tenup-url', LINK, { paste: true });
+    await t.click(t.button('Trouver mon club'));
+    await t.settle();
+    const banner = () => t.container.querySelector('.fl-card-banner > img');
+    const auto = lib.signupPhoto({ photo: null, galleryPhoto: null }, bare);
+    assert.equal(auto.kind, 'gallery');
+    assert.equal(banner().getAttribute('src'), auto.src, 'la photo choisie d’office');
+    assert.equal(banner().dataset.photo, 'gallery');
+    assert.equal(lib.signupPhoto({ photo: null, galleryPhoto: null }, bare).src, auto.src, 'toujours la même pour ce club');
+    // Mention dès que la photo est chargée.
+    await t.act(async () => banner().dispatchEvent(new t.dom.window.Event('load')));
+    assert.equal(t.container.querySelector('.fl-card-illustration').textContent, 'Photo d’illustration');
+    // Logo dessiné : initiales du club sur la couleur choisie (premier échantillon, sans logo).
+    const logo = t.container.querySelector('.fl-card-logo img');
+    assert.equal(logo.dataset.logo, 'generated');
+    assert.equal(logo.getAttribute('src'), `data:image/png;base64,MTC${lib.COLOR_SAMPLES[0].colors[0]}`);
+    assert.equal(t.container.querySelector('.fl-card-logo-pick').textContent, 'Ajouter un logo');
+
+    // Galerie : le sport du club d'abord (Tennis), boutons radio, flèches.
+    await t.click(t.button('Choisir une photo dans la galerie'));
+    const items = () => [...t.container.querySelectorAll('#fl-gallery [role="radio"]')];
+    assert.equal(items().length, 10);
+    assert.match(items()[0].getAttribute('aria-label'), /^Tennis/);
+    const padel = items().find(item => /^Padel couvert, gazon bleu/.test(item.getAttribute('aria-label')));
+    await t.click(padel);
+    assert.equal(banner().getAttribute('src'), '/default-photos/padel-couvert-1.jpg');
+    assert.equal(items().find(item => item.getAttribute('aria-checked') === 'true').getAttribute('aria-label'), 'Padel couvert, gazon bleu');
+    await t.act(async () => items().find(item => item.tabIndex === 0).dispatchEvent(new t.dom.window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })));
+    await t.flush();
+    assert.equal(banner().getAttribute('src'), '/default-photos/padel-couvert-2.jpg');
+    assert.equal(JSON.parse(t.saved()).galleryPhoto, 'padel-couvert-2', 'gardée au rechargement');
+
+    await t.click(t.button('Oui, c’est mon club'));
+    await t.type('fl-email', 'president@moissac-tc.fr');
+    await t.click(t.container.querySelector('#fl-consent'));
+    await t.click(t.button('Recevoir mon code'));
+    await t.settle(10);
+    const form = t.requests.find(r => r.kind === 'signup').form;
+    assert.deepEqual(t.galleryFetches, ['/default-photos/padel-couvert-2.jpg']);
+    assert.equal(form.get('photo'), null);
+    assert.equal(form.get('photo_illustration').type, 'image/jpeg');
+    assert.equal(form.get('logo'), null);
+    assert.equal(form.get('logo_generated').type, 'image/png');
+  } finally { await t.unmount(); }
+});
+
+test('écran 02 : une photo déposée l’emporte sur la galerie ; le formulaire n’envoie jamais deux photos ni deux logos', async () => {
+  const own = 'data:image/png;base64,iVBORw0KGgo=';
+  const { banner_url: _b, logo_url: _l, ...bare } = MOISSAC;
+  assert.deepEqual(lib.signupPhoto({ photo: own, galleryPhoto: 'tennis-dur-1' }, bare), { src: own, kind: 'own', gallery: null });
+  assert.equal(lib.signupPhoto({ photo: null, galleryPhoto: 'tennis-dur-1' }, MOISSAC).src, '/default-photos/tennis-dur-1.jpg', 'choisie à la main : avant le bandeau Ten’Up');
+  assert.equal(lib.signupPhoto({ photo: null, galleryPhoto: null }, MOISSAC).kind, 'tenup');
+  assert.equal(lib.signupPhoto({ photo: null, galleryPhoto: 'inconnue' }, MOISSAC).kind, 'tenup');
+  const blob = new Blob(['x'], { type: 'image/png' });
+  const base = { name: 'a', city: 'b', slug: 'abc', color: '#000000', email: 'a@b.fr', turnstileToken: 't' };
+  const both = lib.signupForm({ ...base, photo: blob, photoIllustration: blob, logo: blob, logoGenerated: blob });
+  assert.ok(both.get('photo')); assert.equal(both.get('photo_illustration'), null);
+  assert.ok(both.get('logo')); assert.equal(both.get('logo_generated'), null);
+  const defaults = lib.signupForm({ ...base, photoIllustration: blob, logoGenerated: blob });
+  assert.ok(defaults.get('photo_illustration')); assert.ok(defaults.get('logo_generated'));
+  // Brouillon : une photo de galerie inconnue retombe sur le choix d'office.
+  const storage = new Map();
+  const store = { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v) };
+  store.setItem(lib.DRAFT_KEY, JSON.stringify({ ...lib.emptyDraft(), galleryPhoto: '../../etc' }));
+  assert.equal(lib.loadDraft(store).galleryPhoto, null);
+  store.setItem(lib.DRAFT_KEY, JSON.stringify({ ...lib.emptyDraft(), galleryPhoto: 'padel-exterieur-1' }));
+  assert.equal(lib.loadDraft(store).galleryPhoto, 'padel-exterieur-1');
 });
 
 test('arrivée depuis la landing (?tenup=) : lien repris, recherche automatique s’il est valide', () => {
