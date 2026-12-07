@@ -406,14 +406,28 @@ test('PR B — what Ten’Up does not give: the attractive list, in order, with 
   const completion = load('src/lib/siteCompletion.ts');
   assert.deepEqual(completion.attractiveItems(parseClubConfig({})).map((e) => [e.id, e.done, e.path]), [
     ['hero_image', false, '/admin/site/accueil?retour=site'],
+    ['logo', false, '/admin/site?retour=site#panneau-brand'],
     ['president_quote', false, '/admin/site?retour=site#panneau-club'],
     ['stats', false, '/admin/site/accueil?retour=site'],
     ['partners', false, '/admin/site/partenaires?retour=site'],
     ['social', false, '/admin/site?retour=site#panneau-social'],
   ]);
   assert.equal(completion.attractiveItems(parseClubConfig({
+    brand: { logo: 'x.png' },
     home: { hero_image: 'x.webp', stats: [{ value: '6', label: 'courts' }] }, club: { president: { quote: 'Bienvenue' } }, partners: [{ logo: 'x' }], social: { instagram_url: 'https://instagram.com/x' },
   })).every((e) => e.done), true);
+  // ONBOARDING_IMAGES_DEFAUT : la photo de la galerie et le logo dessiné posés à l'inscription attendent ceux du club.
+  const config = 'https://x.supabase.co/storage/v1/object/public/content-images/c1/config/';
+  const defaults = completion.attractiveItems(parseClubConfig({
+    brand: { logo: `${config}1733580000000-logo-generated.png` }, home: { hero_image: `${config}1733580000000-hero-illustration.jpg` },
+  }));
+  assert.deepEqual(defaults.slice(0, 2).map((e) => [e.id, e.done]), [['hero_image', false], ['logo', false]]);
+  assert.match(defaults[0].detail, /^Remplacez la photo d’illustration/);
+  assert.match(defaults[1].detail, /^Vos initiales tiennent lieu de logo/);
+  const replaced = completion.attractiveItems(parseClubConfig({
+    brand: { logo: `${config}1733590000000-logo.png` }, home: { hero_image: `${config}1733590000000-hero-image.webp` },
+  }));
+  assert.deepEqual(replaced.slice(0, 2).map((e) => [e.id, e.done]), [['hero_image', true], ['logo', true]]);
   assert.equal(completion.isReturnSearch('?retour=site'), true);
   assert.equal(completion.isReturnSearch('?retour=autre'), false);
 });

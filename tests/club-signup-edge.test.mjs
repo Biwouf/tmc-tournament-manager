@@ -367,6 +367,51 @@ const W3_VARIANTS = ['clean-1024', 'avatar-256', 'maskable-512', 'maskable-192',
 const cleanedCache = () => ({ name: 'MOISSAC TENNIS CLUB', logo_path: '_lookup/60820110/1-logo.jpg', banner_path: null, logo_verdict: 'cleaned',
   logo_variants: Object.fromEntries(W3_VARIANTS.map((n) => [n, `_lookup/60820110/1-logo-${n}.png`])) });
 
+test('club-signup (images par défaut): gallery photo and drawn logo get recognisable names; the drawn logo only without any other', async () => {
+  const handler = await load('club-signup');
+  const { isGeneratedLogo, isIllustrationPhoto } = await import('../shared/defaultImages.mjs');
+  const { signLookupToken } = await lookupTokens();
+  const token = await signLookupToken(LOOKUP_SECRET, '60820110', new Date().toISOString());
+  const drawn = () => new Blob([PNG], { type: 'image/png' });
+  const gallery = () => new Blob([JPEG], { type: 'image/jpeg' });
+  const signup = async (fields, cache) => {
+    const w = world(); w.env.LOOKUP_HMAC_SECRET = LOOKUP_SECRET; w.cache['60820110'] = cache;
+    const response = await handler(form({ lookup_token: token, logo: undefined, photo: undefined, ...fields }));
+    return { w, status: response.status, create: w.rpc.find(r => r.name === 'club_self_serve_create')?.args };
+  };
+
+  // Club Ten'Up sans logo ni bandeau : les deux images par défaut sont posées.
+  let { w, status, create } = await signup({ photo_illustration: gallery(), logo_generated: drawn() }, { name: 'X' });
+  assert.equal(status, 200);
+  assert.deepEqual(w.uploads.map(u => u.path.replace(/\d{13}/, 'T')).sort(), [
+    `${create.p_club}/config/T-hero-illustration.jpg`, `${create.p_club}/config/T-logo-generated.png`]);
+  assert.ok(isIllustrationPhoto(create.p_hero_image));
+  assert.ok(isGeneratedLogo(create.p_logo));
+  assert.deepEqual(w.removed, []);
+
+  // Logo trop petit (monogramme) : le logo dessiné est posé, l'original reste restaurable.
+  ({ w, create } = await signup({ logo_generated: drawn() }, { ...cleanedCache(), logo_verdict: 'monogram', logo_variants: undefined }));
+  assert.ok(isGeneratedLogo(create.p_logo));
+  assert.match(create.p_logo_original, /\d+-logo\.jpg$/);
+
+  // Le club a un logo (Ten'Up copié) : le logo dessiné est retiré ; une photo de galerie choisie l'emporte sur le bandeau.
+  ({ w, create } = await signup({ photo_illustration: gallery(), logo_generated: drawn() },
+    { logo_path: '_lookup/60820110/1-logo.webp', banner_path: '_lookup/60820110/1-banner.jpg' }));
+  assert.match(create.p_logo, /\d+-logo\.webp$/);
+  assert.ok(isIllustrationPhoto(create.p_hero_image));
+  assert.deepEqual(w.copies.map(([from]) => from), ['_lookup/60820110/1-logo.webp'], 'banner not copied');
+  assert.deepEqual(w.removed.map(p => p.replace(/\d{13}/, 'T')), [`${create.p_club}/config/T-logo-generated.png`]);
+
+  // Photo et logo envoyés par le club : les images par défaut sont ignorées, jamais téléversées.
+  ({ w, create } = await signup({ logo: new Blob([PNG], { type: 'image/png' }), photo: gallery(), photo_illustration: gallery(), logo_generated: drawn() }, {}));
+  assert.deepEqual(w.uploads.map(u => u.path.replace(/\d{13}/, 'T')).sort(), [`${create.p_club}/config/T-hero-image.jpg`, `${create.p_club}/config/T-logo.png`]);
+  assert.equal(isGeneratedLogo(create.p_logo) || isIllustrationPhoto(create.p_hero_image), false);
+
+  // Le logo dessiné est un PNG, rien d'autre.
+  ({ status } = await signup({ logo_generated: gallery() }, {}));
+  assert.equal(status, 400);
+});
+
 test('club-signup W3: retouched logo by default, original kept, variants copied to config/logo/, logo_choice', async () => {
   const handler = await load('club-signup');
   const { signLookupToken } = await lookupTokens();
