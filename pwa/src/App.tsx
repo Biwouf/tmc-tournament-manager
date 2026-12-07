@@ -27,6 +27,7 @@ import { useClubConfig } from './hooks/useClubConfig';
 import { applyClubTheme } from './lib/theme';
 import { hideSplash, rememberSplashBrand } from './lib/splash';
 import { reconcileCoursePush } from './lib/coursePush';
+import { recordVisit } from './lib/visits';
 import { buildAppIcons, iconsFromVariants, variantsFor } from './lib/appIcons';
 import { useScrollMemory } from './hooks/useScrollMemory';
 import OfflineNotice from './components/layout/OfflineNotice';
@@ -63,6 +64,18 @@ function AppShell() {
     };
   }, [user?.id, authLoading]);
   const { club } = useClub();
+  // Audience : au lancement, au changement de session et au retour sur l'app (jour suivant).
+  useEffect(() => {
+    if (authLoading || !club) return;
+    const record = () => { if (document.visibilityState === 'visible') recordVisit(club.id, user?.id ?? null); };
+    record();
+    window.addEventListener('focus', record);
+    document.addEventListener('visibilitychange', record);
+    return () => {
+      window.removeEventListener('focus', record);
+      document.removeEventListener('visibilitychange', record);
+    };
+  }, [club, user?.id, authLoading]);
   const { config, isFetched: configFetched, isSuccess: configLoaded } = useClubConfig();
   const location = useLocation();
   const immersive = /^\/matches\/(?!new(?:\/|$))[^/]+(?:\/score)?\/?$/.test(location.pathname);
