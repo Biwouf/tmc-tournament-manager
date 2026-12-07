@@ -39,6 +39,11 @@ const RENCONTRES = [
   r('2026-11-29', '09:00', "VALENCE D'AGEN TENNIS CLUB 4", 'away'),
   r('2026-11-29', '09:30', 'THÉOPOLITAIN LAGARDAIS TENNIS 4', 'home', { opponentLogo: 'https://x.test/logo.png' }),
 ];
+const recapRow = (i, result, scoreClub, scoreOpp, extra = {}) => ({
+  id: `r${i}`, date: '2026-12-05', team: `ÉQUIPE ${i}`, teamNo: String(i), cat: 'Seniors H', division: 'Pré-nationale', comp: 'Championnat',
+  opp: { name: 'MONTBARTIER', sub: 'TENNIS CLUB 1' }, oppFull: 'MONTBARTIER TENNIS CLUB 1', oppLogo: null, home: i % 2 === 0, scoreClub, scoreOpp, result, wo: false, stage: null, ...extra,
+});
+const RECAP = [recapRow(1, 'V', 4, 2, { oppLogo: 'https://x.test/logo.png' }), recapRow(2, 'N', 3, 3), recapRow(3, 'D', 1, 3)];
 const PROGRAMME = [{ heure: '18:00', type_tournoi: '30/1 SM Senior', j1_prenom: 'Jean', j1_nom: 'A', j1_classement: '30/1', j1_club: 'TC', j2_prenom: 'Luc', j2_nom: 'B', j2_classement: '30/1', j2_club: 'AS' }];
 
 test('Registry: unique ids, defaults are live, the four rencontres templates offered to everyone', () => {
@@ -49,6 +54,30 @@ test('Registry: unique ids, defaults are live, the four rencontres templates off
   assert.deepEqual(registry.listTemplates('rencontres').map((t) => t.id),
     ['rencontres-classique', 'rencontres-affiche', 'rencontres-court', 'rencontres-broadcast']);
   for (const d of ['tournoi', 'rencontres']) assert.equal(registry.templateById(registry.DEFAULT_TEMPLATE[d]).status, 'live');
+});
+
+test('Registry: weekend recap catalogue in preview (super-admin only), default is one of them', () => {
+  const ids = registry.listTemplates('recap', { superAdmin: true }).map((t) => t.id);
+  assert.deepEqual(ids, ['recap-affiche', 'recap-court', 'recap-broadcast', 'recap-tableau']);
+  assert.deepEqual(registry.listTemplates('recap'), [], 'hidden from club admins while in preview');
+  assert.ok(ids.includes(registry.DEFAULT_TEMPLATE.recap));
+  assert.equal(registry.defaultTemplateFor('recap', 'recap-court', { superAdmin: true }), 'recap-court');
+  assert.equal(registry.defaultTemplateFor('recap', 'rencontres-court', { superAdmin: true }), registry.DEFAULT_TEMPLATE.recap);
+  const all = [...registry.listTemplates('tournoi', { superAdmin: true }), ...registry.listTemplates('rencontres', { superAdmin: true }), ...registry.listTemplates('recap', { superAdmin: true })];
+  assert.equal(new Set(all.map((t) => t.id)).size, all.length);
+});
+
+test('Recap templates: image catalogue (feed 1080 × 1350 and story), still = poster frame of each page', () => {
+  for (const t of registry.listTemplates('recap', { superAdmin: true })) {
+    assert.deepEqual(t.formats, ['feed', 'story'], t.id);
+    assert.equal(typeof t.buildStills, 'function', t.id);
+    for (const [format, H] of [['feed', 1350], ['story', 1920]]) {
+      const stills = t.buildStills({ rows: RECAP }, { format, compo: false, partners: 2 });
+      assert.equal(stills.length, 1, t.id);
+      assert.deepEqual([stills[0].W, stills[0].H], [1080, H], t.id);
+      assert.ok(t.posterTime(stills[0]) <= stills[0].total, t.id);
+    }
+  }
 });
 
 test('Club default: saved id kept when offered, otherwise the subject default', () => {
@@ -68,13 +97,13 @@ test('config.videos: read tolerantly, unknown keys and bad types fall back', () 
 });
 
 test('Every template honours the contract on real data: size, duration, poster frame, story parts ≤ 30 s', () => {
-  for (const [domain, input] of [['tournoi', { matches: PROGRAMME, homeClub: 'TC' }], ['rencontres', { matches: RENCONTRES }]]) {
+  for (const [domain, input] of [['tournoi', { matches: PROGRAMME, homeClub: 'TC' }], ['rencontres', { matches: RENCONTRES }], ['recap', { rows: RECAP }]]) {
     for (const t of registry.listTemplates(domain, { superAdmin: true })) {
       assert.ok(t.formats.length > 0, t.id);
       for (const format of t.formats) {
         const tl = t.buildTimeline(input, { format, compo: false, partners: 3 });
         assert.equal(tl.W, 1080, t.id);
-        assert.equal(tl.H, format === 'story' ? 1920 : 1080, t.id);
+        assert.equal(tl.H, format === 'story' ? 1920 : format === 'feed' ? 1350 : 1080, t.id);
         assert.ok(tl.total > 5 && tl.total < 60, `${t.id} lasts ${tl.total}`);
         const p = t.posterTime(tl);
         assert.ok(p >= 0 && p <= tl.total, `${t.id} poster ${p} / ${tl.total}`);

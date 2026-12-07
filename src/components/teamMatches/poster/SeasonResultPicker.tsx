@@ -3,19 +3,10 @@ import { supabase } from '../../../lib/supabase';
 import { useClub } from '../../../contexts/ClubContext';
 import type { TeamMatchLine } from '../../../types';
 import { CELL_CLASSES, type RencontreEntry } from '../gridTypes';
-import { competitionLabel, etapeLabelCourt, totalPointsFormat } from '../teamMatchLabels';
+import { competitionLabel, etapeLabelCourt } from '../teamMatchLabels';
+import { isRencontreFinished as isFinished } from '../recap/weekendRecap';
 import { formatRencontreDate } from './posterHelpers';
 import ResultPosterSection, { type ResultPosterFile } from './ResultPosterSection';
-
-/**
- * Rencontre terminée : tous les points du format sont attribués (WO compris), ou rencontre
- * confirmée (un double sans enjeu peut rester non joué, ex. 3–0 en 3S1D). Le score se remplit
- * au fil des matchs, un score partiel (ex. 2–1 en 4S2D) n'est donc pas une fin de rencontre.
- */
-function isFinished({ rencontre, competition }: RencontreEntry) {
-  if (rencontre.score_club === null || rencontre.score_adverse === null) return false;
-  return !!rencontre.confirmed_at || rencontre.score_club + rencontre.score_adverse === totalPointsFormat(competition.format);
-}
 
 function entryLabel({ rencontre, etape, equipe, competition }: RencontreEntry) {
   return `${formatRencontreDate(rencontre.date_heure)} · ${competitionLabel(competition)} · Éq. ${equipe.numero} ${etapeLabelCourt(etape)} · ${rencontre.score_club}–${rencontre.score_adverse} ${rencontre.club_adverse}`;

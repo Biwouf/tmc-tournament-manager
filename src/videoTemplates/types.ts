@@ -5,9 +5,11 @@
 import type { TeamMatch } from '../types';
 import type { Ctx2D, FrameAssets } from './_kit/draw';
 import type { AnimPalette } from './_kit/palette';
+import type { AnimOpponent } from './_kit/rencontres';
 
-export type VideoDomain = 'tournoi' | 'rencontres';
-export type VideoFormat = 'story' | 'carre';
+export type VideoDomain = 'tournoi' | 'rencontres' | 'recap';
+/** `story` 1080 × 1920, `carre` 1080 × 1080, `feed` 1080 × 1350 (publication 4:5 Instagram / Facebook). */
+export type VideoFormat = 'story' | 'carre' | 'feed';
 
 /** Ce que le moteur et le lecteur lisent d'une timeline ; le reste appartient au modèle. */
 export type BaseTimeline = { W: number; H: number; total: number };
@@ -36,12 +38,56 @@ export type RencontresTexts = {
   homeName: string;
 };
 
+/** Résultat du club sur une rencontre : victoire, défaite, nul. */
+export type RecapResult = 'V' | 'D' | 'N';
+
+/** Une rencontre terminée du récap du week-end (calculée par `teamMatches/recap/weekendRecap.ts`). */
+export type RecapRow = {
+  id: string;
+  /** Jour local YYYY-MM-DD. */
+  date: string;
+  /** « ÉQUIPE 2 » et « 2 ». */
+  team: string;
+  teamNo: string;
+  /** Catégorie courte : « Seniors H », « +35 ans F ». */
+  cat: string;
+  /** Division de l'équipe (« Pré-nationale »), vide si inconnue. */
+  division: string;
+  comp: string;
+  opp: AnimOpponent;
+  /** Nom complet de l'adversaire en majuscules, jamais tronqué (texte auto-ajusté). */
+  oppFull: string;
+  /** URL du logo du club adverse, `null` sans logo : repli typographique, jamais d'initiales. */
+  oppLogo: string | null;
+  home: boolean;
+  /** Score toujours lu côté club : « points du club – points de l'adversaire ». */
+  scoreClub: number;
+  scoreOpp: number;
+  result: RecapResult;
+  wo: boolean;
+  /** Stade de phase finale en majuscules, `null` en poule. */
+  stage: string | null;
+};
+
+/** Récap : toutes les rencontres terminées ; `page` (0…) limite la timeline à une image du carrousel. */
+export type RecapInput = { rows: RecapRow[]; page?: number };
+
+export type RecapTexts = {
+  /** Nom du club en majuscules. */
+  kicker: string;
+  /** « RÉSULTATS DU WEEK-END » */
+  title: string;
+  /** « 5 – 6 DÉCEMBRE » */
+  dateLabel: string;
+};
+
 /** Données d'un sujet. `TeamMatch.compo` est chargée par l'appelant quand l'option est active. */
 export type VideoInput = {
   tournoi: { matches: ProgrammeMatch[]; homeClub: string | null };
   rencontres: { matches: TeamMatch[] };
+  recap: RecapInput;
 };
-export type VideoTexts = { tournoi: TournoiTexts; rencontres: RencontresTexts };
+export type VideoTexts = { tournoi: TournoiTexts; rencontres: RencontresTexts; recap: RecapTexts };
 
 /** Réglages d'une vidéo. Un modèle ignore ceux qu'il ne propose pas (`formats`, `compo`). */
 export type BuildOptions = { format: VideoFormat; compo: boolean; partners: number };
@@ -61,8 +107,13 @@ export interface VideoTemplate<D extends VideoDomain = VideoDomain, Tl extends B
   buildTimeline(input: VideoInput[D], o: BuildOptions): Tl;
   /** Stories Facebook de `maxSeconds` au plus, chacune une timeline complète. */
   buildStoryParts(input: VideoInput[D], maxSeconds: number, o: BuildOptions): Tl[];
-  /** Instant de l'image fixe (vignette, aperçu sans animation). */
+  /** Instant de l'image fixe (vignette, aperçu sans animation, image téléchargée). */
   posterTime(tl: Tl): number;
+  /**
+   * Images fixes (catalogue d'images, sujet `recap`) : une timeline par image du carrousel, chacune
+   * dessinée par `render` à son `posterTime`. Absent : le modèle ne propose que la vidéo.
+   */
+  buildStills?(input: VideoInput[D], o: BuildOptions): Tl[];
   /** Avertissements à afficher sous l'aperçu (ex. récap qui déborde). */
   warnings?(tl: Tl, o: BuildOptions): string[];
   /** Dessine l'instant `T`. Pur et sans DOM : tourne aussi dans le worker d'export. */
