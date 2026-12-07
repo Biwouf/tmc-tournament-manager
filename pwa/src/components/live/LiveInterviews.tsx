@@ -1,47 +1,29 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { deleteInterview, readMatchInterviews } from '../../lib/interviews';
-import { uiMessage } from '../../lib/uiMessage';
+import { useQuery } from '@tanstack/react-query';
+import { readMatchInterviews } from '../../lib/interviews';
+import InterviewGroupCard from '../actu/InterviewGroupCard';
 import '../interviews/interviews.css';
 
-/** Zone mixte d'un live terminé : interviews publiées des joueurs du club. */
+/**
+ * Zone mixte d'un live terminé : la carte du fil des actus, une ligne par joueur interviewé, chacune
+ * vers la page de l'interview (lecture complète, partage et retrait s'y trouvent).
+ */
 export default function LiveInterviews({ matchId, clubId, userId }: { matchId: string; clubId: string; userId: string | null }) {
-  const queryClient = useQueryClient();
-  const key = ['live-interviews', clubId, matchId, userId];
-  const interviews = useQuery({ queryKey: key, queryFn: () => readMatchInterviews(matchId, clubId) });
-  const remove = useMutation({
-    mutationFn: deleteInterview,
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['live-interviews', clubId, matchId] }),
+  const interviews = useQuery({
+    queryKey: ['live-interviews', clubId, matchId, userId],
+    queryFn: () => readMatchInterviews(matchId, clubId),
   });
-  const list = (interviews.data ?? []).filter((i) => i.items.length);
-  if (!list.length) return null;
+  const players = (interviews.data ?? []).filter((i) => i.items.length);
+  if (!players.length) return null;
   return (
     <section className="mixed-zone" aria-label="Zone mixte">
-      <span className="mixed-zone-kicker">🎙️ ZONE MIXTE</span>
-      {list.map((i) => (
-        <article key={i.id} className="mixed-zone-card">
-          <h3>{i.player}</h3>
-          {i.items.map((item, n) => (
-            <div key={n} className="mixed-zone-item">
-              <p className="mixed-zone-question">{item.question}</p>
-              <p className="mixed-zone-answer">{item.answer}</p>
-            </div>
-          ))}
-          {i.can_delete && (
-            <button
-              className="mixed-zone-delete"
-              disabled={remove.isPending}
-              onClick={() => {
-                if (window.confirm('Retirer cette interview du récap ?')) remove.mutate(i.id);
-              }}
-            >
-              Retirer l’interview
-            </button>
-          )}
-        </article>
-      ))}
-      {remove.isError && (
-        <p className="booking-error" role="alert">{uiMessage(remove.error, 'Le retrait n’a pas abouti. Réessaie.')}</p>
-      )}
+      <InterviewGroupCard group={{
+        kind: 'interviews',
+        key: `live:${matchId}`,
+        at: players.reduce((last, p) => (p.published_at > last ? p.published_at : last), players[0].published_at),
+        context: players[0].context,
+        count: players.length,
+        players,
+      }} />
     </section>
   );
 }

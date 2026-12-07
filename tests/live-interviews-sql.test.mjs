@@ -302,6 +302,7 @@ test('interview feed: groups by rencontre, minors for members only, public page,
     const legacy = await newInterview(200, LEGACY, 103);
     await as(103, `SELECT interview_answer($1,'[{"question_id":"q1","texte":"Ancienne réponse."}]'::jsonb)`, [legacy]);
     await db.exec(await migration('2026120820_interview_feed'));
+    await db.exec(await migration('2026120821_interview_live_lines'));
     assert.deepEqual((await db.query(`SELECT answers_published=answers ok FROM live_interviews WHERE id='${legacy}'`)).rows, [{ ok: true }]);
     await db.exec(`UPDATE live_interviews SET published_at=now()-interval '10 days' WHERE id='${legacy}'`);
 
@@ -346,6 +347,7 @@ test('interview feed: groups by rencontre, minors for members only, public page,
     assert.equal(alex.members_only, false);
     assert.equal(alex.quote, long, 'longest answer');
     assert.equal(alex.opponent, 'Paul Pierre');
+    assert.deepEqual([alex.prenom, alex.nom], ['Alex', 'Martin']);
     assert.equal(rencontre.at, rencontre.players[0].published_at, 'anon: dated by the visible lines only');
     assert.equal(anon.items[0].context.event, 'Tournoi interne');
     assert.equal(anon.items[0].context.kind, 'live');
@@ -420,6 +422,10 @@ test('interview feed: groups by rencontre, minors for members only, public page,
     assert.equal((await zone(null, R1))[0].items[1].answer, fixed);
     assert.deepEqual(await zone(null, R2), [], 'zone mixte: minor hidden from anon');
     assert.deepEqual((await zone(103, R2)).map((z) => [z.player, z.members_only]), [['Léa Jeune', true]]);
+    // Zone mixte du live : la même ligne que le fil, avec le contexte de la rencontre.
+    const live = (await zone(null, R1))[0];
+    assert.deepEqual([live.interview_id, live.result, live.quote, live.context.club_adverse, live.can_delete],
+      [iAlex, 'win', fixed, 'Onet TC 1', false]);
 
     // Titre-citation de secours : première phrase, coupée au mot avant 160 caractères.
     const quote = (answers) => db.query('SELECT interview_title_quote($1::jsonb) q', [JSON.stringify(answers.map((answer) => ({ answer })))]).then((r) => r.rows[0].q);

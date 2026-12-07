@@ -1,6 +1,7 @@
 // Interview d'après-match (docs/specs/INTERVIEWS.md) : RPC live_interviews et Edge Function
 // generate-interview. Les droits sont contrôlés côté serveur.
 import { supabase } from './supabase';
+import type { Actu } from '../types';
 
 export type InterviewStatus = 'pending' | 'ready' | 'published' | 'declined' | 'removed' | 'expired';
 export type InterviewQuestion = { id: string; texte: string };
@@ -22,12 +23,44 @@ export type Interview = InterviewSummary & {
   questions: InterviewQuestion[];
   answers: InterviewAnswer[];
 };
-export type PublishedInterview = {
-  id: string;
-  side: string;
-  player: string;
+/** Ligne joueur d'une carte Zone mixte (RPC interview_line, côté serveur). */
+export type InterviewLine = Omit<InterviewSummary, 'id' | 'club_id' | 'status' | 'expires_at'> & {
+  interview_id: string;
   published_at: string;
+  player: string;
+  prenom: string | null;
+  nom: string | null;
+  /** Seulement pour un utilisateur connecté. */
+  member_id: string | null;
+  tone: number;
+  /** Seulement si la photo est lisible par l'appelant (membre d'un club commun, joueur majeur). */
+  avatar_path: string | null;
+  /** Joueur mineur : interview réservée aux membres du club (jamais envoyée aux autres). */
+  members_only: boolean;
+  match_type: 'simple' | 'double';
+  quote: string | null;
+};
+export type InterviewGroupContext =
+  | { kind: 'rencontre'; rencontre_id: string; equipe: number | null; club_adverse: string | null; competition: string | null; date: string | null }
+  | { kind: 'live'; live_match_id: string; match_date: string | null; event: string | null };
+/** Interviews d'une même rencontre (ou d'un même live hors rencontre). */
+export type InterviewGroup = {
+  kind: 'interviews';
+  key: string;
+  at: string;
+  context: InterviewGroupContext;
+  count: number;
+  players: InterviewLine[];
+};
+export type FeedItem = { kind: 'actu'; key: string; at: string; actu: Actu } | InterviewGroup;
+export type FeedType = 'all' | 'actus' | 'interviews';
+export type ClubFeed = { items: FeedItem[]; has_actus: boolean; has_interviews: boolean };
+export type FeedCursor = { before: string; key: string };
+
+export type PublishedInterview = InterviewLine & {
+  id: string;
   items: { question: string; answer: string }[];
+  context: InterviewGroupContext;
   can_delete: boolean;
 };
 
@@ -64,6 +97,14 @@ export const deleteInterview = (id: string) => rpc<null>('interview_delete', { p
 
 export const readMatchInterviews = (match: string, club: string) =>
   rpc<PublishedInterview[]>('live_match_interviews', { p_match: match, p_club: club });
+
+export const FEED_PAGE_SIZE = 10;
+
+/** Fil de l'onglet Actualités : actus publiées et groupes d'interviews, du plus récent au plus ancien. */
+export const readClubFeed = (club: string, type: FeedType, cursor: FeedCursor | null) =>
+  rpc<ClubFeed>('club_feed', {
+    p_club: club, p_type: type, p_before: cursor?.before ?? null, p_before_key: cursor?.key ?? null, p_limit: FEED_PAGE_SIZE,
+  });
 
 /** Fait préparer les questions par le journaliste (Claude), une seule fois par interview. */
 export async function prepareQuestions(id: string): Promise<InterviewQuestion[]> {

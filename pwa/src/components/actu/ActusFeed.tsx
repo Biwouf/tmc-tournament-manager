@@ -1,37 +1,31 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { supabase } from '../../lib/supabase';
 import { useClub } from '../../contexts/ClubContext';
-import type { Actu } from '../../types';
+import { FEED_PAGE_SIZE, readClubFeed, type FeedCursor } from '../../lib/interviews';
 import ActuCard from '../actus/ActuCard';
+import InterviewGroupCard from './InterviewGroupCard';
 import PullToRefreshWrapper from '../layout/PullToRefreshWrapper';
 import { LoadError, StaleNotice, CardSkeleton } from '../layout/LoadState';
-
-const PAGE_SIZE = 10;
-
-async function fetchActus(offset: number, clubId: string | null): Promise<Actu[]> {
-  const { data, error } = await supabase
-    .from('actus')
-    .select('*')
-    .eq('club_id', clubId)
-    .eq('published', true)
-    .order('published_at', { ascending: false })
-    .range(offset, offset + PAGE_SIZE - 1);
-  if (error) throw error;
-  return data as Actu[];
-}
 
 export default function ActusFeed() {
   const { clubId } = useClub();
   const { data, fetchNextPage, isFetching, isFetchingNextPage, isError, hasNextPage, refetch } =
     useInfiniteQuery({
-      queryKey: ['actus', clubId],
-      queryFn: ({ pageParam }) => fetchActus(pageParam, clubId),
-      initialPageParam: 0,
-      getNextPageParam: (lastPage, allPages) =>
-        lastPage.length < PAGE_SIZE ? undefined : allPages.length * PAGE_SIZE,
+      // Actus et groupes d'interviews (club_feed). Curseur (at, key) : un groupe qui remonte quand
+      // un coéquipier répond ne décale pas les pages suivantes.
+      queryKey: ['club-feed', clubId, 'all'],
+      queryFn: ({ pageParam }) => readClubFeed(clubId!, 'all', pageParam),
+      enabled: !!clubId,
+      initialPageParam: null as FeedCursor | null,
+      getNextPageParam: (lastPage) => {
+        const last = lastPage.items[lastPage.items.length - 1];
+        return last && lastPage.items.length >= FEED_PAGE_SIZE ? { before: last.at, key: last.key } : undefined;
+      },
     });
 
-  const allActus = data?.pages.flat() ?? [];
+  // Un groupe remonté entre deux pages peut revenir : on garde sa première occurrence.
+  const seen = new Set<string>();
+  const allActus = (data?.pages.flatMap((page) => page.items) ?? []).filter((item) =>
+    seen.has(item.key) ? false : (seen.add(item.key), true));
   const isRefreshing = isFetching && !isFetchingNextPage;
 
   const handleRefresh = async () => {
@@ -51,9 +45,11 @@ export default function ActusFeed() {
           <p className="text-center text-muted-foreground py-8">Aucune actualité pour l'instant.</p>
         )}
 
-        {allActus.map((actu) => (
-          <ActuCard key={actu.id} actu={actu} />
-        ))}
+        {allActus.map((item) =>
+          item.kind === 'actu'
+            ? <ActuCard key={item.key} actu={item.actu} />
+            : <InterviewGroupCard key={item.key} group={item} />,
+        )}
 
         {isFetching && allActus.length === 0 && <CardSkeleton height={128} label="Chargement des actualités…" />}
 
