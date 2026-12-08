@@ -65,7 +65,7 @@ export default function HomePage({ user }: Props) {
 
   return (
     <div className="min-h-screen">
-      <PageHeader title="Tournois TMC" description="Organisation de tournois de tennis multi-chances." />
+      <PageHeader title="Planning TMC" description="Organisation de tournois de tennis multi-chances." />
 
       <main className="container mx-auto px-4 py-8">
         <SectionTitle

@@ -152,6 +152,20 @@ export interface ClubEvent {
   updated_at: string;
 }
 
+/** Tournoi homologué du club (section Tournois, table `tournois`). Sans rapport avec `tournaments`
+ *  (configurations du planificateur TMC). */
+export interface Tournoi {
+  id: string;
+  nom: string;
+  date_debut: string; // YYYY-MM-DD
+  date_fin: string; // YYYY-MM-DD
+  homologation: string | null;
+  tenup_url: string | null;
+  event_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 /** Partie d'un événement (ex. animation puis repas), table `event_sections`. */
 export interface EventSection {
   id: string;
@@ -262,6 +276,8 @@ export interface LiveMatch {
   j4_club: string | null;
 
   event_id: string | null;
+  /** Tournoi de la section Tournois (`tournois`), rempli par la bascule depuis son programme. */
+  tournoi_id?: string | null;
   scored_by: string | null;
   type_tournoi: string | null;
   court: string | null;

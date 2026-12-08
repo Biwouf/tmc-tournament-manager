@@ -39,6 +39,22 @@ interface Match {
   winner: 1 | 2 | null;
 }
 
+/** Match d'une feuille de pointage, tel qu'enregistré par jour dans `tournoi_jours.matches`. */
+export type FeuilleMatch = Match;
+
+/**
+ * Page montée depuis un tournoi de la section Tournois (`/tournois/:id`) : le programme du jour
+ * part de `initialMatches`, chaque import est remonté par `onImported` pour être enregistré, et
+ * la bascule vers Live Score rattache les matchs au tournoi et à son événement.
+ */
+export interface ProgrammationTournoi {
+  id: string;
+  nom: string;
+  eventId: string | null;
+  initialMatches: Match[];
+  onImported: (matches: Match[], source: 'pdf' | 'csv') => void;
+}
+
 // ---------------------------------------------------------------------------
 // Données de test
 // ---------------------------------------------------------------------------
@@ -633,7 +649,7 @@ function formatEventLabel(ev: Pick<ClubEvent, 'titre' | 'date_debut'>): string {
   return `${ev.titre} — ${dd}/${mm}/${d.getFullYear()}`;
 }
 
-export default function ProgrammationImagePage({ hidden }: { hidden: boolean }) {
+export default function ProgrammationImagePage({ hidden = false, tournoi }: { hidden?: boolean; tournoi?: ProgrammationTournoi }) {
   const { clubId, club } = useClub();
   // Une PAGE monte le hook elle-même. `TeamMatchImagePreview`, lui, reçoit son fond en prop :
   // il est monté deux fois sur le même écran (brief §8).
@@ -653,7 +669,7 @@ export default function ProgrammationImagePage({ hidden }: { hidden: boolean }) 
   const drawnPartnerLogos = drawPosterPartners(partnerLogos, partnerSeed);
   const palette = useMemo(() => posterPalette(config.brand.color ?? ''), [config.brand.color]);
   const [csvText, setCsvText] = useState('');
-  const [matches, setMatches] = useState<Match[]>([]);
+  const [matches, setMatches] = useState<Match[]>(() => tournoi?.initialMatches ?? []);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isParsing, setIsParsing] = useState(false);
   const [pdfError, setPdfError] = useState('');
@@ -777,10 +793,12 @@ export default function ProgrammationImagePage({ hidden }: { hidden: boolean }) 
       j4_nom: null,
       j4_classement: null,
       j4_club: null,
-      event_id: selectedEventId || null,
+      event_id: tournoi ? tournoi.eventId : selectedEventId || null,
       type_tournoi: m.type_tournoi || null,
       status: 'pending' as const,
       club_id: clubId,
+      // Clé posée seulement depuis un tournoi : `/medias` n'écrit pas la colonne.
+      ...(tournoi ? { tournoi_id: tournoi.id } : {}),
     }));
 
     const { error } = await supabase.from('live_matches').insert(payload);
@@ -792,8 +810,13 @@ export default function ProgrammationImagePage({ hidden }: { hidden: boolean }) 
     setTransferStatus('done');
   }
 
+  function importMatches(next: Match[], source: 'pdf' | 'csv') {
+    setMatches(next);
+    if (next.length > 0) tournoi?.onImported(next, source);
+  }
+
   function handleParse() {
-    setMatches(parseCSV(csvText));
+    importMatches(parseCSV(csvText), 'csv');
   }
 
   async function handlePDFUpload(e: React.ChangeEvent<HTMLInputElement>) {
@@ -806,7 +829,7 @@ export default function ProgrammationImagePage({ hidden }: { hidden: boolean }) 
       if (result.length === 0) {
         setPdfError('Aucun match trouvé dans ce PDF. Vérifiez que le format correspond bien à une feuille de programmation.');
       } else {
-        setMatches(result);
+        importMatches(result, 'pdf');
       }
     } catch (err) {
       setPdfError(`Erreur lors de la lecture du PDF : ${err instanceof Error ? err.message : String(err)}`);
@@ -818,7 +841,7 @@ export default function ProgrammationImagePage({ hidden }: { hidden: boolean }) 
 
   function handleLoadFake() {
     setCsvText(FAKE_CSV);
-    setMatches(parseCSV(FAKE_CSV));
+    importMatches(parseCSV(FAKE_CSV), 'csv');
   }
 
   // Tout ce que la vidéo reprend de l'affiche. Changer l'un de ces réglages exige de la régénérer.
@@ -978,7 +1001,7 @@ export default function ProgrammationImagePage({ hidden }: { hidden: boolean }) 
               Crée les matchs en attente dans Live Score. Ils devront être démarrés manuellement.
             </p>
 
-            <div>
+            {!tournoi && <div>
               <label className="block text-sm font-medium text-foreground">
                 Événement lié <span className="text-muted-foreground">(optionnel)</span>
               </label>
@@ -995,7 +1018,7 @@ export default function ProgrammationImagePage({ hidden }: { hidden: boolean }) 
                   </option>
                 ))}
               </select>
-            </div>
+            </div>}
 
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
@@ -1145,7 +1168,7 @@ export default function ProgrammationImagePage({ hidden }: { hidden: boolean }) 
             logoInverse={config.brand.logo_inverse ?? ''}
             clubName={config.brand.name || club?.name || ''}
             clubSlug={club?.slug ?? 'club'}
-            defaultTitle={events.find((ev) => ev.id === selectedEventId)?.titre ?? ''}
+            defaultTitle={tournoi?.nom ?? events.find((ev) => ev.id === selectedEventId)?.titre ?? ''}
             exportRequest={videoRequest}
             defaultTemplateId={config.videos.defaults.tournoi}
           />

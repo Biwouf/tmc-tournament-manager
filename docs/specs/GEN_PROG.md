@@ -746,6 +746,17 @@ reste, la tentative est datée (pas de nouvel essai avant 30 jours) et journalis
 Les rencontres de phase finale ne sont pas reliées (pas dans le payload de la poule) : repli
 typographique.
 
+## Montage depuis un tournoi (08/12/2026)
+
+`ProgrammationImagePage` est aussi monté dans l'onglet Programme d'un tournoi (`/tournois/:id`,
+spec `TOURNOIS.md`) avec la prop `tournoi` (`ProgrammationTournoi` : `id`, `nom`, `eventId`,
+`initialMatches`, `onImported`) : l'état part du programme enregistré du jour, chaque import est
+remonté par `onImported` pour être enregistré dans `tournoi_jours`, le sélecteur « Événement lié »
+est masqué (les matchs basculés prennent `eventId` et `tournoi_id`) et le titre par défaut de la
+vidéo est le nom du tournoi. Sans `tournoi` (type Tournoi de `/medias`), rien ne change : pas de
+persistance, `tournoi_id` jamais écrit. Le type `Match` local est exporté sous le nom
+`FeuilleMatch`.
+
 ## État React (local, pas de persistance)
 
 | State | Type | Rôle |
@@ -828,6 +839,7 @@ Pour chaque `Match` sélectionné (`transferableMatches.filter((_, i) => selecte
 | `match_date` | `match.date` |
 | `start_time` | `match.heure` (ou `null` si vide) |
 | `match_type` | `'simple'` |
+| `tournoi_id` | id du tournoi, **seulement** quand la page est montée depuis un tournoi (clé absente sinon) |
 | `j1_*` / `j2_*` | depuis `match` |
 | `j1_club` / `j2_club` | `""` si absent (import CSV) |
 | `j3_*` / `j4_*` | tous `null` |

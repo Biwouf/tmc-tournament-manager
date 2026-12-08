@@ -169,7 +169,7 @@ export default function TournamentPage({ user }: Props) {
     <div className="min-h-screen">
       <PageHeader
         title={isNew ? 'Nouveau tournoi' : entry!.config.name}
-        breadcrumb={[{ label: 'Tournois TMC', to: '/tmc-planning' }]}
+        breadcrumb={[{ label: 'Planning TMC', to: '/tmc-planning' }]}
         description={!isNew && entry?.config.startDate
           ? `${formatIsoDateFr(entry.config.startDate)} → ${formatIsoDateFr(entry.config.endDate)}`
           : undefined}
