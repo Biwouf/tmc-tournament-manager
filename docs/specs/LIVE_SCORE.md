@@ -304,6 +304,17 @@ Crée un match avec status=`pending`.
 - Prénom + Nom obligatoires pour J1 et J2
 - Si double : J3 et J4 doivent avoir prénom + nom renseignés
 
+#### Formulaire PWA — `pwa/src/pages/NewMatchPage.tsx` (`/matches/new`, refondu le 08/12/2026)
+
+Reprend les saisies des matchs par équipe plutôt que la grille ci-dessus :
+- **Simple / Double** : deux boutons. Joueurs groupés par camp : en simple « Joueur 1 » / « Joueur 2 » ; en double « Équipe 1 » (J1, J3) et « Équipe 2 » (J2, J4).
+- **Nom du joueur** : un seul champ. Dès 2 lettres, suggestions des membres du club (RPC `team_member_search`, avec leur classement). Un membre déjà choisi ailleurs dans le match n'est plus proposé. Choisir un membre remplit le nom, le **classement du profil** (s'il est connu) et le **club** (nom du club). Modifier le nom repasse en saisie libre. Saisie libre : « Jean Dupont » → prénom Jean, nom Dupont ; un seul mot → nom seul (les doubles n'affichent que le nom).
+- **Classement** : liste déroulante partagée `RankSelect` (Non précisé, NC, séries FFT, Top) ; « Non précisé » enregistre `''`.
+- **Club** : texte libre, facultatif.
+- Aucun lien membre ↔ match n'est enregistré : `live_matches` ne garde que les noms.
+- Tous les champs en 16 px (pas de zoom iOS au focus), cibles d'au moins 44 px.
+- Validation : nom obligatoire pour chaque joueur affiché, date obligatoire.
+
 ---
 
 ### Page de saisie de score — `LiveMatchPage.tsx` (`/live-score/:id`)
