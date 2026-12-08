@@ -57,6 +57,13 @@ test('Team commands: rules flow to Live, results, slots, WO, concurrency, member
   await assert.rejects(search('David',106),/Accès membre/);
   await assert.rejects(search('David',null),/permission denied/);
   assert.deepEqual(await search('David',106,id(2)),[],'no results from another club');
+  // Formulaire « Nouveau match » : le classement du profil accompagne le membre (null sans profil détaillé).
+  await db.exec('CREATE TABLE profile_details(user_id uuid PRIMARY KEY,classement text)');
+  await db.exec(await migration('2026120830_member_search_classement'));
+  assert.deepEqual(await search('dav'),[{id:id(103),prenom:'David',nom:'Paoletti',classement:null}]);
+  await db.exec(`INSERT INTO profile_details(user_id,classement) VALUES('${id(103)}','15/2') ON CONFLICT(user_id) DO UPDATE SET classement='15/2'`);
+  assert.deepEqual(await search('dav'),[{id:id(103),prenom:'David',nom:'Paoletti',classement:'15/2'}]);
+  await assert.rejects(search('David',106),/Accès membre/);
   const command=(op,data,user=103,key=randomUUID(),club=id(1))=>as(user,'SELECT team_match_command($1,$2,$3,$4,$5) AS result',[club,id(14),op,data,key]).then(rows=>rows[0].result);
   const line=async lid=>(await db.query('SELECT * FROM team_match_lines WHERE id=$1',[lid])).rows[0];
   const live=async mid=>(await db.query('SELECT * FROM live_matches WHERE id=$1',[mid])).rows[0];

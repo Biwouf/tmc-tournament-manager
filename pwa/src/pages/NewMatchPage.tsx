@@ -1,21 +1,29 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useClub } from '../contexts/ClubContext';
 import type { ClubEvent, LiveMatchType } from '../types';
 import { useHeaderAction } from '../components/layout/HeaderActionContext';
 import { uiMessage } from '../lib/uiMessage';
+import RankSelect from '../components/RankSelect';
 
-interface FieldErrors {
-  j1_prenom?: string;
-  j1_nom?: string;
-  j2_prenom?: string;
-  j2_nom?: string;
-  j3_prenom?: string;
-  j3_nom?: string;
-  j4_prenom?: string;
-  j4_nom?: string;
-  match_date?: string;
+// Un joueur : nom saisi librement ou membre du club choisi dans les suggestions
+// (le membre remplit nom, classement du profil et club ; aucun lien n'est enregistré sur le match).
+interface Player {
+  name: string;
+  classement: string | null;
+  club: string;
+  member?: { id: string; prenom: string; nom: string };
+}
+interface Member { id: string; prenom: string; nom: string; classement: string | null }
+
+const emptyPlayer = (): Player => ({ name: '', classement: null, club: '' });
+
+// Saisie libre « Jean Dupont » → prénom Jean, nom Dupont ; un seul mot → nom (les doubles n'affichent que le nom).
+function splitName(p: Player): { prenom: string; nom: string } {
+  if (p.member) return { prenom: p.member.prenom, nom: p.member.nom };
+  const [first, ...rest] = p.name.trim().split(/\s+/);
+  return rest.length ? { prenom: first, nom: rest.join(' ') } : { prenom: '', nom: first ?? '' };
 }
 
 function formatEventLabel(ev: Pick<ClubEvent, 'titre' | 'date_debut'>): string {
@@ -27,40 +35,26 @@ function formatEventLabel(ev: Pick<ClubEvent, 'titre' | 'date_debut'>): string {
   return `${ev.titre} — ${date}`;
 }
 
+// 16 px (text-base) : en dessous, Safari iOS zoome au focus.
 const inputClass =
-  'block w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm text-foreground outline-none transition focus:border-primary-ink focus:ring-2 focus:ring-primary-ink/20';
+  'block min-h-11 w-full rounded-lg border border-border bg-background px-3 py-2.5 text-base text-foreground outline-none transition focus:border-primary-ink focus:ring-2 focus:ring-primary-ink/20';
 
 export default function NewMatchPage() {
   const navigate = useNavigate();
-  const { clubId } = useClub();
+  const { clubId, club } = useClub();
 
   const [matchType, setMatchType] = useState<LiveMatchType>('simple');
   const [matchDate, setMatchDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [startTime, setStartTime] = useState('');
   const [eventId, setEventId] = useState<string>('');
-
-  const [j1Prenom, setJ1Prenom] = useState('');
-  const [j1Nom, setJ1Nom] = useState('');
-  const [j1Classement, setJ1Classement] = useState('');
-  const [j1Club, setJ1Club] = useState('');
-
-  const [j2Prenom, setJ2Prenom] = useState('');
-  const [j2Nom, setJ2Nom] = useState('');
-  const [j2Classement, setJ2Classement] = useState('');
-  const [j2Club, setJ2Club] = useState('');
-
-  const [j3Prenom, setJ3Prenom] = useState('');
-  const [j3Nom, setJ3Nom] = useState('');
-  const [j3Classement, setJ3Classement] = useState('');
-  const [j3Club, setJ3Club] = useState('');
-
-  const [j4Prenom, setJ4Prenom] = useState('');
-  const [j4Nom, setJ4Nom] = useState('');
-  const [j4Classement, setJ4Classement] = useState('');
-  const [j4Club, setJ4Club] = useState('');
+  // Ordre des colonnes du match : j1, j2, j3, j4 (équipe 1 = j1 + j3, équipe 2 = j2 + j4).
+  const [players, setPlayers] = useState<Player[]>(() => [emptyPlayer(), emptyPlayer(), emptyPlayer(), emptyPlayer()]);
+  // La recherche est réservée aux membres du club : refusée, on reste en saisie libre sans message.
+  const [searchAllowed, setSearchAllowed] = useState(true);
+  const denySearch = useCallback(() => setSearchAllowed(false), []);
 
   const [events, setEvents] = useState<Pick<ClubEvent, 'id' | 'titre' | 'date_debut'>[]>([]);
-  const [errors, setErrors] = useState<FieldErrors>({});
+  const [errors, setErrors] = useState<{ date?: string; players: (string | undefined)[] }>({ players: [] });
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -78,55 +72,38 @@ export default function NewMatchPage() {
       });
   }, [clubId]);
 
-  const validate = (): FieldErrors => {
-    const errs: FieldErrors = {};
-    if (!matchDate) errs.match_date = 'Date obligatoire.';
-    if (!j1Prenom.trim()) errs.j1_prenom = 'Prénom obligatoire.';
-    if (!j1Nom.trim()) errs.j1_nom = 'Nom obligatoire.';
-    if (!j2Prenom.trim()) errs.j2_prenom = 'Prénom obligatoire.';
-    if (!j2Nom.trim()) errs.j2_nom = 'Nom obligatoire.';
-    if (matchType === 'double') {
-      if (!j3Prenom.trim()) errs.j3_prenom = 'Prénom obligatoire.';
-      if (!j3Nom.trim()) errs.j3_nom = 'Nom obligatoire.';
-      if (!j4Prenom.trim()) errs.j4_prenom = 'Prénom obligatoire.';
-      if (!j4Nom.trim()) errs.j4_nom = 'Nom obligatoire.';
-    }
-    return errs;
-  };
+  const used = matchType === 'double' ? [0, 1, 2, 3] : [0, 1];
+  const setPlayer = (index: number, value: Player) =>
+    setPlayers((previous) => previous.map((p, i) => (i === index ? value : p)));
 
   const submit = async () => {
     setSubmitError(null);
-    const errs = validate();
+    const errs = {
+      date: matchDate ? undefined : 'Date obligatoire.',
+      players: players.map((p, i) => (used.includes(i) && !p.name.trim() ? 'Nom du joueur obligatoire.' : undefined)),
+    };
     setErrors(errs);
-    if (Object.keys(errs).length > 0) return;
+    if (errs.date || errs.players.some(Boolean)) return;
 
     setSaving(true);
+    const columns = (index: number) => {
+      const key = `j${index + 1}`;
+      if (!used.includes(index)) {
+        return { [`${key}_prenom`]: null, [`${key}_nom`]: null, [`${key}_classement`]: null, [`${key}_club`]: null };
+      }
+      const p = players[index];
+      const { prenom, nom } = splitName(p);
+      return { [`${key}_prenom`]: prenom, [`${key}_nom`]: nom, [`${key}_classement`]: p.classement ?? '', [`${key}_club`]: p.club.trim() };
+    };
     const payload = {
       match_date: matchDate,
       start_time: startTime || null,
       match_type: matchType,
       event_id: eventId || null,
-
-      j1_prenom: j1Prenom.trim(),
-      j1_nom: j1Nom.trim(),
-      j1_classement: j1Classement.trim(),
-      j1_club: j1Club.trim(),
-
-      j2_prenom: j2Prenom.trim(),
-      j2_nom: j2Nom.trim(),
-      j2_classement: j2Classement.trim(),
-      j2_club: j2Club.trim(),
-
-      j3_prenom: matchType === 'double' ? j3Prenom.trim() : null,
-      j3_nom: matchType === 'double' ? j3Nom.trim() : null,
-      j3_classement: matchType === 'double' ? j3Classement.trim() : null,
-      j3_club: matchType === 'double' ? j3Club.trim() : null,
-
-      j4_prenom: matchType === 'double' ? j4Prenom.trim() : null,
-      j4_nom: matchType === 'double' ? j4Nom.trim() : null,
-      j4_classement: matchType === 'double' ? j4Classement.trim() : null,
-      j4_club: matchType === 'double' ? j4Club.trim() : null,
-
+      ...columns(0),
+      ...columns(1),
+      ...columns(2),
+      ...columns(3),
       status: 'pending' as const,
       scored_by: null,
       club_id: clubId,
@@ -148,19 +125,39 @@ export default function NewMatchPage() {
     onClick: () => { void submit(); },
   });
 
+  const pickedMembers = players.flatMap((p, i) => (used.includes(i) && p.member ? [p.member.id] : []));
+  const playerField = (index: number, label: string, a11y: string) => (
+    <PlayerField
+      key={index}
+      label={label}
+      a11y={a11y}
+      value={players[index]}
+      onChange={(value) => setPlayer(index, value)}
+      error={errors.players[index]}
+      clubId={searchAllowed && clubId ? clubId : undefined}
+      clubName={club?.name ?? ''}
+      exclude={pickedMembers}
+      onSearchDenied={denySearch}
+    />
+  );
+  const double = matchType === 'double';
+
   return (
     <div className="p-4 flex flex-col gap-5">
       <form onSubmit={(e) => { e.preventDefault(); void submit(); }} className="space-y-5">
-        <div>
-          <label className="mb-1.5 block text-sm font-medium text-foreground">Type de match *</label>
-          <select
-            value={matchType}
-            onChange={(e) => setMatchType(e.target.value as LiveMatchType)}
-            className={inputClass}
-          >
-            <option value="simple">Simple</option>
-            <option value="double">Double</option>
-          </select>
+        <div role="radiogroup" aria-label="Type de match" className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-muted p-1">
+          {(['simple', 'double'] as const).map((type) => (
+            <button
+              key={type}
+              type="button"
+              role="radio"
+              aria-checked={matchType === type}
+              onClick={() => setMatchType(type)}
+              className={`min-h-11 rounded-lg text-base font-semibold transition ${matchType === type ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground'}`}
+            >
+              {type === 'simple' ? 'Simple' : 'Double'}
+            </button>
+          ))}
         </div>
 
         <div className="grid grid-cols-2 gap-3">
@@ -172,7 +169,7 @@ export default function NewMatchPage() {
               onChange={(e) => setMatchDate(e.target.value)}
               className={inputClass}
             />
-            {errors.match_date && <p className="mt-1 text-xs text-red-600">{errors.match_date}</p>}
+            {errors.date && <p className="mt-1 text-sm text-red-700">{errors.date}</p>}
           </div>
           <div>
             <label className="mb-1.5 block text-sm font-medium text-foreground">
@@ -205,44 +202,16 @@ export default function NewMatchPage() {
           </select>
         </div>
 
-        <PlayerFieldset
-          legend={matchType === 'double' ? 'Équipe 1 — Joueur 1' : 'Joueur 1'}
-          prenom={j1Prenom} setPrenom={setJ1Prenom}
-          nom={j1Nom} setNom={setJ1Nom}
-          classement={j1Classement} setClassement={setJ1Classement}
-          club={j1Club} setClub={setJ1Club}
-          errPrenom={errors.j1_prenom} errNom={errors.j1_nom}
-        />
-
-        {matchType === 'double' && (
-          <PlayerFieldset
-            legend="Équipe 1 — Joueur 2"
-            prenom={j3Prenom} setPrenom={setJ3Prenom}
-            nom={j3Nom} setNom={setJ3Nom}
-            classement={j3Classement} setClassement={setJ3Classement}
-            club={j3Club} setClub={setJ3Club}
-            errPrenom={errors.j3_prenom} errNom={errors.j3_nom}
-          />
-        )}
-
-        <PlayerFieldset
-          legend={matchType === 'double' ? 'Équipe 2 — Joueur 1' : 'Joueur 2'}
-          prenom={j2Prenom} setPrenom={setJ2Prenom}
-          nom={j2Nom} setNom={setJ2Nom}
-          classement={j2Classement} setClassement={setJ2Classement}
-          club={j2Club} setClub={setJ2Club}
-          errPrenom={errors.j2_prenom} errNom={errors.j2_nom}
-        />
-
-        {matchType === 'double' && (
-          <PlayerFieldset
-            legend="Équipe 2 — Joueur 2"
-            prenom={j4Prenom} setPrenom={setJ4Prenom}
-            nom={j4Nom} setNom={setJ4Nom}
-            classement={j4Classement} setClassement={setJ4Classement}
-            club={j4Club} setClub={setJ4Club}
-            errPrenom={errors.j4_prenom} errNom={errors.j4_nom}
-          />
+        {double ? (
+          <>
+            <TeamBlock title="Équipe 1">{[playerField(0, 'Joueur 1', 'Équipe 1, joueur 1'), playerField(2, 'Joueur 2', 'Équipe 1, joueur 2')]}</TeamBlock>
+            <TeamBlock title="Équipe 2">{[playerField(1, 'Joueur 1', 'Équipe 2, joueur 1'), playerField(3, 'Joueur 2', 'Équipe 2, joueur 2')]}</TeamBlock>
+          </>
+        ) : (
+          <>
+            <TeamBlock title="Joueur 1">{playerField(0, '', 'Joueur 1')}</TeamBlock>
+            <TeamBlock title="Joueur 2">{playerField(1, '', 'Joueur 2')}</TeamBlock>
+          </>
         )}
 
         {submitError && (
@@ -255,48 +224,108 @@ export default function NewMatchPage() {
   );
 }
 
-function PlayerFieldset({
-  legend,
-  prenom, setPrenom,
-  nom, setNom,
-  classement, setClassement,
-  club, setClub,
-  errPrenom, errNom,
-}: {
-  legend: string;
-  prenom: string; setPrenom: (v: string) => void;
-  nom: string; setNom: (v: string) => void;
-  classement: string; setClassement: (v: string) => void;
-  club: string; setClub: (v: string) => void;
-  errPrenom?: string; errNom?: string;
-}) {
+function TeamBlock({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <fieldset className="space-y-3 rounded-xl border border-border bg-card/60 p-4">
-      <legend className="px-2 text-sm font-semibold text-foreground">{legend}</legend>
+    <fieldset className="space-y-4 rounded-xl border border-border bg-card/60 p-4">
+      <legend className="px-2 text-sm font-semibold text-foreground">{title}</legend>
+      {children}
+    </fieldset>
+  );
+}
+
+function PlayerField({ label, a11y, value, onChange, error, clubId, clubName, exclude, onSearchDenied }: {
+  label: string;
+  a11y: string;
+  value: Player;
+  onChange: (p: Player) => void;
+  error?: string;
+  clubId?: string;
+  clubName: string;
+  exclude: string[];
+  onSearchDenied: () => void;
+}) {
+  const [suggestions, setSuggestions] = useState<Member[]>([]);
+  const [searchError, setSearchError] = useState(false);
+  const query = value.member ? '' : value.name;
+
+  useEffect(() => {
+    let active = true;
+    const timer = setTimeout(async () => {
+      setSearchError(false);
+      if (!clubId || query.trim().length < 2) { setSuggestions([]); return; }
+      const { data, error: rpcError } = await supabase.rpc('team_member_search', { p_club: clubId, p_search: query });
+      if (!active) return;
+      if (rpcError?.code === '42501') { setSuggestions([]); onSearchDenied(); return; }
+      setSuggestions(rpcError ? [] : (data as Member[] | null) ?? []);
+      setSearchError(!!rpcError);
+    }, 250);
+    return () => { active = false; clearTimeout(timer); };
+  }, [clubId, query, onSearchDenied]);
+
+  const visible = suggestions.filter((m) => !exclude.includes(m.id));
+  const pick = (m: Member) => {
+    onChange({
+      name: `${m.prenom} ${m.nom}`.trim(),
+      classement: m.classement ?? value.classement,
+      club: clubName,
+      member: { id: m.id, prenom: m.prenom, nom: m.nom },
+    });
+    setSuggestions([]);
+  };
+
+  return (
+    <div className="space-y-3">
+      {label && <p className="text-sm font-semibold text-foreground">{label}</p>}
       <div>
-        <label className="mb-1 block text-xs font-medium text-muted-foreground">Prénom *</label>
-        <input type="text" value={prenom} onChange={(e) => setPrenom(e.target.value)} className={inputClass} />
-        {errPrenom && <p className="mt-1 text-xs text-red-600">{errPrenom}</p>}
-      </div>
-      <div>
-        <label className="mb-1 block text-xs font-medium text-muted-foreground">Nom *</label>
-        <input type="text" value={nom} onChange={(e) => setNom(e.target.value)} className={inputClass} />
-        {errNom && <p className="mt-1 text-xs text-red-600">{errNom}</p>}
-      </div>
-      <div>
-        <label className="mb-1 block text-xs font-medium text-muted-foreground">Classement</label>
+        <label className="mb-1 block text-sm font-medium text-muted-foreground">Nom du joueur *</label>
         <input
           type="text"
-          value={classement}
-          onChange={(e) => setClassement(e.target.value)}
-          placeholder="ex: 15/4, 30, NC"
+          autoComplete="off"
+          maxLength={120}
+          aria-label={`${a11y} — nom`}
+          value={value.name}
+          // Modifier le nom détache le membre choisi : on repasse en saisie libre.
+          onChange={(e) => onChange({ ...value, name: e.target.value, member: undefined })}
+          placeholder={clubId ? 'Membre du club ou nom libre' : 'Prénom et nom'}
           className={inputClass}
         />
+        {error && <p className="mt-1 text-sm text-red-700">{error}</p>}
+        {searchError && <p role="alert" className="mt-1 text-sm text-red-700">Recherche des membres indisponible. Saisissez le nom librement.</p>}
+        {visible.length > 0 && (
+          <ul className="mt-1 overflow-hidden rounded-lg border border-border bg-background">
+            {visible.map((m) => (
+              <li key={m.id} className="border-b border-border last:border-b-0">
+                <button type="button" onClick={() => pick(m)} className="flex min-h-11 w-full items-center justify-between gap-2 px-3 text-left text-base hover:bg-muted">
+                  <span className="truncate">{m.prenom} {m.nom}</span>
+                  {m.classement && <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 text-sm font-semibold tabular-nums">{m.classement}</span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {value.member && <p className="mt-1 text-sm text-muted-foreground">Membre du club · classement du jour à vérifier</p>}
       </div>
-      <div>
-        <label className="mb-1 block text-xs font-medium text-muted-foreground">Club</label>
-        <input type="text" value={club} onChange={(e) => setClub(e.target.value)} className={inputClass} />
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label className="mb-1 block text-sm font-medium text-muted-foreground">Classement</label>
+          <RankSelect
+            value={value.classement}
+            onChange={(classement) => onChange({ ...value, classement })}
+            label={`${a11y} — classement`}
+            className={inputClass}
+          />
+        </div>
+        <div>
+          <label className="mb-1 block text-sm font-medium text-muted-foreground">Club</label>
+          <input
+            type="text"
+            value={value.club}
+            onChange={(e) => onChange({ ...value, club: e.target.value })}
+            aria-label={`${a11y} — club`}
+            className={inputClass}
+          />
+        </div>
       </div>
-    </fieldset>
+    </div>
   );
 }
