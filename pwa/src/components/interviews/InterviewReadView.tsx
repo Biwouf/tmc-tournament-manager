@@ -117,10 +117,10 @@ export default function InterviewReadView({ interview: i }: { interview: PublicI
       <p className="flex items-center gap-1.5 pt-6 text-[13px] font-extrabold uppercase tracking-[0.08em] text-primary-ink">
         <MicIcon /> Zone mixte
       </p>
-      <h1 className="mt-2.5 text-[28px] font-extrabold leading-[1.18] tracking-[-0.01em] text-foreground [overflow-wrap:anywhere]">
+      <h1 className="mt-2.5 text-2xl font-extrabold leading-tight tracking-[-0.01em] text-foreground [overflow-wrap:anywhere]">
         {i.title_quote ? <>«&nbsp;{i.title_quote}&nbsp;»</> : `Interview de ${i.player}`}
       </h1>
-      <p className="mt-4 text-[18px] leading-[1.45] text-foreground">{interviewLede(i)}</p>
+      <p className="mt-4 text-base text-foreground">{interviewLede(i)}</p>
 
       <div className="mt-5 flex items-center gap-3 border-t border-border pt-4">
         <Portrait src={portrait} />
@@ -137,11 +137,11 @@ export default function InterviewReadView({ interview: i }: { interview: PublicI
 
       {i.items.map((item, n) => (
         <section key={item.question_id} className="mt-7">
-          <h2 className="text-[18px] font-extrabold leading-[1.5] text-foreground">
+          <h2 className="text-base font-extrabold text-foreground">
             <span className="sr-only">Question {n + 1} sur {i.items.length} : </span>
             {item.question}
           </h2>
-          <p className="mt-1.5 whitespace-pre-line text-[18px] leading-[1.55] text-foreground [overflow-wrap:anywhere]">
+          <p className="mt-1.5 whitespace-pre-line text-base text-foreground [overflow-wrap:anywhere]">
             <span className="sr-only">Réponse de {firstName} : </span>
             {item.answer}
           </p>
