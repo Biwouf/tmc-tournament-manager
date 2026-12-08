@@ -5,7 +5,9 @@
 import type { AnimPalette } from '../_kit/palette';
 import { BIG_SHOULDERS, INSTRUMENT, PLEX_MONO } from '../_kit/fonts';
 import { clamp } from '../_kit/motion';
-import { COURTS, drawContain, font, measure, type Ctx2D, type FrameAssets } from '../_kit/draw';
+import { COURTS, font, measure, type Ctx2D, type FrameAssets } from '../_kit/draw';
+import { shade, withAlpha } from '../../../shared/clubPalette.ts';
+import { partnerPlates } from '../_kit/partners';
 import type { RencontresTexts } from '../types';
 import { HOUSE, PLANE, crest, drawFit, ease, filmGrain, fitText, icon, lerp, logoPlate, makeCanvas, prog, stagePill, text } from '../_kit/fx';
 import { GOLD, SAFE_TOP, clock, dateHeadline, opponentLogo, shortDate } from '../_kit/rencontres';
@@ -18,24 +20,27 @@ type Ctx = { tl: BroadcastTimeline; T: number; pal: AnimPalette; texts: Rencontr
 const linexpo = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : 0.3 * t + 0.7 * ease.expoOut(t));
 const WHITE = '#fff', DIM = 'rgba(255,255,255,0.62)';
 const LH = 0.92;
+/** Noirs « nuit » teintés de la couleur du club (luminosité 3–7 %) : le verre reste sombre quelle que
+ *  soit la principale, mais n'est plus bleu acier pour tout le monde. */
+const night = (pal: AnimPalette, l = 5) => shade(pal.red, l, 40);
 
 /* ---------- Fond : dégradé sombre, grille fine, lignes de court, balayages de lumière ---------- */
 function background(g: Ctx2D, { T, pal }: Pick<Ctx, 'T' | 'pal'>) {
   const base = g.createLinearGradient(0, 0, 0, 1920);
-  base.addColorStop(0, '#05070b');
-  base.addColorStop(0.5, '#0a0e15');
-  base.addColorStop(1, '#06080c');
+  base.addColorStop(0, night(pal, 3));
+  base.addColorStop(0.5, night(pal, 6));
+  base.addColorStop(1, night(pal, 4));
   g.fillStyle = base;
   g.fillRect(0, 0, 1080, 1920);
-  // Lueurs : couleur du club en bas à gauche, reflet froid en haut à droite
+  // Lueurs : principale du club en bas à gauche, secondaire (à défaut principale) en haut à droite
   let gr = g.createRadialGradient(-80, 1800, 0, -80, 1800, 1200);
   gr.addColorStop(0, pal.redA(0.34));
   gr.addColorStop(1, pal.redA(0));
   g.fillStyle = gr;
   g.fillRect(0, 0, 1080, 1920);
   gr = g.createRadialGradient(1100, 260, 0, 1100, 260, 900);
-  gr.addColorStop(0, 'rgba(110,150,210,0.16)');
-  gr.addColorStop(1, 'rgba(110,150,210,0)');
+  gr.addColorStop(0, pal.accentA(0.16));
+  gr.addColorStop(1, pal.accentA(0));
   g.fillStyle = gr;
   g.fillRect(0, 0, 1080, 1920);
   // Grille fine qui dérive très lentement
@@ -76,9 +81,9 @@ function background(g: Ctx2D, { T, pal }: Pick<Ctx, 'T' | 'pal'>) {
     g.translate(x, 960);
     g.transform(1, 0, -0.34, 1, 0, 0);
     const lg = g.createLinearGradient(-260, 0, 260, 0);
-    lg.addColorStop(0, 'rgba(190,210,255,0)');
-    lg.addColorStop(0.5, `rgba(190,210,255,${k ? 0.05 : 0.075})`);
-    lg.addColorStop(1, 'rgba(190,210,255,0)');
+    lg.addColorStop(0, 'rgba(255,255,255,0)');
+    lg.addColorStop(0.5, `rgba(255,255,255,${k ? 0.045 : 0.065})`);
+    lg.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = lg;
     g.fillRect(-260, -1100, 520, 2200);
     g.restore();
@@ -97,7 +102,7 @@ let frost: ReturnType<typeof makeCanvas> | null = null;
 let frostKey = '';
 function frostLayer(c: Ctx) {
   frost ??= makeCanvas(270, 480);
-  const key = `${c.T}|${c.pal.red}`;
+  const key = `${c.T}|${c.pal.red}|${c.pal.accent}`;
   if (key !== frostKey) {
     const fg = frost.getContext('2d') as Ctx2D;
     fg.setTransform(0.25, 0, 0, 0.25, 0, 0);
@@ -125,7 +130,7 @@ function glass(g: Ctx2D, c: Ctx, x: number, y: number, w: number, h: number, o: 
   g.clip();
   g.imageSmoothingEnabled = true;
   g.drawImage(frostLayer(c), 0, 0, 1080, 1920);
-  g.fillStyle = `rgba(8,12,20,${o.tint ?? 0.5})`;
+  g.fillStyle = withAlpha(night(c.pal), o.tint ?? 0.5);
   g.fillRect(x, y, w, h);
   const lg = g.createLinearGradient(x, y, x + w * 0.4, y + h);
   lg.addColorStop(0, 'rgba(255,255,255,0.13)');
@@ -205,7 +210,7 @@ function bug(g: Ctx2D, { T, pal, texts, assets, tl }: Ctx) {
     const w1 = measure(g, 'PROGRAMME', 3) + 40;
     g.fillStyle = pal.red;
     g.fillRect(x1, y, w1, h);
-    text(g, 'PROGRAMME', x1 + 20, y + (h - 26) / 2, 26, 700, INSTRUMENT, WHITE, 'left', 3);
+    text(g, 'PROGRAMME', x1 + 20, y + (h - 26) / 2, 26, 700, INSTRUMENT, pal.onPrimary, 'left', 3);
     const label = shortDate(tl.days);
     g.font = font(700, 28, PLEX_MONO);
     const w2 = measure(g, label, 2) + 40;
@@ -229,7 +234,7 @@ function intro(g: Ctx2D, c: Ctx, u: number) {
   const size = Math.min(f1.size, f2.size), lh = size * LH, top = 660, x = 112;
   // Bande d'accent verticale qui se déploie
   const ps = prog(u, 0.05, 0.7, ease.expoOut);
-  g.fillStyle = pal.red;
+  g.fillStyle = pal.accentOnDark;
   g.fillRect(60, top + lh * 2 * (1 - ps) * 0.5, 14, lh * 2 * ps);
   const kick = prog(u, 0.1, 0.5, linexpo);
   mask(g, x, top - 90, 860, 60, kick, 'l', () => text(g, texts.kicker, x, top - 80, 28, 500, PLEX_MONO, DIM, 'left', 7));
@@ -240,7 +245,7 @@ function intro(g: Ctx2D, c: Ctx, u: number) {
   // Bandeau bas : date, nombre de rencontres, horaires
   const by = top + lh * 2 + 70, bw = 960, bh = 190, bp = prog(u, 0.6, 0.55, linexpo);
   mask(g, 48, by - 10, bw + 24, bh + 20, bp, 'l', () => {
-    glass(g, c, 60, by, bw, bh, { accent: pal.red });
+    glass(g, c, 60, by, bw, bh, { accent: pal.accentOnDark });
     const fd = fitText(g, d.long, { maxW: bw - 60, maxH: 84, max: 84, weight: 900, family: BIG_SHOULDERS, maxLines: 1 });
     drawFit(g, fd, { x: 90, w: bw - 60, top: by + 26, weight: 900, family: BIG_SHOULDERS, color: WHITE });
     const hours = tl.days.map((x) => x.hours.split(' · ').map(clock).join('  ')).join('   /   ');
@@ -264,7 +269,7 @@ function matchScene(g: Ctx2D, sc: BroadcastScreen, c: Ctx, u: number) {
   // En-tête : n° de rencontre, catégorie (une fois), compétition
   const hp = prog(u, 0.05, 0.5, linexpo), hy = 372, hh = 70;
   mask(g, 48, hy - 4, 984, hh + 8, hp, 'l', () => {
-    g.fillStyle = pal.red;
+    g.fillStyle = pal.accentOnDark;
     g.fillRect(48, hy, 8, hh);
     text(g, `${String(sc.i + 1).padStart(2, '0')}`, 76, hy + 6, 50, 700, PLEX_MONO, WHITE, 'left');
     text(g, `/${String(tl.n).padStart(2, '0')}`, 76 + 62, hy + 24, 28, 500, PLEX_MONO, DIM, 'left');
@@ -273,7 +278,7 @@ function matchScene(g: Ctx2D, sc: BroadcastScreen, c: Ctx, u: number) {
     const cw = measure(g, cat, 3) + 40;
     g.fillStyle = 'rgba(255,255,255,0.14)';
     g.fillRect(cx, hy + 6, cw, hh - 12);
-    g.fillStyle = pal.red;
+    g.fillStyle = pal.accentOnDark;
     g.fillRect(cx, hy + 6, 4, hh - 12);
     text(g, cat, cx + 22, hy + (hh - 30) / 2, 30, 700, INSTRUMENT, WHITE, 'left', 3);
     // Phase finale : pastille dorée du stade après la catégorie.
@@ -306,7 +311,7 @@ function matchScene(g: Ctx2D, sc: BroadcastScreen, c: Ctx, u: number) {
   [0, 1].forEach((s) => {
     const x = PX[s], p = prog(u, 0.12 + s * 0.1, 0.55, linexpo), club = s === 0;
     mask(g, x - 4, PY - 4, PW + 8, PH + 8, p, club ? 'l' : 'r', () => {
-      glass(g, c, x, PY, PW, PH, { accent: club ? pal.red : 'rgba(255,255,255,0.55)' });
+      glass(g, c, x, PY, PW, PH, { accent: club ? pal.accentOnDark : 'rgba(255,255,255,0.55)' });
       // Phase finale : panneau du club cerclé d'or.
       if (club && m.stage) { g.save(); chamfer(g, x, PY, PW, PH, 22); g.lineWidth = 6; g.strokeStyle = GOLD; g.stroke(); g.restore(); }
       const role = (club ? m.home : !m.home) ? 'RECEVANT' : 'VISITEUR';
@@ -320,7 +325,7 @@ function matchScene(g: Ctx2D, sc: BroadcastScreen, c: Ctx, u: number) {
         const rp = ease.expoOut(prog(u, 0.3, 0.6));
         g.fillStyle = 'rgba(255,255,255,0.22)';
         g.fillRect(x + 24, PY + 66, iw * rp, 2);
-        g.fillStyle = pal.red;
+        g.fillStyle = pal.accentOnDark;
         g.fillRect(x + 24, PY + 64, 64 * rp, 6);
         const ef = nameFits[1], base = g.globalAlpha, step = ef.lines.length * sizes[1] * LH + 18, ep = prog(u, 0.55, 0.7, ease.expoOut);
         g.save();
@@ -359,9 +364,9 @@ function matchScene(g: Ctx2D, sc: BroadcastScreen, c: Ctx, u: number) {
     g.translate(540, PY + 168);
     g.scale(vp, vp);
     g.rotate(Math.PI / 4);
-    g.fillStyle = '#0a0e15';
+    g.fillStyle = night(pal, 7);
     g.fillRect(-48, -48, 96, 96);
-    g.strokeStyle = pal.red;
+    g.strokeStyle = pal.accentOnDark;
     g.lineWidth = 4;
     g.strokeRect(-48, -48, 96, 96);
     g.rotate(-Math.PI / 4);
@@ -388,14 +393,14 @@ function matchScene(g: Ctx2D, sc: BroadcastScreen, c: Ctx, u: number) {
     g.clip();
     const ag = g.createLinearGradient(48, by, 48 + timeW, by + bh);
     ag.addColorStop(0, pal.red);
-    ag.addColorStop(1, pal.shadeA(1, 30));
+    ag.addColorStop(1, pal.edge);
     g.fillStyle = ag;
     g.fillRect(48, by, timeW, bh);
     g.fillStyle = 'rgba(255,255,255,0.28)';
     g.fillRect(48 + timeW, by, 3, bh);
     g.restore();
-    text(g, 'COUP D’ENVOI', 48 + timeW / 2, by + 18, 20, 500, PLEX_MONO, 'rgba(255,255,255,0.8)', 'center', 5);
-    text(g, clock(m.time), 48 + timeW / 2 + 4, by + 46, 92, 700, PLEX_MONO, WHITE, 'center');
+    text(g, 'COUP D’ENVOI', 48 + timeW / 2, by + 18, 20, 500, PLEX_MONO, pal.onA(0.8), 'center', 5);
+    text(g, clock(m.time), 48 + timeW / 2 + 4, by + 46, 92, 700, PLEX_MONO, pal.onPrimary, 'center');
     const vx = 48 + timeW + 36, vw = 984 - timeW - 72;
     icon(g, m.home ? HOUSE : PLANE, vx, by + 44, 58, WHITE);
     const label = m.home ? 'À DOMICILE' : 'DÉPLACEMENT';
@@ -420,7 +425,7 @@ function matchScene(g: Ctx2D, sc: BroadcastScreen, c: Ctx, u: number) {
         g.lineWidth = 1.5;
         g.strokeRect(x + 0.75, cy + 0.75, cwid - 1.5, 60.5);
       }
-      text(g, clock(o.m.time), x + cwid / 2, cy + 15, Math.min(30, cwid * 0.2), 700, PLEX_MONO, cur ? WHITE : i < sc.i ? 'rgba(255,255,255,0.35)' : DIM, 'center', 1);
+      text(g, clock(o.m.time), x + cwid / 2, cy + 15, Math.min(30, cwid * 0.2), 700, PLEX_MONO, cur ? pal.onPrimary : i < sc.i ? 'rgba(255,255,255,0.35)' : DIM, 'center', 1);
     });
     g.restore();
   }
@@ -445,7 +450,7 @@ function lineupScene(g: Ctx2D, sc: BroadcastScreen, c: Ctx, u: number) {
   // En-tête : n° de rencontre, « COMPO », équipe et adversaire
   const hp = prog(u, 0.05, 0.5, linexpo), hy = 372, hh = 70;
   mask(g, 48, hy - 4, 984, hh + 8, hp, 'l', () => {
-    g.fillStyle = pal.red;
+    g.fillStyle = pal.accentOnDark;
     g.fillRect(48, hy, 8, hh);
     text(g, pad2(sc.i + 1), 76, hy + 6, 50, 700, PLEX_MONO, WHITE, 'left');
     text(g, `/${pad2(tl.n)}`, 76 + 62, hy + 24, 28, 500, PLEX_MONO, DIM, 'left');
@@ -454,7 +459,7 @@ function lineupScene(g: Ctx2D, sc: BroadcastScreen, c: Ctx, u: number) {
     const cw = measure(g, tag, 3) + 40;
     g.fillStyle = 'rgba(255,255,255,0.14)';
     g.fillRect(cx, hy + 6, cw, hh - 12);
-    g.fillStyle = pal.red;
+    g.fillStyle = pal.accentOnDark;
     g.fillRect(cx, hy + 6, 4, hh - 12);
     text(g, tag, cx + 22, hy + (hh - 30) / 2, 30, 700, INSTRUMENT, WHITE, 'left', 3);
     const rx = cx + cw + 28, rw = 1032 - rx;
@@ -471,7 +476,7 @@ function lineupScene(g: Ctx2D, sc: BroadcastScreen, c: Ctx, u: number) {
     // Compo pas encore saisie : trois lignes fantômes dans le panneau, balayées par un reflet
     const ph = 690;
     mask(g, px - 4, py - 4, pw + 8, ph + 8, pp, 'l', () => {
-      glass(g, c, px, py, pw, ph, { accent: pal.red });
+      glass(g, c, px, py, pw, ph, { accent: pal.accentOnDark });
       heading('');
       lineupRows(3, { x: px + 24, y: py + 90, w: pw - 48, h: 3 * 112 + 2 * 14 }, { gap: 14, maxH: 112 }).forEach((r, i) => {
         g.fillStyle = 'rgba(255,255,255,0.04)';
@@ -501,7 +506,7 @@ function lineupScene(g: Ctx2D, sc: BroadcastScreen, c: Ctx, u: number) {
 
   const gap = 12, rh = Math.min(ps.length <= 3 ? 210 : ps.length === 4 ? 190 : 170, (900 - gap * (ps.length - 1)) / ps.length), areaH = ps.length * rh + (ps.length - 1) * gap, ph = 80 + areaH + 28;
   mask(g, px - 4, py - 4, pw + 8, ph + 8, pp, 'l', () => {
-    glass(g, c, px, py, pw, ph, { accent: pal.red });
+    glass(g, c, px, py, pw, ph, { accent: pal.accentOnDark });
     heading(`${pad2(ps.length)} JOUEUR${ps.length > 1 ? 'S' : ''}`);
   });
   const rows = lineupRows(ps.length, { x: px + 24, y: py + 80, w: pw - 48, h: areaH }, { gap, maxH: rh });
@@ -510,7 +515,7 @@ function lineupScene(g: Ctx2D, sc: BroadcastScreen, c: Ctx, u: number) {
     mask(g, r.x - 2, r.y - 2, r.w + 4, r.h + 4, rp, 'l', () => {
       g.fillStyle = 'rgba(255,255,255,0.055)';
       g.fillRect(r.x, r.y, r.w, r.h);
-      g.fillStyle = p.captain ? pal.red : 'rgba(255,255,255,0.28)';
+      g.fillStyle = p.captain ? pal.accentOnDark : 'rgba(255,255,255,0.28)';
       g.fillRect(r.x, r.y, 6, r.h);
       text(g, pad2(i + 1), r.x + 30, r.y + (r.h - 28) / 2, 28, 500, PLEX_MONO, DIM, 'left');
       // Portrait carré : photo en travelling lent, ou monogramme sur aplat de verre
@@ -528,7 +533,7 @@ function lineupScene(g: Ctx2D, sc: BroadcastScreen, c: Ctx, u: number) {
         g.fillStyle = mg;
         g.fillRect(ix, iy, sz, sz);
         text(g, p.initials, ix + sz / 2, iy + sz * 0.2, sz * 0.46, 900, BIG_SHOULDERS, WHITE, 'center', sz * 0.01);
-        g.fillStyle = pal.red;
+        g.fillStyle = pal.accentOnDark;
         g.fillRect(ix, iy + sz - 5, sz, 5);
       }
       g.restore();
@@ -559,7 +564,7 @@ function lineupScene(g: Ctx2D, sc: BroadcastScreen, c: Ctx, u: number) {
         if (p.captain) {
           g.font = font(500, 17, PLEX_MONO);
           const cw = measure(g, 'CAPITAINE', 3) + 24;
-          g.strokeStyle = pal.red;
+          g.strokeStyle = pal.accentOnDark;
           g.lineWidth = 2;
           g.strokeRect(sx + 1, sy, cw - 2, ss + 2);
           text(g, 'CAPITAINE', sx + 12, sy + (ss + 2 - 17) / 2, 17, 500, PLEX_MONO, WHITE, 'left', 3);
@@ -580,7 +585,7 @@ function recapScene(g: Ctx2D, c: Ctx, u: number) {
   const { tl, pal } = c, d = dateHeadline(tl.days);
   const x = 112;
   const ps = prog(u, 0.05, 0.6, ease.expoOut);
-  g.fillStyle = pal.red;
+  g.fillStyle = pal.accentOnDark;
   g.fillRect(60, 372, 14, 140 * ps);
   const ft = fitText(g, 'LE PROGRAMME', { maxW: 860, maxH: 120, max: 120, weight: 900, family: BIG_SHOULDERS, lh: LH, maxLines: 1 });
   lineReveal(g, x, 372, 900, ft.size * LH, prog(u, 0.12, 0.55, ease.expoOut), () => drawFit(g, ft, { x, w: 860, top: 372, weight: 900, family: BIG_SHOULDERS, color: WHITE, lh: LH }));
@@ -592,7 +597,7 @@ function recapScene(g: Ctx2D, c: Ctx, u: number) {
   const rowH = Math.min(170, (1480 - ty - headH - 24) / n), th = headH + rowH * n + 24;
   const tp = prog(u, 0.3, 0.55, linexpo);
   mask(g, tx - 6, ty - 6, tw + 12, th + 12, tp, 'l', () => {
-    glass(g, c, tx, ty, tw, th, { accent: pal.red, tint: 0.58 });
+    glass(g, c, tx, ty, tw, th, { accent: pal.accentOnDark, tint: 0.58 });
     text(g, 'HEURE', tx + 36, ty + 24, 20, 500, PLEX_MONO, DIM, 'left', 5);
     text(g, 'RENCONTRE', tx + 250, ty + 24, 20, 500, PLEX_MONO, DIM, 'left', 5);
     text(g, 'LIEU', tx + tw - 36, ty + 24, 20, 500, PLEX_MONO, DIM, 'right', 5);
@@ -611,7 +616,7 @@ function recapScene(g: Ctx2D, c: Ctx, u: number) {
         hl.addColorStop(1, pal.redA(0.04));
         g.fillStyle = hl;
         g.fillRect(tx + 6, y + 4, tw - 12, h - 8);
-        g.fillStyle = pal.red;
+        g.fillStyle = pal.accentOnDark;
         g.fillRect(tx + 6, y + 4, 6, h - 8);
       }
       if (i) {
@@ -638,8 +643,8 @@ function recapScene(g: Ctx2D, c: Ctx, u: number) {
         g.lineWidth = 1.5;
         g.strokeRect(cx + 0.75, cyy + 0.75, cw - 1.5, ch - 1.5);
       }
-      icon(g, m.home ? HOUSE : PLANE, cx + 16, cyy + 13, 28, WHITE);
-      text(g, m.home ? 'CLUB' : 'EXT.', cx + 56, cyy + 14, 26, 700, PLEX_MONO, WHITE, 'left', 2);
+      icon(g, m.home ? HOUSE : PLANE, cx + 16, cyy + 13, 28, m.home ? pal.onPrimary : WHITE);
+      text(g, m.home ? 'CLUB' : 'EXT.', cx + 56, cyy + 14, 26, 700, PLEX_MONO, m.home ? pal.onPrimary : WHITE, 'left', 2);
     });
   });
   glintOn(g, prog(u, 0.9, 0.9), tx, ty, tw, th, 22, 0.16);
@@ -652,7 +657,7 @@ function outroScene(g: Ctx2D, c: Ctx, u: number) {
   const f2 = fitText(g, 'ENCOURAGER !', { maxW: 860, maxH: 200, max: 200, weight: 900, family: BIG_SHOULDERS, lh: LH, maxLines: 1 });
   const size = Math.min(f1.size, f2.size), lh = size * LH;
   const ps = prog(u, 0.05, 0.7, ease.expoOut);
-  g.fillStyle = pal.red;
+  g.fillStyle = pal.accentOnDark;
   g.fillRect(60, top + lh * (1 - ps), 14, lh * 2 * ps);
   [f1, f2].forEach((f, i) => {
     const t = top + i * lh;
@@ -666,7 +671,7 @@ function outroScene(g: Ctx2D, c: Ctx, u: number) {
   tiles.forEach(([ic, count, label, sub], i) => {
     const tx = 48 + i * (tw + gap), p = prog(u, 0.55 + i * 0.12, 0.55, linexpo);
     mask(g, tx - 4, ty - 4, tw + 8, th + 8, p, 'l', () => {
-      glass(g, c, tx, ty, tw, th, { accent: i ? 'rgba(255,255,255,0.55)' : pal.red });
+      glass(g, c, tx, ty, tw, th, { accent: i ? 'rgba(255,255,255,0.55)' : pal.accentOnDark });
       icon(g, ic, tx + 30, ty + 36, 54, i ? WHITE : pal.lightA(1));
       text(g, sub, tx + tw - 28, ty + 44, 20, 500, PLEX_MONO, DIM, 'right', 4);
       text(g, String(count).padStart(2, '0'), tx + 28, ty + 84, 104, 700, PLEX_MONO, WHITE, 'left');
@@ -676,38 +681,16 @@ function outroScene(g: Ctx2D, c: Ctx, u: number) {
     glintOn(g, prog(u, 1.0 + i * 0.15, 0.7), tx, ty, tw, th);
   });
 
-  // Bandeau de partenaires défilant (ticker), au-dessus de la zone sûre basse
+  // Partenaires : panneau de verre fixe, tous les logos visibles en même temps (10 au plus, une
+  // rangée jusqu'à 5, deux au-delà) sur pastilles blanches uniformes, au-dessus de la zone sûre basse.
   const parts = assets.partners;
   if (parts.length) {
-    const by = ty + th + 70, bh = 170, bp = prog(u, 1.0, 0.55, linexpo);
+    const by = ty + th + 70, bh = parts.length > 5 ? 320 : 170, bp = prog(u, 1.0, 0.55, linexpo);
     mask(g, 40, by - 40, 1000, bh + 50, bp, 'l', () => {
       text(g, 'PARTENAIRES', 60, by - 32, 22, 500, PLEX_MONO, DIM, 'left', 6);
       glass(g, c, 48, by, 984, bh, { tint: 0.45 });
-      g.save();
-      g.beginPath();
-      g.rect(60, by + 8, 960, bh - 16);
-      g.clip();
-      const pw = 230, ph = 126, pg = 26, period = (pw + pg) * parts.length;
-      const reps = Math.ceil(960 / period) + 1, off = ((Math.max(0, u - 1.0) * 130) % period);
-      for (let r = 0; r < reps; r++) {
-        parts.forEach((img, i) => {
-          const px = 60 + 18 + r * period + i * (pw + pg) - off;
-          if (px > 1040 || px + pw < 40) return;
-          g.fillStyle = '#fff';
-          g.fillRect(px, by + (bh - ph) / 2, pw, ph);
-          drawContain(g, img, px + 14, by + (bh - ph) / 2 + 10, pw - 28, ph - 20);
-        });
-      }
-      // Fondu sur les bords du bandeau
-      for (const [x0, x1, a, b] of [[60, 150, 0.9, 0], [930, 1020, 0, 0.9]] as const) {
-        const eg = g.createLinearGradient(x0, 0, x1, 0);
-        eg.addColorStop(0, `rgba(10,14,22,${a})`);
-        eg.addColorStop(1, `rgba(10,14,22,${b})`);
-        g.fillStyle = eg;
-        g.fillRect(x0, by + 8, x1 - x0, bh - 16);
-      }
-      g.restore();
     });
+    partnerPlates(g, parts, 72, by + 16, 936, bh - 32, prog(u, 1.15, 0.8), { radius: 0, gap: 14, maxH: 132 });
   }
 }
 
@@ -737,7 +720,7 @@ function wipeFlare(g: Ctx2D, x: number, pal: AnimPalette, p: number) {
   tr.addColorStop(1, 'rgba(255,255,255,0.22)');
   g.fillStyle = tr;
   g.fillRect(-220, -1000, 220, 2000);
-  g.fillStyle = pal.red;
+  g.fillStyle = pal.accentOnDark;
   g.fillRect(0, -1000, 16, 2000);
   g.fillStyle = '#fff';
   g.fillRect(16, -1000, 4, 2000);
@@ -786,7 +769,7 @@ export function renderBroadcastFrame(g: Ctx2D, tl: BroadcastTimeline, T: number,
   const out = prog(T, tl.total - 0.45, 0.45, ease.sineInOut);
   if (out > 0) {
     g.globalAlpha = out;
-    g.fillStyle = '#05070b';
+    g.fillStyle = night(pal, 3);
     g.fillRect(0, 0, tl.W, tl.H);
   }
   g.restore();

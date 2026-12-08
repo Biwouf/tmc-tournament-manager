@@ -6,6 +6,7 @@ import { supabase } from '../lib/supabase';
 import { useClub } from '../contexts/ClubContext';
 import { useClubConfig } from '../hooks/useClubConfig';
 import { clubTint, hexToHsl } from '../lib/theme';
+import { clubPalette, textOn, toneOn } from '../../shared/clubPalette.ts';
 import PosterPartnersBand from '../components/PosterPartnersBand';
 import PosterBackgroundPicker, { PosterBackgroundEmpty } from '../components/PosterBackgroundPicker';
 import { MAX_POSTER_PARTNERS, drawPosterPartners, newPartnerSeed } from '../lib/posterPartners';
@@ -361,21 +362,28 @@ const PARTNER_ROW_GAP = 10;
 // de `lib/theme.ts` : avec `#c8102e`, ils redonnent `#8E0B20` et `#FCEBEB`.
 const POSTER_FALLBACK_COLOR = '#c8102e';
 
-type PosterPalette = { brand: string; dark: string; soft: string; rule: string; shadow: string };
+/** `ink` : couleur du club assombrie à 4,5:1 pour le texte sur blanc ; `display` : idem à 3:1 pour le
+ *  très grand « VS » ; `on` : texte sur un aplat de la couleur du club ; `onDark` : texte sur `dark`. */
+type PosterPalette = { brand: string; dark: string; soft: string; rule: string; shadow: string; ink: string; display: string; on: string; onDark: string };
 
 function posterPalette(color: string): PosterPalette {
   const brand = hexToHsl(color) ? color : POSTER_FALLBACK_COLOR;
+  const pal = clubPalette({ primary: brand });
   return {
     brand,
     dark: clubTint(brand, 86, 30)!,
     soft: clubTint(brand, 74, 95.5)!,
     rule: clubTint(brand, undefined, undefined, 0.25)!,
     shadow: clubTint(brand, undefined, undefined, 0.3)!,
+    ink: pal.primaryInk,
+    display: toneOn(brand, '#ffffff', 3),
+    on: pal.onPrimary,
+    onDark: textOn(clubTint(brand, 86, 30)!),
   };
 }
 
 // Cartouche bordeaux en pied de cellule quand un joueur du club mis en valeur est impliqué.
-function ClubBanner({ text, color }: { text: string; color: string }) {
+function ClubBanner({ text, color, ink }: { text: string; color: string; ink: string }) {
   return (
     <div
       style={{
@@ -384,7 +392,7 @@ function ClubBanner({ text, color }: { text: string; color: string }) {
         right: 0,
         bottom: 0,
         background: color,
-        color: 'white',
+        color: ink,
         fontSize: 9,
         fontWeight: 800,
         letterSpacing: 2,
@@ -464,7 +472,7 @@ function MatchCell({ match, highlightedClub, result, palette }: { match: Match; 
         position: 'relative',
       }}
     >
-      {anyHome && <ClubBanner text={bannerText} color={palette.dark} />}
+      {anyHome && <ClubBanner text={bannerText} color={palette.dark} ink={palette.onDark} />}
 
       <div
         style={{
@@ -480,7 +488,7 @@ function MatchCell({ match, highlightedClub, result, palette }: { match: Match; 
           {!result && <span
             style={{
               background: palette.brand,
-              color: 'white',
+              color: palette.on,
               borderRadius: 999,
               padding: '0 11px',
               height: 24,
@@ -494,7 +502,7 @@ function MatchCell({ match, highlightedClub, result, palette }: { match: Match; 
           >
             {formatTime(match.heure)}
           </span>}
-          <span style={{ color: palette.brand, fontWeight: 700, fontSize: 15 }}>
+          <span style={{ color: palette.ink, fontWeight: 700, fontSize: 15 }}>
             {match.type_tournoi}
           </span>
         </div>
@@ -504,15 +512,15 @@ function MatchCell({ match, highlightedClub, result, palette }: { match: Match; 
           <div style={{ flex: 1, textAlign: 'center', minWidth: 0, fontFamily: "'Prompt', sans-serif", ...(j1Home ? { ...HOME_PLAYER_BG, background: palette.soft } : {}) }}>
             <div style={NAME_LINE}>{match.j1_prenom}</div>
             <div style={NAME_LINE}>{match.j1_nom}</div>
-            <div style={{ color: palette.brand, fontSize: 15, fontWeight: 700 }}>{match.j1_classement}</div>
-            <ClubLabel club={match.j1_club} home={j1Home} color={palette.brand} />
+            <div style={{ color: palette.ink, fontSize: 15, fontWeight: 700 }}>{match.j1_classement}</div>
+            <ClubLabel club={match.j1_club} home={j1Home} color={palette.ink} />
           </div>
 
           {/* VS ancré par un filet vertical sur toute la hauteur des blocs joueurs */}
           <div style={{ alignSelf: 'stretch', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, flexShrink: 0 }}>
             <div style={{ ...VS_RULE, background: palette.rule }} />
             {result ? (
-              <div style={{ padding: '0 8px', textAlign: 'center', color: palette.brand, fontSize: 17, fontWeight: 800, lineHeight: 1.25, whiteSpace: 'nowrap' }}>
+              <div style={{ padding: '0 8px', textAlign: 'center', color: palette.ink, fontSize: 17, fontWeight: 800, lineHeight: 1.25, whiteSpace: 'nowrap' }}>
                 {/* Set par set, les jeux de celui qui a gagné le set en rouge gras, les autres en
                     gris. Gauche = vainqueur du match (cf. winnerFirst). */}
                 {match.score.split(' ').map((set, i) => {
@@ -536,7 +544,7 @@ function MatchCell({ match, highlightedClub, result, palette }: { match: Match; 
                   <path d="M112,8 L122,0 L134,8 L168,95 L184,80 L210,192 L216,200 L204,192 L178,108 L162,122 Z" fill="black"/>
                 </mask>
               </defs>
-              <text x="2" y="180" fontFamily="'Arial Black', Impact, Arial, sans-serif" fontSize="182" fontWeight="900" fontStyle="italic" fill={palette.brand} mask="url(#bolt)">VS</text>
+              <text x="2" y="180" fontFamily="'Arial Black', Impact, Arial, sans-serif" fontSize="182" fontWeight="900" fontStyle="italic" fill={palette.display} mask="url(#bolt)">VS</text>
             </svg>
             )}
             <div style={{ ...VS_RULE, background: palette.rule }} />
@@ -551,8 +559,8 @@ function MatchCell({ match, highlightedClub, result, palette }: { match: Match; 
               <>
                 <div style={NAME_LINE}>{match.j2_prenom}</div>
                 <div style={NAME_LINE}>{match.j2_nom}</div>
-                <div style={{ color: palette.brand, fontSize: 15, fontWeight: 700 }}>{match.j2_classement}</div>
-                <ClubLabel club={match.j2_club} home={j2Home} color={palette.brand} />
+                <div style={{ color: palette.ink, fontSize: 15, fontWeight: 700 }}>{match.j2_classement}</div>
+                <ClubLabel club={match.j2_club} home={j2Home} color={palette.ink} />
               </>
             )}
           </div>
@@ -597,7 +605,9 @@ function PosterPage({ matches, date, highlightedClub, background, mode, partnerL
           textAlign: 'center',
           fontSize: 36,
           fontWeight: 700,
-          color: 'white',
+          // Sur l'aplat de la couleur du club : texte clair ou foncé selon la luminance ; sur un
+          // gabarit importé (image du club, souvent sombre), blanc comme avant.
+          color: background ? 'white' : palette.on,
           letterSpacing: -0.5,
         }}
       >
@@ -1164,6 +1174,7 @@ export default function ProgrammationImagePage({ hidden = false, tournoi }: { hi
             highlightedClub={highlightedClub}
             partnerLogos={showPartners ? drawnPartnerLogos : []}
             color={config.brand.color ?? ''}
+            secondary={config.brand.color_secondary || config.brand.color_accent || ''}
             logo={config.brand.logo ?? ''}
             logoInverse={config.brand.logo_inverse ?? ''}
             clubName={config.brand.name || club?.name || ''}

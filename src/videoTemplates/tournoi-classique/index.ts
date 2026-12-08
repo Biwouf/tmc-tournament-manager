@@ -11,9 +11,9 @@ const tournoiClassique: VideoTemplate<'tournoi', Timeline> = {
   status: 'live',
   formats: ['story', 'carre'],
   compo: false,
-  buildTimeline: ({ matches, homeClub }, { format }) => buildTimeline(matches, homeClub, format),
+  buildTimeline: ({ matches, homeClub }, { format, partners }) => buildTimeline(matches, homeClub, format, partners),
   // Story uniquement : le découpage ignore le format.
-  buildStoryParts: ({ matches, homeClub }, maxSeconds) => buildStoryParts(matches, homeClub, maxSeconds),
+  buildStoryParts: ({ matches, homeClub }, maxSeconds, { partners }) => buildStoryParts(matches, homeClub, maxSeconds, partners),
   // Récap complet, avant le fondu de sortie.
   posterTime: (tl) => tl.cues.Outro - 0.2,
   warnings: (tl, { format }) => (tl.nRows > MAX_RECAP_ROWS[format]

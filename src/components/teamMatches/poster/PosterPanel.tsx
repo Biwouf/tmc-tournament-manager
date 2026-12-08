@@ -252,6 +252,7 @@ export default function PosterPanel({
             matches={selectedMatches}
             partnerLogos={posterPartnerLogos}
             color={config.brand.color ?? ''}
+            secondary={config.brand.color_secondary || config.brand.color_accent || ''}
             logo={config.brand.logo ?? ''}
             logoInverse={config.brand.logo_inverse ?? ''}
             clubName={config.brand.name}

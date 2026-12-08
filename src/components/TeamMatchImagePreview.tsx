@@ -2,6 +2,7 @@ import type { TeamMatch } from '../types';
 import { posterCompetitionLabel } from './teamMatches/teamMatchLabels';
 import { FINALE_GOLD } from '../../shared/resultPoster.ts';
 import { clubTint, hexToHsl } from '../lib/theme';
+import { clubPalette } from '../../shared/clubPalette.ts';
 import PosterPartnersBand from './PosterPartnersBand';
 
 const POSTER_W = 1414;
@@ -40,13 +41,18 @@ function formatMatchTime(t: string): string {
 // l'affiche, si la couleur est vide ou illisible) avec la dérivation de `lib/theme.ts`, comme
 // l'affiche de `/medias`. Avec `#c8102e`, fond de date et pointillés redonnent
 // à un point près `#fff5f6` et `#f5c8cf`. Posées en variables CSS sur la racine : la feuille
-// `POSTER_STYLES` reste statique.
+// `POSTER_STYLES` reste statique. Contraste automatique (`shared/clubPalette.ts`) : `--poster-ink`
+// est la couleur du club assombrie jusqu'à 4,5:1 pour le texte sur blanc, `--poster-on-brand` le
+// texte (blanc ou encre) posé sur un aplat de la couleur du club.
 const POSTER_FALLBACK_COLOR = '#c8102e';
 
 function posterColorVars(color: string): React.CSSProperties {
   const brand = hexToHsl(color) ? color : POSTER_FALLBACK_COLOR;
+  const pal = clubPalette({ primary: brand });
   return {
     '--poster-brand': brand,
+    '--poster-ink': pal.primaryInk,
+    '--poster-on-brand': pal.onPrimary,
     '--poster-soft': clubTint(brand, 100, 98)!,
     '--poster-dash': clubTint(brand, 69, 87)!,
   } as React.CSSProperties;
@@ -84,14 +90,14 @@ const POSTER_STYLES = `
   text-align: center;
   gap: 8px;
 }
-.tmc-poster .va-date .day   { font-size: 38px; font-weight: 800; color: var(--poster-brand); line-height: 1;
+.tmc-poster .va-date .day   { font-size: 38px; font-weight: 800; color: var(--poster-ink); line-height: 1;
                   letter-spacing: -0.5px; text-transform: uppercase; }
 .tmc-poster .va-date .num   { font-family: 'Anton', 'Arial Black', sans-serif;
                   font-size: 86px; line-height: 0.95; color: #1a1416; letter-spacing: -1px; }
 .tmc-poster .va-date .month { font-size: 26px; font-weight: 700; color: #1a1416;
                   text-transform: uppercase; letter-spacing: 1px; line-height: 1; }
-.tmc-poster .va-date .time  { margin-top: 10px; font-size: 24px; font-weight: 700; color: var(--poster-brand);
-                  background: #fff; border: 2px solid var(--poster-brand);
+.tmc-poster .va-date .time  { margin-top: 10px; font-size: 24px; font-weight: 700; color: var(--poster-ink);
+                  background: #fff; border: 2px solid var(--poster-ink);
                   padding: 4px 14px; border-radius: 999px; letter-spacing: 0.5px; }
 
 /* Corps */
@@ -106,7 +112,7 @@ const POSTER_STYLES = `
 }
 .tmc-poster .va-body .team-no {
   display: inline-flex; align-items: center; gap: 10px;
-  font-size: 18px; font-weight: 700; color: var(--poster-brand);
+  font-size: 18px; font-weight: 700; color: var(--poster-ink);
   letter-spacing: 2.5px; text-transform: uppercase;
 }
 .tmc-poster .va-body .team-no::before {
@@ -146,7 +152,7 @@ const POSTER_STYLES = `
   align-items: center; justify-content: center;
   padding: 18px; color: #fff; text-align: center; gap: 14px;
 }
-.tmc-poster .va-loc.home { background: var(--poster-brand); }
+.tmc-poster .va-loc.home { background: var(--poster-brand); color: var(--poster-on-brand); }
 .tmc-poster .va-loc.away { background: #1a1416; }
 .tmc-poster .va-loc .icon  { font-size: 90px; line-height: 1; }
 /* Keep the longest label (DÉPLACEMENT) inside each fixed-width location column. */
@@ -205,7 +211,7 @@ const POSTER_STYLES = `
   display: flex; align-items: center; justify-content: center;
   height: 100%; text-align: center;
   font-family: 'Prompt', sans-serif;
-  font-size: 40px; font-weight: 700; color: #fff;
+  font-size: 40px; font-weight: 700; color: var(--poster-on-brand);
 }
 `;
 

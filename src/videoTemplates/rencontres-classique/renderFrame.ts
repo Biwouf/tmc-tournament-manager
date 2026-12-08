@@ -14,6 +14,7 @@ import {
 import type { RencontresTexts } from '../types';
 import { FINALE_GOLD } from '../../../shared/resultPoster.ts';
 import { drawPlayerPhoto } from '../_kit/lineup';
+import { partnerCells } from '../_kit/partners';
 import { BEAT, partnersPanelH, partnersPanelTop, type AnimDay, type AnimPlayer, type LineupScreen, type RencontreCard, type RencontresTimeline } from './timeline';
 
 const MUTED = '#6b6164';
@@ -95,7 +96,7 @@ function clubLogo(g: Ctx2D, { assets, texts, pal }: Ctx, x: number, y: number, s
   if (assets.logo) return drawContain(g, assets.logo, x + size * 0.13, y + size * 0.13, size * 0.74, size * 0.74);
   const initials = texts.kicker.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('');
   const fs = size * 0.26;
-  textLine(g, { text: initials, f: font(800, fs, PROMPT), lh: fs * 1.5, color: pal.red, x, w: size, top: y + (size - fs * 1.5) / 2, align: 'center' });
+  textLine(g, { text: initials, f: font(800, fs, PROMPT), lh: fs * 1.5, color: pal.primaryInk, x, w: size, top: y + (size - fs * 1.5) / 2, align: 'center' });
 }
 
 /* ---------- Fond : court en perspective, lueur, pulsation, grain ---------- */
@@ -116,13 +117,13 @@ function background(g: Ctx2D, { tl, T, pal }: Ctx) {
     g.translate(0, -24 * prog);
   });
   const box: [number, number, number, number] = [bx, by, bw, bh];
-  ellipseGradient(g, bx + bw / 2, by + bh * 0.42, bw * 0.75, bh * 0.65, [[0, pal.glow], [0.42, pal.red], [1, pal.dark]], box);
+  ellipseGradient(g, bx + bw / 2, by + bh * 0.42, bw * 0.75, bh * 0.65, [[0, pal.glow], [0.42, pal.red], [1, pal.edge]], box);
   const a = 0.16 * pulse + 0.35 * hit;
   if (a > 0.001) {
     const R = Math.hypot(bw / 2, bh / 2);
     ellipseGradient(g, bx + bw / 2, by + bh / 2, R, R, [[0, pal.lightA(a)], [0.55, pal.lightA(0)]], box);
   }
-  g.strokeStyle = '#fff';
+  g.strokeStyle = pal.onPrimary;
   g.lineCap = 'round';
   COURTS.story.forEach((l, i) => {
     const p = M.draw(T, 0.1 + i * 0.05, 0.7);
@@ -136,7 +137,7 @@ function background(g: Ctx2D, { tl, T, pal }: Ctx) {
   });
   g.restore();
 
-  ellipseGradient(g, W / 2, H / 2, W * 0.8, H * 0.8, [[0.55, pal.shadeA(0, 8)], [1, pal.shadeA(0.55, 8)]], [0, 0, W, H]);
+  ellipseGradient(g, W / 2, H / 2, W * 0.8, H * 0.8, [[0.55, pal.shadeA(0, 8)], [1, pal.shadeA(pal.primaryLight ? 0.22 : 0.55, 8)]], [0, 0, W, H]);
   g.save();
   g.globalAlpha = 0.07;
   g.globalCompositeOperation = 'overlay';
@@ -171,7 +172,7 @@ function header(g: Ctx2D, ctx: Ctx) {
   const chars = Array.from(texts.kicker), cws = chars.map((ch) => g.measureText(ch).width + ls);
   const kw = cws.reduce((a, b) => a + b, 0), rw = 70 * rule;
   let kx = (W - (rw * 2 + 44 + kw)) / 2;
-  g.fillStyle = '#fff';
+  g.fillStyle = pal.onPrimary;
   g.fillRect(kx, ky + 15.5, rw, 2);
   g.fillRect(kx + rw + 44 + kw, ky + 15.5, rw, 2);
   kx += rw + 22;
@@ -196,8 +197,8 @@ function header(g: Ctx2D, ctx: Ctx) {
       g.translate(0, (1 - ti) * 100);
       g.scale(ts, ts);
     });
-    shadow(g, pal.shadeA(0.35, 12), 24, 0, 6);
-    textLine(g, { text: texts.title, f: tf, lh: tlh, color: '#fff', x: 30, w: W - 60, top, align: 'center', ls: -2.34, ell: true });
+    if (!pal.primaryLight) shadow(g, pal.shadeA(0.35, 12), 24, 0, 6);
+    textLine(g, { text: texts.title, f: tf, lh: tlh, color: pal.onPrimary, x: 30, w: W - 60, top, align: 'center', ls: -2.34, ell: true });
     g.restore();
   }
 }
@@ -226,7 +227,7 @@ function bigDate(g: Ctx2D, d: AnimDay, { tl, T, pal }: Ctx) {
     const big = font(800, 78, PROMPT);
     g.save();
     g.globalAlpha = day;
-    textLine(g, { text: d.day, f: big, lh: 78, color: '#fff', x: 0, w: W, top: top0 + (1 - day) * -40, align: 'center', ls: 6.24 });
+    textLine(g, { text: d.day, f: big, lh: 78, color: pal.onPrimary, x: 0, w: W, top: top0 + (1 - day) * -40, align: 'center', ls: 6.24 });
     g.restore();
 
     const nf = font(800, 330, PROMPT), sf = font(800, 120, PROMPT), nls = -16.5;
@@ -238,7 +239,7 @@ function bigDate(g: Ctx2D, d: AnimDay, { tl, T, pal }: Ctx) {
     g.save();
     g.globalAlpha = clamp(fall * 2, 0, 1);
     around(g, W / 2, numTop + 156, () => g.scale(numS, numS));
-    for (const [dy, color] of [[14, pal.shadeA(0.3, 12)], [0, '#fff']] as const) {
+    for (const [dy, color] of [[14, pal.shadeA(pal.primaryLight ? 0.15 : 0.3, 12)], [0, pal.onPrimary]] as const) {
       g.fillStyle = color;
       g.font = nf;
       fillRun(g, base, nx, nb + dy, nls);
@@ -251,7 +252,7 @@ function bigDate(g: Ctx2D, d: AnimDay, { tl, T, pal }: Ctx) {
 
     g.save();
     g.globalAlpha = mon;
-    textLine(g, { text: d.month, f: big, lh: 78, color: '#fff', x: 0, w: W, top: monTop + (1 - mon) * 40, align: 'center', ls: 6.24 });
+    textLine(g, { text: d.month, f: big, lh: 78, color: pal.onPrimary, x: 0, w: W, top: monTop + (1 - mon) * 40, align: 'center', ls: 6.24 });
     g.restore();
 
     if (d.hours && hr > 0) {
@@ -261,13 +262,13 @@ function bigDate(g: Ctx2D, d: AnimDay, { tl, T, pal }: Ctx) {
       g.save();
       around(g, W / 2, pillTop + 50, () => g.scale(hr, hr));
       fillRR(g, px, pillTop, pw, 100, 50, '#fff');
-      textLine(g, { text: d.hours, f: pf, lh: 96, color: pal.red, x: px + 46, w: pw - 92, top: pillTop + 2 });
+      textLine(g, { text: d.hours, f: pf, lh: 96, color: pal.primaryInk, x: px + 46, w: pw - 92, top: pillTop + 2 });
       g.restore();
     }
 
     g.save();
     g.globalAlpha = sub;
-    textLine(g, { text: subTxt, f: font(600, 30, PROMPT), lh: 45, color: '#fff', x: 0, w: W, top: subTop + (1 - sub) * 16, align: 'center', ls: 9 });
+    textLine(g, { text: subTxt, f: font(600, 30, PROMPT), lh: 45, color: pal.onPrimary, x: 0, w: W, top: subTop + (1 - sub) * 16, align: 'center', ls: 9 });
     g.restore();
   });
   g.restore();
@@ -283,11 +284,11 @@ function compactDate(g: Ctx2D, d: AnimDay, { tl, T, pal }: Ctx) {
   const pw = d.hours ? measure(g, d.hours) + 44 : 0;
   const total = lw + (pw ? 18 + pw : 0), x = (tl.W - total) / 2, top = 268 + tl.OY + (1 - k) * 20;
   withAlpha(g, k * (1 - out), (g) => {
-    textLine(g, { text: d.label, f: lf, lh: 57, color: '#fff', x, w: lw + 1, top });
+    textLine(g, { text: d.label, f: lf, lh: 57, color: pal.onPrimary, x, w: lw + 1, top });
     if (!pw) return;
     const px = x + lw + 18, py = top + 4.5;
     fillRR(g, px, py, pw, 48, 24, '#fff');
-    textLine(g, { text: d.hours, f: pf, lh: 48, color: pal.red, x: px + 22, w: pw - 44, top: py });
+    textLine(g, { text: d.hours, f: pf, lh: 48, color: pal.primaryInk, x: px + 22, w: pw - 44, top: py });
   });
 }
 
@@ -303,16 +304,16 @@ function blockInner(g: Ctx2D, ctx: Ctx, b: Block, onRed: boolean, r: number, x: 
   if (ls) {
     g.save();
     g.globalAlpha = r;
-    clubLogo(g, ctx, x + (w - ls) / 2, top, ls, onRed);
+    clubLogo(g, ctx, x + (w - ls) / 2, top, ls, onRed && !ctx.pal.primaryLight);
     g.restore();
     top += ls + 6;
   }
-  textLine(g, { text: b.name, f: font(800, ns, PROMPT), lh: nlh, color: onRed ? '#fff' : INK, x: x + 14, w: w - 28, top, align: 'center', ls: -0.01 * ns, ell: true });
+  textLine(g, { text: b.name, f: font(800, ns, PROMPT), lh: nlh, color: onRed ? pal.onPrimary : INK, x: x + 14, w: w - 28, top, align: 'center', ls: -0.01 * ns, ell: true });
   top += nlh + 6;
   if (!b.sub) return;
   g.save();
   g.globalAlpha = r;
-  textLine(g, { text: b.sub, f: font(700, 20, PROMPT), lh: 30, color: onRed ? '#fff' : b.home ? pal.red : MUTED, x: x + 14, w: w - 28, top, align: 'center', ls: 3.6, ell: true });
+  textLine(g, { text: b.sub, f: font(700, 20, PROMPT), lh: 30, color: onRed ? pal.onPrimary : b.home ? pal.primaryInk : MUTED, x: x + 14, w: w - 28, top, align: 'center', ls: 3.6, ell: true });
   g.restore();
 }
 
@@ -392,7 +393,7 @@ function card(g: Ctx2D, c: RencontreCard, ctx: Ctx) {
       g.save();
       around(g, x + tw / 2, rowTop + ph / 2, () => g.scale(tag, tag));
       fillRR(g, x, rowTop, tw, ph, ph / 2, pal.red);
-      textLine(g, { text: m.time, f: tf, lh: 31.5, color: '#fff', x: x + 16, w: tw - 32, top: rowTop + 1 });
+      textLine(g, { text: m.time, f: tf, lh: 31.5, color: pal.onPrimary, x: x + 16, w: tw - 32, top: rowTop + 1 });
       g.restore();
       x += tw + 12;
     }
@@ -409,10 +410,10 @@ function card(g: Ctx2D, c: RencontreCard, ctx: Ctx) {
     around(g, x, rowTop + ph / 2, () => g.scale(tag, tag));
     g.beginPath();
     rr(g, x + 1, rowTop + 1, gw - 2, ph - 2, ph / 2 - 1);
-    g.strokeStyle = pal.red;
+    g.strokeStyle = pal.accentInk;
     g.lineWidth = 2;
     g.stroke();
-    textLine(g, { text: m.tag, f: gf, lh: 25.5, color: pal.red, x: x + 16, w: gw - 32, top: rowTop + 4, ls: 2.38, ell: true });
+    textLine(g, { text: m.tag, f: gf, lh: 25.5, color: pal.accentInk, x: x + 16, w: gw - 32, top: rowTop + 4, ls: 2.38, ell: true });
     g.restore();
     const cs = m.comp.length > 30 ? 29 : 34, clh = cs * 1.15, ctop = rowTop + ph + 8;
     g.save();
@@ -436,7 +437,7 @@ function card(g: Ctx2D, c: RencontreCard, ctx: Ctx) {
         g.scale(vsS, vsS);
         g.rotate((1 - fall) * -12 * RAD);
       });
-      textLine(g, { text: 'VS', f: vf, lh: size, color: pal.red, x: vx, w: vw + 1, top: vtop, ls: vls });
+      textLine(g, { text: 'VS', f: vf, lh: size, color: pal.accentInk, x: vx, w: vw + 1, top: vtop, ls: vls });
       g.restore();
     }
     teamBlock(g, ctx, { s: s + 0.08, side: 'R', name: m.opp.name, sub: m.opp.sub, home: false, flip, compact }, bx + bw + 104, by, bw, bh);
@@ -513,7 +514,7 @@ function recap(g: Ctx2D, { tl, T, pal, assets }: Ctx) {
   withAlpha(g, 1 - out, (g) => {
     g.save();
     g.globalAlpha = ti;
-    textLine(g, { text: 'LE RÉCAP', f: font(700, 30, PROMPT), lh: 45, color: '#fff', x: 0, w: W, top: 268 + OY + (1 - ti) * 16, align: 'center', ls: 10.5 });
+    textLine(g, { text: 'LE RÉCAP', f: font(700, 30, PROMPT), lh: 45, color: pal.onPrimary, x: 0, w: W, top: 268 + OY + (1 - ti) * 16, align: 'center', ls: 10.5 });
     g.restore();
     for (const it of R.items) {
       if (it.type === 'head') {
@@ -522,8 +523,8 @@ function recap(g: Ctx2D, { tl, T, pal, assets }: Ctx) {
           const hf = font(800, 34, PROMPT), label = it.day.label.toLocaleUpperCase('fr-FR'), x = 60 + (1 - k) * -60;
           g.font = hf;
           const lw = measure(g, label, 1.36);
-          textLine(g, { text: label, f: hf, lh: 54, color: '#fff', x, w: lw + 1, top: it.y, ls: 1.36 });
-          g.fillStyle = 'rgba(255,255,255,0.5)';
+          textLine(g, { text: label, f: hf, lh: 54, color: pal.onPrimary, x, w: lw + 1, top: it.y, ls: 1.36 });
+          g.fillStyle = pal.onA(0.5);
           g.fillRect(x + lw + 16, it.y + 26, Math.max(0, W - 60 - (x + lw + 16)), 2);
         });
         continue;
@@ -544,14 +545,14 @@ function recap(g: Ctx2D, { tl, T, pal, assets }: Ctx) {
           g.font = tf;
           const pw = measure(g, m.time) + 28, px = x + 18 + (74 - pw) / 2, py = y + (RH - 35) / 2;
           fillRR(g, px, py, pw, 35, 17.5, pal.red);
-          textLine(g, { text: m.time, f: tf, lh: 33, color: '#fff', x: px + 14, w: pw - 28, top: py + 1 });
+          textLine(g, { text: m.time, f: tf, lh: 33, color: pal.onPrimary, x: px + 14, w: pw - 28, top: py + 1 });
         }
         // badge AU CLUB / EXT., qui se colore en cascade
         const bt = m.home ? 'AU CLUB' : 'EXT.', bf = font(700, 18, PROMPT);
         g.font = bf;
         const btw = measure(g, bt, 1.44), bw = 12 + 24 + 10 + btw + 16, bh = 43, bx = x + 980 - 18 - bw, by = y + (RH - bh) / 2;
         if (b > 0) {
-          const fg = hl > 0.5 ? '#fff' : m.home ? pal.red : INK;
+          const fg = hl > 0.5 ? (m.home ? pal.onPrimary : '#fff') : m.home ? pal.primaryInk : INK;
           g.save();
           g.globalAlpha = clamp(b * 2, 0, 1);
           around(g, bx + bw / 2, by + bh / 2, () => g.scale(0.4 + 0.6 * b, 0.4 + 0.6 * b));
@@ -568,7 +569,7 @@ function recap(g: Ctx2D, { tl, T, pal, assets }: Ctx) {
         const bl = baseline(g, oppF, top, 45);
         let cx = mx;
         g.font = teamF;
-        g.fillStyle = pal.red;
+        g.fillStyle = pal.primaryInk;
         fillRun(g, m.team, cx, bl, 2.2);
         cx += measure(g, m.team, 2.2) + 12;
         g.font = vsF;
@@ -604,7 +605,7 @@ function lineupHead(g: Ctx2D, L: LineupScreen, { tl, T, pal }: Ctx) {
 
   g.save();
   g.globalAlpha = kk;
-  textLine(g, { text: m.comp.toLocaleUpperCase('fr-FR'), f: font(700, 28, PROMPT), lh: 42, color: '#fff', x: 40, w: W - 80, top: 300 - (1 - kk) * 14, align: 'center', ls: 4.2, ell: true });
+  textLine(g, { text: m.comp.toLocaleUpperCase('fr-FR'), f: font(700, 28, PROMPT), lh: 42, color: pal.onPrimary, x: 40, w: W - 80, top: 300 - (1 - kk) * 14, align: 'center', ls: 4.2, ell: true });
   g.restore();
 
   if (ek > 0) {
@@ -615,7 +616,7 @@ function lineupHead(g: Ctx2D, L: LineupScreen, { tl, T, pal }: Ctx) {
     g.save();
     around(g, W / 2, ty + 27, () => g.scale(ek, ek));
     fillRR(g, tx, ty, tw, 54, 27, '#fff');
-    textLine(g, { text: m.team, f: tf, lh: 54, color: pal.red, x: tx + 22, w: tw - 44 + 4, top: ty, ls: 3.1 });
+    textLine(g, { text: m.team, f: tf, lh: 54, color: pal.primaryInk, x: tx + 22, w: tw - 44 + 4, top: ty, ls: 3.1 });
     if (m.stage) stagePill(g, m.stage, tx + tw + 14, ty, 54, 26, 3.1);
     g.restore();
   }
@@ -636,7 +637,7 @@ function lineupHead(g: Ctx2D, L: LineupScreen, { tl, T, pal }: Ctx) {
     g.save();
     g.globalAlpha = a;
     around(g, W / 2, top + ns / 2, () => g.scale(tS, tS));
-    for (const [dy, color, vc] of [[10, pal.shadeA(0.3, 12), pal.shadeA(0.3, 12)], [0, '#fff', 'rgba(255,255,255,0.55)']] as const) {
+    for (const [dy, color, vc] of [[10, pal.shadeA(pal.primaryLight ? 0.15 : 0.3, 12), pal.shadeA(pal.primaryLight ? 0.15 : 0.3, 12)], [0, pal.onPrimary, pal.accentOnPrimary]] as const) {
       textLine(g, { text: 'VS', f: vf, lh: ns, color: vc, x: x0, w: vw, top: top + dy + (ns - 64) * 0.55, ls: -1.9 });
       textLine(g, { text: m.opp.name, f: nf, lh: ns, color, x: x0 + vw, w: nw + 2, top: top + dy, ls: -0.03 * ns });
     }
@@ -644,7 +645,7 @@ function lineupHead(g: Ctx2D, L: LineupScreen, { tl, T, pal }: Ctx) {
     if (m.opp.sub) {
       g.save();
       g.globalAlpha = M.enter(T, hit + 0.15, 0.3);
-      textLine(g, { text: m.opp.sub, f: font(700, 24, PROMPT), lh: 36, color: '#fff', x: 40, w: W - 80, top: 548, align: 'center', ls: 6, ell: true });
+      textLine(g, { text: m.opp.sub, f: font(700, 24, PROMPT), lh: 36, color: pal.onPrimary, x: 40, w: W - 80, top: 548, align: 'center', ls: 6, ell: true });
       g.restore();
     }
   }
@@ -662,7 +663,7 @@ function lineupHead(g: Ctx2D, L: LineupScreen, { tl, T, pal }: Ctx) {
     shadow(g, pal.shadeA(0.3, 10), 20, 0, 8);
     fillRR(g, x, y, w1, ph, ph / 2, '#fff');
     g.restore();
-    textLine(g, { text: when, f: pf, lh: ph, color: pal.red, x: x + 24, w: w1 - 48 + 4, top: y, ls: 1.5 });
+    textLine(g, { text: when, f: pf, lh: ph, color: pal.primaryInk, x: x + 24, w: w1 - 48 + 4, top: y, ls: 1.5 });
     x += w1 + 16;
     g.save();
     shadow(g, pal.shadeA(0.3, 10), 20, 0, 8);
@@ -681,16 +682,16 @@ function lineupHead(g: Ctx2D, L: LineupScreen, { tl, T, pal }: Ctx) {
     const lw = measure(g, 'LA COMPO', 9), rw = 120 * lk, y = 712;
     g.save();
     g.globalAlpha = lk;
-    g.fillStyle = 'rgba(255,255,255,0.6)';
+    g.fillStyle = pal.onA(0.6);
     g.fillRect((W - lw) / 2 - 24 - rw, y + 22, rw, 2);
     g.fillRect((W + lw) / 2 + 24, y + 22, rw, 2);
-    textLine(g, { text: 'LA COMPO', f: lf, lh: 45, color: '#fff', x: (W - lw) / 2, w: lw + 2, top: y, ls: 9 });
+    textLine(g, { text: 'LA COMPO', f: lf, lh: 45, color: pal.onPrimary, x: (W - lw) / 2, w: lw + 2, top: y, ls: 9 });
     g.restore();
   }
 }
 
 /** Compo pas encore saisie (ou pas chargée) : cadre en pointillé à la place des joueurs. */
-function lineupPending(g: Ctx2D, L: LineupScreen, { tl, T }: Ctx) {
+function lineupPending(g: Ctx2D, L: LineupScreen, { tl, T, pal }: Ctx) {
   const { W } = tl, k = M.pop(T, L.start + 0.75, 0.45), y = 900, h = 300;
   if (k <= 0) return;
   withAlpha(g, clamp(k * 1.5, 0, 1), (g) => {
@@ -699,11 +700,11 @@ function lineupPending(g: Ctx2D, L: LineupScreen, { tl, T }: Ctx) {
     g.beginPath();
     rr(g, 90, y, W - 180, h, 28);
     g.setLineDash([14, 12]);
-    g.strokeStyle = 'rgba(255,255,255,0.7)';
+    g.strokeStyle = pal.onA(0.7);
     g.lineWidth = 3;
     g.stroke();
     g.setLineDash([]);
-    textLine(g, { text: 'COMPO À VENIR', f: font(800, 56, PROMPT, true), lh: 70, color: '#fff', x: 90, w: W - 180, top: y + (h - 70) / 2, align: 'center', ls: -1 });
+    textLine(g, { text: 'COMPO À VENIR', f: font(800, 56, PROMPT, true), lh: 70, color: pal.onPrimary, x: 90, w: W - 180, top: y + (h - 70) / 2, align: 'center', ls: -1 });
     g.restore();
   });
 }
@@ -751,7 +752,7 @@ function playerCard(g: Ctx2D, p: AnimPlayer, i: number, st: number, end: number,
     g.ellipse(sx, y + photoH + sr * 0.9, sr * 2.1, sr * 1.75, 0, 0, Math.PI * 2);
     g.fill();
   }
-  textLine(g, { text: String(i + 1).padStart(2, '0'), f: font(800, 56, PROMPT, true), lh: 64, color: pal.red, x: x + 22, w: 120, top: y + 14, ls: -1.5 });
+  textLine(g, { text: String(i + 1).padStart(2, '0'), f: font(800, 56, PROMPT, true), lh: 64, color: pal.accentInk, x: x + 22, w: 120, top: y + 14, ls: -1.5 });
   if (rk > 0 && p.rank) {
     const rf = font(800, 28, PROMPT);
     g.font = rf;
@@ -769,10 +770,10 @@ function playerCard(g: Ctx2D, p: AnimPlayer, i: number, st: number, end: number,
     g.save();
     g.globalAlpha = clamp(rk * 2, 0, 1);
     fillRR(g, bx, by, bw, 34, 8, pal.red);
-    textLine(g, { text: 'CAPITAINE', f: cf, lh: 34, color: '#fff', x: bx + 14, w: bw - 28 + 3, top: by, ls: 2.5 });
+    textLine(g, { text: 'CAPITAINE', f: cf, lh: 34, color: pal.onPrimary, x: bx + 14, w: bw - 28 + 3, top: by, ls: 2.5 });
     g.restore();
   }
-  g.fillStyle = pal.red;
+  g.fillStyle = pal.accent;
   g.fillRect(x, y + photoH, cw, 5);
   // Invité sans nom : le prénom seul, en grand.
   const big = (p.last || p.first).toLocaleUpperCase('fr-FR'), small = p.last ? p.first : '';
@@ -850,7 +851,7 @@ function cta(g: Ctx2D, ctx: Ctx) {
     g.save();
     g.globalAlpha = a;
     around(g, W / 2, top + 112, () => g.scale(tS, tS));
-    for (const [dy, color] of [[10, pal.shadeA(0.3, 12)], [0, '#fff']] as const)
+    for (const [dy, color] of [[10, pal.shadeA(pal.primaryLight ? 0.15 : 0.3, 12)], [0, pal.onPrimary]] as const)
       ['VENEZ NOUS', 'ENCOURAGER !'].forEach((line, i) => textLine(g, { text: line, f, lh: 112, color, x: 0, w: W, top: top + i * 112 + dy, align: 'center', ls }));
     g.restore();
   }
@@ -873,7 +874,7 @@ function cta(g: Ctx2D, ctx: Ctx) {
       shadow(g, pal.shadeA(0.35, 10), 30, 0, 14);
       fillRR(g, x, top, w, h, h / 2, p.dark ? INK : '#fff');
       g.restore();
-      const fg = p.dark ? '#fff' : pal.red;
+      const fg = p.dark ? '#fff' : pal.primaryInk;
       icon(g, p.d, x + 22, top + (h - 30) / 2, 30, fg);
       textLine(g, { text: p.text, f: pf, lh: 48, color: fg, x: x + 66, w: w - 96, top: top + 10 });
       g.restore();
@@ -888,34 +889,25 @@ function partners(g: Ctx2D, { tl, T, assets, pal }: Ctx) {
   if (logos.length === 0) return;
   const k = M.enter(T, tl.partners, 0.45);
   if (k <= 0) return;
-  const half = Math.ceil(logos.length / 2);
-  const rows = logos.length > 5 ? [logos.slice(0, half), logos.slice(half)] : [logos];
-  const panelH = partnersPanelH(logos.length), contentH = panelH - 36, rowH = (contentH - 10 * (rows.length - 1)) / rows.length;
+  const panelH = partnersPanelH(logos.length);
   const top = partnersPanelTop(logos.length, tl.H) + (1 - k) * 120;
   withAlpha(g, clamp(k * 1.5, 0, 1), (g) => {
     g.save();
     shadow(g, pal.shadeA(0.3, 10), 36, 0, 16);
     fillRR(g, 50, top, tl.W - 100, panelH, 24, '#fff');
     g.restore();
-    rows.forEach((row, r) => {
-      const n = row.length, full = n * 160 + (n - 1) * 24, w = 880;
-      const iw = full > w ? 160 - (full - w) / n : 160;
-      let ix = 100 + (w - (n * iw + (n - 1) * 24)) / 2;
-      row.forEach((img, j) => {
-        const p = M.pop(T, tl.partners + 0.1 + j * 0.15, 0.4), y = top + 18 + r * (rowH + 10);
-        if (p > 0) {
-          const x0 = ix;
-          withAlpha(g, clamp(p * 1.5, 0, 1), (g) => {
-            g.save();
-            around(g, x0 + iw / 2, y + rowH / 2, () => {
-              g.translate(0, (1 - p) * 30);
-              g.scale(0.6 + 0.4 * p, 0.6 + 0.4 * p);
-            });
-            drawContain(g, img, x0, y, iw, rowH);
-            g.restore();
-          });
-        }
-        ix += iw + 24;
+    // Cases uniformes (une rangée jusqu'à 5 logos, deux au-delà), logo contenu sans recadrage.
+    partnerCells(logos.length, 80, top + 18, tl.W - 160, panelH - 36, { gap: 18, maxAspect: 2.6 }).forEach((c, i) => {
+      const p = M.pop(T, tl.partners + 0.1 + c.col * 0.15 + c.row * 0.08, 0.4);
+      if (p <= 0) return;
+      withAlpha(g, clamp(p * 1.5, 0, 1), (g) => {
+        g.save();
+        around(g, c.x + c.w / 2, c.y + c.h / 2, () => {
+          g.translate(0, (1 - p) * 30);
+          g.scale(0.6 + 0.4 * p, 0.6 + 0.4 * p);
+        });
+        drawContain(g, logos[i], c.x + 6, c.y + 4, c.w - 12, c.h - 8);
+        g.restore();
       });
     });
   });

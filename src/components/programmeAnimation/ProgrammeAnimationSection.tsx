@@ -21,6 +21,8 @@ type Props = {
   /** Logos déjà tirés pour l'affiche ; vide si les partenaires y sont masqués. */
   partnerLogos: string[];
   color: string;
+  /** Secondaire du club (`brand.color_secondary`, à défaut `brand.color_accent`). */
+  secondary?: string;
   logo: string;
   logoInverse: string;
   clubName: string;
@@ -40,7 +42,7 @@ const FORMATS: { value: VideoFormat; label: string }[] = [
 const PREVIEW_H = 560;
 
 export default function ProgrammeAnimationSection({
-  ready, matches, date, highlightedClub, partnerLogos, color, logo, logoInverse, clubName, clubSlug, defaultTitle, exportRequest, defaultTemplateId,
+  ready, matches, date, highlightedClub, partnerLogos, color, secondary, logo, logoInverse, clubName, clubSlug, defaultTitle, exportRequest, defaultTemplateId,
 }: Props) {
   const choice = useTemplateChoice('tournoi', defaultTemplateId);
   const { template } = choice;
@@ -68,7 +70,7 @@ export default function ProgrammeAnimationSection({
     [title, clubName, date],
   );
   const options = { format, compo: false, partners: partnerLogos.length };
-  const video = useVideoExport({ template, input, options, texts, partnerLogos, color, logo, logoInverse });
+  const video = useVideoExport({ template, input, options, texts, partnerLogos, color, secondary, logo, logoInverse });
   const { tl, storyParts, palette, assets, fontsReady, encoderOk, exporting, progress, exportError } = video;
 
   // Lecteur : `T` avance en temps réel et boucle ; en pause pendant un export.

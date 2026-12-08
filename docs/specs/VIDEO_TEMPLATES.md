@@ -57,7 +57,8 @@ src/videoTemplates/
     format.ts           formatHeure, formatDateLabel
     storyParts.ts       STORY_MAX_SECONDS, splitStoryParts, shareableStory (premiers pas)
     fonts.ts            polices embarquées
-    palette.ts          animationPalette
+    palette.ts          animationPalette (palette du club : rôles, contraste, secondaire)
+    partners.ts         partenaires 0–10 : partnerRows, partnerCells, partnerPlates
   tournoi-classique/    l'animation d'origine du programme
     index.ts            l'objet VideoTemplate
     timeline.ts
@@ -171,6 +172,49 @@ demande) quand la bibliothèque grossira (repère : le worker d'export fait 86 k
   le fichier est suffixé par le modèle comme dans `/medias`. L'aperçu (`StoryPlayer`) dessine avec `template.render` et fige l'image
   `template.posterTime` ; la story partagée vient de `shareableStory` (`_kit/storyParts.ts`).
 
+## 4.6 Couleurs du club (08/12/2026)
+
+Tous les modèles (vidéos, affiches HTML des rencontres et du programme, visuels de résultat)
+dérivent leurs couleurs du back-office : `brand.color` (principale) et `brand.color_secondary`, à
+défaut `brand.color_accent` (secondaire). Le calcul est dans **`shared/clubPalette.ts`** (partagé BO,
+worker d'export et PWA) ; `_kit/palette.ts` l'étend pour les vidéos (`AnimPalette`).
+
+- **Texte sur un aplat du club** : `onPrimary` / `onAccent` / `textOn(fond)` : blanc ou encre selon la
+  luminance, le plus contrasté ; si aucun n'atteint 4,5:1 (rose vif, gris moyen), noir pur.
+- **Couleur du club en texte** : `primaryInk` (sur blanc), `primaryOnDark` (sur fond sombre),
+  `primaryOnText` (sur `onPrimary`), `toneOn(couleur, fond, min)` : même teinte et même saturation,
+  luminosité décalée pas à pas jusqu'à 4,5:1. Les très grands titres d'affiche peuvent se contenter
+  du seuil « grand texte » WCAG de 3:1 (`secondOnPrimary`) : c'est ce qui garde le noir sur rouge.
+- **Cas limites** : principale très claire (`primaryLight`) → fond de dégradé `edge` assombri pour
+  rester lisible en encre, pas d'ombre portée blanche, court de tennis assombri à 3:1 sous ses
+  lignes blanches ; principale très sombre → `dark` garde 7:1 avec le blanc ; secondaire absente,
+  illisible ou trop proche de la principale (ΔE < 18) → l'accent reprend la principale ;
+  secondaire dont le ton lisible dérive trop (ΔE > 40, ex. blanc devenu gris) → ton de la principale.
+- **Caractère des modèles** : Broadcast reste du verre sombre, mais teinté de la principale, avec
+  lueur et filets dans la secondaire ; Tableau (Court) garde ses palettes noires, lettrées dans
+  l'accent du club. Seules couleurs fixes admises : neutres (encre, papier, gris, noirs), l'or des
+  phases finales (`FINALE_GOLD`) et la balle de tennis.
+- **Test** : `npm run test:couleurs-sponsors` dessine chaque modèle sous trois palettes (marine/or,
+  rouge/blanc, vert citron/vert sombre) dans un contexte qui consigne toutes les couleurs posées, et
+  refuse toute couleur vive qui n'a la teinte ni de la principale ni de la secondaire.
+
+## 4.7 Partenaires (08/12/2026)
+
+De **0 à 10** logos partout où les partenaires apparaissent (`MAX_VIDEO_PARTNERS`, même plafond que
+le tirage des affiches `MAX_POSTER_PARTNERS` et le visuel de résultat). Aucune limite en base ni en
+back-office : `config.partners` n'est pas plafonné, le tirage en retient 10.
+
+- **Disposition** (`_kit/partners.ts`) : une rangée jusqu'à 5, deux rangées équilibrées au-delà
+  (6 → 3 + 3, 7 → 4 + 3, 10 → 5 + 5) ; plaques de taille uniforme, centrées.
+- **Plaques claires** plutôt que logos monochromes : le partenaire reconnaît ses couleurs, le logo se
+  lit sur tous les fonds, et le rendu ne dépend pas de `ctx.filter` (absent de Safari, irrégulier en
+  worker). Logo **contenu** dans sa plaque (rapport d'aspect respecté, jamais recadré).
+- **Carton de fin** : chaque vidéo finit sur les partenaires, tous visibles en même temps (Broadcast :
+  panneau de verre fixe à la place de l'ancien défilant qui n'en montrait que 4). Le bloc grandit à
+  deux rangées au-delà de 5 logos et remonte pour rester dans la zone sûre : 270 px du bas (14 %,
+  Meta) pour les Classique, `SAFE_BOTTOM` (1540) pour Affiche, Court et Broadcast. Les parties de
+  story restent sous 30 s.
+
 ## 5. Ajouter un modèle (procédure)
 
 1. Créer `src/videoTemplates/<id>/` avec `index.ts`, qui exporte par défaut un `VideoTemplate`, ainsi
@@ -179,7 +223,8 @@ demande) quand la bibliothèque grossira (repère : le worker d'export fait 86 k
    tester avec les données réelles d'un club.
 3. L'ajouter à `TEMPLATES` dans `registry.ts`.
 4. Tests : la timeline au minimum (durée, découpage en parties de 30 s au plus), sur le modèle des
-   tests existants (`test:programme-animation`, `test:rencontres-animation`).
+   tests existants (`test:programme-animation`, `test:rencontres-animation`). Le modèle entre de
+   lui-même dans `test:couleurs-sponsors` (couleurs du club, 10 partenaires) : il doit le passer.
 5. Une fois validé, passer en `status: 'live'` dans une PR dédiée.
 
 Un modèle ne doit jamais modifier `_kit/` d'une manière qui change le rendu des autres. Si une
