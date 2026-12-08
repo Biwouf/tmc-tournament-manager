@@ -376,7 +376,7 @@ const postersSchema = z.object({
  */
 const videosSchema = z.object({
   defaults: z
-    .object({ tournoi: optionalText, rencontres: optionalText })
+    .object({ tournoi: optionalText, rencontres: optionalText, recap: optionalText })
     .catch(() => ({}))
     .default(() => ({})),
 });

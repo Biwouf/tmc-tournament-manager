@@ -72,6 +72,7 @@ const cp = load(resolve(project, 'shared/clubPalette.ts'));
 const { partnerRows, partnerCells, MAX_VIDEO_PARTNERS } = load(resolve(project, 'src/videoTemplates/_kit/partners.ts'));
 const { SAFE_BOTTOM } = load(resolve(project, 'src/videoTemplates/_kit/rencontres.ts'));
 const { GOLD } = load(resolve(project, 'src/videoTemplates/_kit/rencontres.ts'));
+const { RECAP_SIZE } = load(resolve(project, 'src/videoTemplates/_kit/recap.ts'));
 const { PARTNERS_BOTTOM: TOURNOI_BOTTOM } = load(resolve(project, 'src/videoTemplates/tournoi-classique/timeline.ts'));
 
 /** Les trois palettes des rendus de contrôle : sombre + or, vive + blanc, claire + sombre. */
@@ -131,9 +132,16 @@ const rencontres = (compo) => [
   r('2026-11-29', '09:30', 'THÉOPOLITAIN LAGARDAIS TENNIS 4', 'home', { stage: 'Demi-finale', ...(compo ? { compo: COMPO } : {}) }),
 ];
 const PROGRAMME = [1, 2, 3, 4].map((i) => ({ heure: `1${i}:00`, type_tournoi: '30/1 SM Senior', j1_prenom: 'Jean', j1_nom: `A${i}`, j1_classement: '30/1', j1_club: 'TC', j2_prenom: 'Luc', j2_nom: `B${i}`, j2_classement: '30/2', j2_club: 'AS' }));
+const recapRow = (i, result, home, extra = {}) => ({
+  id: `r${i}`, date: '2026-12-06', team: `ÉQUIPE ${i}`, teamNo: String(i), cat: i % 2 ? 'Seniors H' : 'Seniors F', division: 'Pré-nationale',
+  comp: 'Championnat d’hiver', opp: { name: 'MONTBARTIER', sub: 'TENNIS CLUB 1' }, oppFull: `MONTBARTIER TENNIS CLUB ${i}`, oppLogo: null,
+  home, scoreClub: result === 'V' ? 4 : result === 'N' ? 3 : 2, scoreOpp: result === 'V' ? 2 : result === 'N' ? 3 : 4, result, wo: false, stage: null, ...extra,
+});
+const RECAP = { rows: [recapRow(1, 'V', true), recapRow(2, 'D', false), recapRow(3, 'N', true, { stage: 'DEMI-FINALE' }), recapRow(4, 'V', false), recapRow(5, 'V', true), recapRow(6, 'D', true)] };
 const TEXTS = {
   tournoi: { title: 'Tournoi Open d’hiver', kicker: 'CAC TENNIS CLUB', datePrefix: 'Programme du ', dateLabel: 'mardi 13 octobre' },
   rencontres: { kicker: 'CAC TENNIS CLUB', title: 'Prochaines rencontres', homeName: 'CASTELSARRASIN' },
+  recap: { kicker: 'CAC TENNIS CLUB', title: 'RÉSULTATS DU WEEK-END', dateLabel: '5 – 6 DÉCEMBRE' },
 };
 /** Logos génériques aux formats variés (bandeau, carré, haut). */
 const SHAPES = [[400, 100], [200, 200], [300, 150], [160, 220], [500, 120], [240, 240], [360, 180], [120, 200], [420, 140], [220, 220]];
@@ -142,7 +150,7 @@ const logos = (k) => SHAPES.slice(0, k).map(([w, h], i) => ({ width: w, height: 
 /** Toutes les variantes : modèle × format × compo. */
 function variants() {
   const out = [];
-  for (const domain of ['tournoi', 'rencontres']) {
+  for (const domain of ['tournoi', 'rencontres', 'recap']) {
     for (const t of registry.listTemplates(domain, { superAdmin: true })) {
       for (const format of t.formats) {
         for (const compo of t.compo ? [false, true] : [false]) out.push({ domain, t, format, compo });
@@ -151,7 +159,7 @@ function variants() {
   }
   return out;
 }
-const input = (domain, compo) => (domain === 'tournoi' ? { matches: PROGRAMME, homeClub: 'TC' } : { matches: rencontres(compo) });
+const input = (domain, compo) => (domain === 'tournoi' ? { matches: PROGRAMME, homeClub: 'TC' } : domain === 'recap' ? RECAP : { matches: rencontres(compo) });
 
 function draw({ domain, t, format, compo }, pal, partners, times) {
   const tl = t.buildTimeline(input(domain, compo), { format, compo, partners });
@@ -212,8 +220,9 @@ test('Partners: 0 to 10 logos, all visible at the end card, whole, undistorted, 
         // Zone sûre basse des stories : la marge de 270 px (14 %, recommandation Meta) des modèles
         // Classique (programme et rencontres) ; SAFE_BOTTOM (1540), plus prudent, pour Affiche,
         // Court et Broadcast dont c'est la règle de mise en page.
+        // Récap : chaque image porte son bandeau, au-dessus de la zone sûre de son format.
         const classic = v.t.id === 'tournoi-classique' || v.t.id === 'rencontres-classique';
-        const bottom = tl.H !== 1920 ? tl.H : classic ? tl.H - TOURNOI_BOTTOM : SAFE_BOTTOM;
+        const bottom = v.domain === 'recap' ? RECAP_SIZE[tl.format].bottom : tl.H !== 1920 ? tl.H : classic ? tl.H - TOURNOI_BOTTOM : SAFE_BOTTOM;
         assert.ok(y + h <= bottom + 0.5, `${name(v)}: ${img.__logo} below the safe zone (${Math.round(y + h)} > ${bottom})`);
       }
     }
@@ -275,4 +284,18 @@ test('clubPalette: text on the primary ≥ 4.5:1, brand-as-text ≥ 4.5:1 on whi
   // Couleur absente ou invalide : repli rouge historique.
   assert.equal(cp.clubPalette({ primary: '' }).primary.toLowerCase(), cp.PALETTE_FALLBACK);
   assert.equal(cp.clubPalette({ primary: 'n/a' }).primary.toLowerCase(), cp.PALETTE_FALLBACK);
+});
+
+test('Recap: with 0 to 10 partners, the list never runs into the partner band (1 to 12 rencontres)', () => {
+  const { rowTop } = load(resolve(project, 'src/videoTemplates/_kit/recap.ts'));
+  for (const t of registry.listTemplates('recap', { superAdmin: true })) {
+    for (const format of t.formats) for (const k of [0, 3, 6, 10]) for (let n = 1; n <= 12; n++) {
+      const rows = Array.from({ length: n }, (_, i) => recapRow(i + 1, i % 3 === 0 ? 'D' : 'V', i % 2 === 0));
+      for (const p of t.buildTimeline({ rows }, { format, compo: false, partners: k }).pages) {
+        const L = p.layout, m = p.rows.length;
+        const bottom = rowTop(L, m - 1, m) + L.rowH;
+        assert.ok(bottom <= (k ? L.partnersTop - 8 : RECAP_SIZE[format].bottom) + 0.5, `${t.id}/${format} ${n} rencontres, ${k} partenaires : liste jusqu'à ${bottom}, bandeau à ${L.partnersTop}`);
+      }
+    }
+  }
 });

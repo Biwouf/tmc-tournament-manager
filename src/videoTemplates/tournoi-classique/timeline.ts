@@ -8,7 +8,8 @@ import { formatHeure } from '../_kit/format.ts';
 import { M } from '../_kit/motion.ts';
 import { STORY_MAX_SECONDS, splitStoryParts } from '../_kit/storyParts.ts';
 
-export type AnimationFormat = VideoFormat;
+/** Le programme ne se décline qu'en story et en carré (le 4:5 `feed` est propre au récap). */
+export type AnimationFormat = Exclude<VideoFormat, 'feed'>;
 
 export type AnimPlayer = { first: string; last: string; rank: string; club: string; home: boolean };
 export type AnimMatch = { time: string; cat: string; a: AnimPlayer; b: AnimPlayer; derby: boolean; banner: string | null };
