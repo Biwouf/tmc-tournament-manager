@@ -119,6 +119,7 @@ export const COMPO_COPY = {
   guestSex: 'Sexe (facultatif)',
   sexOptions: [['male', 'Homme'], ['female', 'Femme'], ['', 'Non précisé']],
   guestRank: 'Classement (facultatif)',
+  rankUnset: 'Non précisé',
   rankOf: name => `Classement de ${name}`,
   cancel: 'Annuler',
   add: 'Ajouter',
