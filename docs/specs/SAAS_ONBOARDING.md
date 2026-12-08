@@ -1009,6 +1009,25 @@ dès qu'elle est prête, sans rien afficher. Décisions de Maxime du 02/12/2026 
   composant : application au montage, club ancien ou `manager` sans aucun appel, lecture lancée depuis
   les premiers pas attendue puis appliquée). Aucune migration, aucune Edge Function.
 
+### 13.7 Chiffres clés préremplis (brief `CHIFFRES_CLES_TENUP.md`, 08/12/2026)
+
+`buildReview` propose aussi la bande « chiffres clés » de l'accueil (`home.stats`), donc appliquée
+d'office (§13.6) et proposée cochée dans la relecture manuelle (lignes « Chiffre clé », carte Accueil).
+
+- **Calcul** (`tenupStats(courts, teams)`, `lib/tenupSiteImport.ts`), dans cet ordre : courts de
+  tennis (total), courts couverts, équipes en championnat, puis un chiffre par autre sport
+  (« 2 terrains de padel ») ; chacun seulement s'il est > 0, **4 au plus**, et **rien sous 2** (une
+  bande à un seul chiffre fait vide). Singulier / pluriel gérés. Moissac : 5 courts de tennis ·
+  2 courts couverts · 2 équipes en championnat · 2 terrains de padel.
+- **Équipes** : `countSeasonTeams` (`lib/tenupSiteClient.ts`) compte les `team_equipes` des
+  compétitions de la saison active (sinon la plus récente) ; erreur ou aucune saison → 0, pas de
+  chiffre d'équipes. Lu par `applyTenupSiteAuto` et à l'ouverture de la relecture (`TenupSiteImport`).
+- **Jamais mêlés** : rien n'est proposé si le club a déjà un chiffre clé.
+- **Limites** : un import d'équipes fait **après** l'application d'office ne met pas le chiffre à
+  jour ; le nombre de licenciés n'est pas lu (Ten'Up le publie-t-il ? à vérifier).
+- **Tests** : `tests/tenup-site-auto.test.mjs` (ordre, plafond, seuil, saison active, bande déjà
+  remplie). Aucune migration, aucune Edge Function.
+
 ## 14. Onboarding « Ten'Up d'abord » (brief `SAAS_11_onboarding_tenup`)
 
 Livré par PR, dans l'ordre P0 → P1-back / P1-front → P2 (P3 reporté). Les décisions de Maxime

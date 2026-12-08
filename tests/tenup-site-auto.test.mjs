@@ -229,3 +229,38 @@ test('component: the background read started from the first steps is awaited, th
     assert.ok(ADMIN_CONFIG().onboarding.tenup_applied_at);
   } finally { await unmount(); }
 });
+
+// Chiffres clés préremplis (08/12/2026) : terrains Ten'Up + équipes de la saison, bande vide seulement.
+const { tenupStats } = load('src/lib/tenupSiteImport.ts');
+const court = (sport, count, covered = 0) => ({ sport, surface: 'Résine', count, covered });
+
+test('key figures: tennis, covered, teams, then other sports; 4 at most, none under 2', () => {
+  const stats = (courts, teams) => tenupStats(courts, teams).map((s) => `${s.value} ${s.label}`);
+  assert.deepEqual(stats([court('Tennis', 6, 2), court('Tennis', 1), court('Padel', 2, 2)], 12),
+    ['7 courts de tennis', '2 courts couverts', '12 équipes en championnat', '2 terrains de padel']);
+  assert.deepEqual(stats([court('Tennis', 4), court('Padel', 1), court('Pickleball', 2)], 1),
+    ['4 courts de tennis', '1 équipe en championnat', '1 terrain de padel', '2 terrains de pickleball']);
+  assert.deepEqual(stats([court('Tennis', 5, 1), court('Padel', 2), court('Pickleball', 2)], 3).length, 4, 'four at most');
+  assert.deepEqual(stats([court('Tennis', 4)], 0), [], 'a single figure: nothing');
+  assert.deepEqual(stats([], 0), []);
+});
+
+test('key figures: applied with the season teams; never mixed with the club’s own', async () => {
+  const withTeams = () => {
+    db.team_saisons = [{ id: 's-old', club_id: CLUB, actif: false }, { id: 's1', club_id: CLUB, actif: true }];
+    db.team_competitions = [{ id: 'k1', club_id: CLUB, saison_id: 's1' }, { id: 'k0', club_id: CLUB, saison_id: 's-old' }];
+    db.team_equipes = [{ competition_id: 'k1', club_id: CLUB }, { competition_id: 'k1', club_id: CLUB }, { competition_id: 'k0', club_id: CLUB }];
+  };
+  const proposal = await moissac();
+  reset({ withProposal: proposal });
+  withTeams();
+  assert.equal((await auto.applyTenupSiteAuto(CLUB)).applied, true);
+  const expected = tenupStats(proposal.courts, 2);
+  assert.ok(expected.some((s) => s.label === 'équipes en championnat' && s.value === '2'), 'active season only');
+  assert.deepEqual(ADMIN_CONFIG().home.stats, expected);
+
+  reset({ withProposal: await moissac(), config: { brand: { name: 'TC Alpha' }, home: { stats: [{ value: '1920', label: 'fondé en' }] } } });
+  withTeams();
+  assert.equal((await auto.applyTenupSiteAuto(CLUB)).applied, true);
+  assert.deepEqual(ADMIN_CONFIG().home.stats, [{ value: '1920', label: 'fondé en' }]);
+});

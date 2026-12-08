@@ -11,7 +11,7 @@ import { parseClubConfig, type ClubConfig, type OnboardingState } from './clubCo
 import { saveClubConfigGroup, updateClubConfigKey } from './clubConfigWrite';
 import { deleteConfigImage } from './configImages';
 import { supabase } from './supabase';
-import { consumeTenupSite, loadTenupSite } from './tenupSiteClient';
+import { consumeTenupSite, countSeasonTeams, loadTenupSite } from './tenupSiteClient';
 import { applyReview, buildReview, unusedProposalImages, type ReviewItem, type TenupSiteProposal } from './tenupSiteImport';
 
 /** Mise en service : un club créé avant garde la relecture (D4). */
@@ -24,8 +24,8 @@ export function eligibleForTenupAuto(club: Club | null, role: ClubRole | null, i
 }
 
 /** Les lignes appliquées d'office : tout ce qui n'est ni signalé ni inutilisable, bureau compris. */
-export function autoReview(proposal: TenupSiteProposal, config: ClubConfig): ReviewItem[] {
-  return buildReview(proposal, config)
+export function autoReview(proposal: TenupSiteProposal, config: ClubConfig, teams = 0): ReviewItem[] {
+  return buildReview(proposal, config, teams)
     .filter((item) => !item.warning && !item.disabled)
     .map((item) => ({ ...item, checked: true }));
 }
@@ -43,7 +43,7 @@ export async function applyTenupSiteAuto(clubId: string): Promise<AutoApplyResul
   // Un autre onglet est passé avant : la proposition n'est plus `ready`, ou la date est posée.
   if (config.onboarding.tenup_applied_at) return { applied: false, reason: 'already' };
 
-  const items = autoReview(proposal, config);
+  const items = autoReview(proposal, config, await countSeasonTeams(supabase, clubId).catch(() => 0));
   const write = applyReview(config, items);
   const errors: string[] = [];
   for (const { group, value } of write.groups) {
