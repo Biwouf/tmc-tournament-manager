@@ -117,6 +117,22 @@ export function courtGroups(courts: TenupClubProfile['courts']): CourtGroup[] {
   return groups;
 }
 
+/** Chiffres clés de l'accueil (08/12/2026) : courts de tennis, courts couverts, équipes de la saison, puis
+ * un chiffre par autre sport ; 4 au plus, et rien sous 2 (une bande à un seul chiffre fait vide). */
+export function tenupStats(courts: TenupClubProfile['courts'], teams = 0): { value: string; label: string }[] {
+  const stats: { value: string; label: string }[] = [];
+  const add = (n: number, one: string, many: string) => { if (n > 0) stats.push({ value: String(n), label: n > 1 ? many : one }); };
+  const tennis = courts.filter((c) => /^tennis$/i.test(c.sport));
+  add(tennis.reduce((n, c) => n + c.count, 0), 'court de tennis', 'courts de tennis');
+  add(tennis.reduce((n, c) => n + c.covered, 0), 'court couvert', 'courts couverts');
+  add(teams, 'équipe en championnat', 'équipes en championnat');
+  for (const sport of [...new Set(courts.map((c) => c.sport))].filter((s) => !/^tennis$/i.test(s))) {
+    const sportName = lowerFirst(sport);
+    add(courts.filter((c) => c.sport === sport).reduce((n, c) => n + c.count, 0), `terrain de ${sportName}`, `terrains de ${sportName}`);
+  }
+  return stats.length >= 2 ? stats.slice(0, 4) : [];
+}
+
 /** Bandeau d'appel final proposé quand il est vide : le texte du site du CAC. */
 export const DEFAULT_HOME_CTA = {
   cta_title: 'Rejoignez notre club',
@@ -146,8 +162,9 @@ function blankEntry(group: ReviewGroup, list: string, values: Record<string, str
   return { ...Object.fromEntries(fields.map((f) => [f.key, ''])), ...values };
 }
 
-/** Construit la relecture : une ligne par valeur Ten'Up utile, comparée à la config actuelle. */
-export function buildReview(proposal: TenupSiteProposal, config: ClubConfig): ReviewItem[] {
+/** Construit la relecture : une ligne par valeur Ten'Up utile, comparée à la config actuelle.
+ * `teams` : équipes de la saison (`countSeasonTeams`), pour les chiffres clés. */
+export function buildReview(proposal: TenupSiteProposal, config: ClubConfig, teams = 0): ReviewItem[] {
   const items: ReviewItem[] = [];
   const values = Object.fromEntries(REVIEW_CARDS.map(({ group }) => [group, groupValueFromConfig(spec(group), config)])) as Record<ReviewGroup, GroupValue>;
 
@@ -229,6 +246,11 @@ export function buildReview(proposal: TenupSiteProposal, config: ClubConfig): Re
     const image = i === 0 ? photoHome : '';
     return { id: `home.infra_teaser.${i}`, follows: `infra.courts.${i}`, label: 'Carte infrastructures', next: `${g.label} — ${detail}${withPhoto(image)}`, entry: blankEntry('home', 'infra_teaser', { label: g.label, detail, image }) };
   }), 3);
+  // Chiffres clés : seulement sur une bande vide, jamais mêlés à ceux du club.
+  if (!((values.home.stats as ListEntry[] | undefined) ?? []).length) {
+    addEntries('home', 'stats', 'label', tenupStats(proposal.courts, teams).map((s, i) => (
+      { id: `home.stats.${i}`, label: 'Chiffre clé', next: `${s.value} ${s.label}`, entry: blankEntry('home', 'stats', s) })));
+  }
 
   // Tarifs : la saison, puis une ligne par offre utile, nom et prix modifiables.
   const offers = proposal.offers.map((offer, i) => ({ offer, i, target: offerTarget(offer) })).filter((o) => o.target);

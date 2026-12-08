@@ -12,7 +12,7 @@ import { saveClubConfigGroup } from '../../lib/clubConfigWrite';
 import { deleteConfigImage } from '../../lib/configImages';
 import { SITE_SCREENS } from '../../lib/siteScreens';
 import { supabase } from '../../lib/supabase';
-import { consumeTenupSite, loadTenupSite, readTenupSite, type TenupSiteState } from '../../lib/tenupSiteClient';
+import { consumeTenupSite, countSeasonTeams, loadTenupSite, readTenupSite, type TenupSiteState } from '../../lib/tenupSiteClient';
 import {
   REVIEW_CARDS, applyReview, buildReview, offerSummary, unusedProposalImages,
   type ReviewItem, type TenupSiteProposal,
@@ -62,9 +62,10 @@ export default function TenupSiteImport({ clubId, config, onSaved }: {
 
   if (!state.available || phase === 'loading') return null;
 
-  const openReview = (p: TenupSiteProposal) => {
+  const openReview = async (p: TenupSiteProposal) => {
+    const teams = await countSeasonTeams(supabase, clubId).catch(() => 0);
     setProposal(p);
-    setItems(buildReview(p, config));
+    setItems(buildReview(p, config, teams));
     setSaveErrors([]);
     setPhase('review');
   };
@@ -75,7 +76,7 @@ export default function TenupSiteImport({ clubId, config, onSaved }: {
     setPhase('reading');
     try {
       // Pas de relecture de l'état ici : elle remplacerait la proposition en cours de relecture.
-      openReview(await readTenupSite(supabase, clubId, url));
+      await openReview(await readTenupSite(supabase, clubId, url));
     } catch (err) {
       setError((err as Error).message);
       setPhase('form');
@@ -127,7 +128,7 @@ export default function TenupSiteImport({ clubId, config, onSaved }: {
               <h2 id="tenup-site-title" className="m-0 text-base font-semibold">Votre site a été prérempli depuis Ten’Up — relisez et enregistrez</h2>
               <p className="m-0 mt-0.5 text-sm text-muted-foreground">Adresse, contact, réseaux, images, bureau, terrains et tarifs : rien n’est publié avant votre relecture.</p>
             </div>
-            <button type="button" className={primary} onClick={() => openReview(proposal)}>Relire</button>
+            <button type="button" className={primary} onClick={() => void openReview(proposal)}>Relire</button>
           </div>
         )}
         {phase === 'idle' && !proposal && (
