@@ -49,7 +49,7 @@ Application web pour organiser des tournois de tennis multi-chances (TMCs) et g�
 ### Live Score
 - Saisie en temps réel du score d'un match de tennis (simple ou double)
 - Liste des matchs regroupés en 3 sections : en live / en attente / terminés
-- Création d'un match (joueurs, classements, clubs, événement lié optionnel)
+- Création d'un match (joueurs, classements, clubs, événement lié optionnel) ; dans l'app, le nom du joueur propose les membres du club et remplit leur classement et leur club, le classement se choisit dans une liste
 - Interface +/- par joueur pour saisir les jeux et les tiebreaks
 - Détection automatique du vainqueur (sets 1 et 2, avec set décisif normal ou super tiebreak)
 - Possibilité d'annuler la fin de match pour corriger une erreur de saisie, puis de le terminer à nouveau (« Terminer le match ») si le score est déjà final

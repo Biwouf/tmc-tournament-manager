@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import TeamSheet from './TeamSheet';
 import { COMPO_COPY as T, compoErrorMessage, compoNameKey, countHint, isStaleCompo, mixedCountLabel, splitGuestName } from '../../../../shared/teamCompoCopy.mjs';
-import { RANK_SERIES, RANK_NUMBERED } from '../../../../shared/tennisRankings.ts';
+import RankSelect from '../RankSelect';
 import { fetchLineupCandidates, fullName, lineupEditable, outOfGenreLabel, saveLineup, type LineupCandidate, type LineupEntry, type LineupSex, type TeamLineup } from '../../lib/teamLineup';
 
 type Filter = 'all' | 'male' | 'female';
@@ -17,18 +17,6 @@ const matches = (p: Person, search: string) => {
 };
 const initialFilter = (genre: string): Filter => genre === 'hommes' || genre === 'garcons' ? 'male' : genre === 'femmes' || genre === 'filles' ? 'female' : 'all';
 const sexWord = (sex: LineupSex) => sex === 'male' ? 'homme' : sex === 'female' ? 'femme' : null;
-
-/** Classement facultatif d'un invité (barème FFT, « Non précisé » = null). 16 px : pas de zoom iOS au focus. */
-function RankSelect({ value, onChange, label, className }: {
-  value: string | null; onChange: (rank: string | null) => void; label: string; className: string;
-}) {
-  return <select value={value ?? ''} onChange={event => onChange(event.target.value || null)} aria-label={label} className={className}>
-    <option value="">{T.rankUnset}</option>
-    <option value="NC">NC</option>
-    {RANK_SERIES.map(serie => <optgroup key={serie.label} label={serie.label}>{serie.ranks.map(rank => <option key={rank}>{rank}</option>)}</optgroup>)}
-    <option value={RANK_NUMBERED}>{RANK_NUMBERED}</option>
-  </select>;
-}
 
 /** Ligne cochable : toute la ligne est la cible (56 px), la case fait 26 px. `trailing` reste hors de la case. */
 function PlayerRow({ name, subtitle, rank, checked, onToggle, trailing }: {
