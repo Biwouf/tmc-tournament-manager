@@ -753,8 +753,10 @@ spec `TOURNOIS.md`) avec la prop `tournoi` (`ProgrammationTournoi` : `id`, `nom`
 `initialMatches`, `onImported`) : l'état part du programme enregistré du jour, chaque import est
 remonté par `onImported` pour être enregistré dans `tournoi_jours`, le sélecteur « Événement lié »
 est masqué (les matchs basculés prennent `eventId` et `tournoi_id`) et le titre par défaut de la
-vidéo est le nom du tournoi. Sans `tournoi` (type Tournoi de `/medias`), rien ne change : pas de
-persistance, `tournoi_id` jamais écrit. Le type `Match` local est exporté sous le nom
+vidéo est le nom du tournoi. Depuis la PR2, le type Tournoi de `/medias` commence par le choix du tournoi
+(`MediaTournoiSection`) et monte le même `TournoiProgramme` que la page du tournoi ; sans
+`tournoi` (choix « Sans tournoi »), rien ne change : pas de persistance, `tournoi_id` jamais
+écrit. La prop `hidden` a disparu : `MediaGeneratorPage` masque le bloc entier. Le type `Match` local est exporté sous le nom
 `FeuilleMatch`.
 
 ## État React (local, pas de persistance)

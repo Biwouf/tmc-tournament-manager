@@ -58,7 +58,8 @@ Modifier.
 **Programme.** Un bouton par jour du tournoi (plus un jour importé hors dates), avec le nombre de
 matchs enregistrés. Jour présélectionné : aujourd'hui pendant le tournoi, sinon le dernier jour
 importé, sinon le premier jour. Sous les boutons, `ProgrammationImagePage` est monté avec la prop
-`tournoi` (et `key` = jour) :
+`tournoi` (et `key` = jour). Ce bloc est le composant `components/tournois/TournoiProgramme.tsx`,
+partagé avec Visuels :
 
 - il part du programme enregistré du jour ;
 - chaque import (PDF, CSV, données de test) est enregistré par un `upsert` dans `tournoi_jours` et
@@ -75,10 +76,20 @@ enregistrés, comme dans `/medias`.
 **Live.** Les matchs du tournoi (`tournoi_id`), En live / En attente / Terminés, avec jour,
 heure, épreuve, court et score ; chaque ligne ouvre la saisie du score (`/live-score/:id`).
 
-## Visuels (`/medias`)
+## Visuels (`/medias`) — PR2
 
-Inchangé dans cette PR : le type Tournoi reste un outil sans enregistrement, et n'écrit pas
-`tournoi_id`. La PR2 le branchera sur un tournoi choisi.
+Le type Tournoi commence par un sélecteur **Tournoi** (`MediaTournoiSection`) : les tournois du
+club dans l'ordre de la liste, plus « Sans tournoi : import ponctuel, non enregistré ». Le
+tournoi en cours, sinon le prochain, est présélectionné ; un tournoi terminé ne l'est jamais. Un
+tournoi choisi monte `TournoiProgramme`, le même composant que l'onglet Programme : mêmes jours,
+même programme enregistré, même bascule rattachée au tournoi. « Sans tournoi » garde l'outil
+d'avant (rien d'enregistré, `tournoi_id` jamais écrit). Sans aucun tournoi, un lien propose d'en
+créer un. Le bloc reste masqué sans être démonté quand on change de type de média.
+
+## Vocabulaire
+
+On parle de **feuille de pointage** (le PDF exporté de Moja), plus de « feuille de
+programmation ».
 
 ## Tests
 
