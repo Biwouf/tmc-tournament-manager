@@ -48,6 +48,11 @@ const supabase = {
       assert.deepEqual(params.p_ids, ['encounter-a']);
       return { abortSignal: () => Promise.resolve({ data: [{ id: 'encounter-a', club_adverse: 'Voisins', score_club: 2, score_adverse: 1, confirmed: false, wo: false }], error: null }) };
     }
+    if (name === 'club_feed') {
+      counters.club_feed = (counters.club_feed ?? 0) + 1;
+      assert.equal(params.p_club, clubId);
+      return { abortSignal: () => Promise.resolve({ data: { items: [], has_actus: false, has_interviews: false }, error: null }) };
+    }
     assert.equal(name, 'club_public_brand');
     counters.club_public_brand = (counters.club_public_brand ?? 0) + 1;
     return Promise.resolve({ data: structuredClone(records.club_settings.config), error: null });
@@ -82,6 +87,7 @@ const mocks = new Map([
   ['components/layout/HeaderActionContext.tsx', { useHeaderAction() {} }],
   ['components/matches/MatchCard.tsx', { default: ({ match }) => h('p', null, match.id) }],
   ['components/actus/ActuCard.tsx', { default: () => null }],
+  ['components/actu/InterviewGroupCard.tsx', { default: () => null }],
   ['components/layout/PullToRefreshWrapper.tsx', { default: ({ children, onRefresh }) => { refreshFeed = onRefresh; return children; } }],
 ].map(([file, value]) => [resolve(src, file), { ...value, __esModule: true }]));
 function load(file) {
@@ -167,23 +173,23 @@ test('three config consumers: one public request per session, stable on token re
 test('feed navigation reuses fresh data; manual refresh, stale data and a different club fetch again', async () => {
   const root = await mount(h(ActusFeed));
   try {
-    assert.equal(counters.actus, 1);
+    assert.equal(counters.club_feed, 1);
     await act(async () => root.render(tree(null)));
     await act(async () => root.render(tree(h(ActusFeed))));
     await settle();
-    assert.equal(counters.actus, 1, 'return within 60 seconds');
+    assert.equal(counters.club_feed, 1, 'return within 60 seconds');
     await act(async () => { await refreshFeed(); });
-    assert.equal(counters.actus, 2, 'explicit refresh bypasses freshness');
+    assert.equal(counters.club_feed, 2, 'explicit refresh bypasses freshness');
     const client = activeClient;
     await act(async () => root.render(tree(null)));
-    client.setQueryData(['actus', clubId], client.getQueryData(['actus', clubId]), { updatedAt: Date.now() - 61_000 });
+    client.setQueryData(['club-feed', clubId, 'all'], client.getQueryData(['club-feed', clubId, 'all']), { updatedAt: Date.now() - 61_000 });
     await act(async () => root.render(tree(h(ActusFeed))));
     await settle();
-    assert.equal(counters.actus, 3, 'expired cache refetches');
+    assert.equal(counters.club_feed, 3, 'expired cache refetches');
     clubId = 'club-b';
     await act(async () => root.render(tree(h(ActusFeed))));
     await settle();
-    assert.equal(counters.actus, 4, 'another club never reuses the first club feed');
+    assert.equal(counters.club_feed, 4, 'another club never reuses the first club feed');
   } finally { await cleanup(root); }
 });
 

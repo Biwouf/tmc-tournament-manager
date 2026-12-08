@@ -18,6 +18,23 @@ const isIOS = () =>
   typeof navigator !== 'undefined' && /iPad|iPhone|iPod/.test(navigator.userAgent);
 
 function ActionButton({ action }: { action: HeaderAction }) {
+  if (action.kind === 'icon' && action.icon === 'share') {
+    return (
+      <button
+        type="button"
+        onClick={action.onClick}
+        aria-label={action.label}
+        className="flex h-11 w-11 items-center justify-center rounded-full text-foreground active:opacity-70"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+          strokeLinecap="round" strokeLinejoin="round" className="h-[22px] w-[22px]" aria-hidden="true">
+          <path d="M12 3v12M8 7l4-4 4 4" />
+          <path d="M8 11H6a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-2" />
+        </svg>
+      </button>
+    );
+  }
+
   if (action.kind === 'icon') {
     return (
       <button
@@ -171,12 +188,14 @@ export default function AppHeader() {
               </span>
             )}
           </button>
-          <h2
-            className="flex-1 truncate text-foreground tracking-tight"
-            style={{ fontSize: 16, fontWeight: 700 }}
-          >
-            {cfg.title}
-          </h2>
+          {cfg.title ? (
+            <h2
+              className="flex-1 truncate text-foreground tracking-tight"
+              style={{ fontSize: 16, fontWeight: 700 }}
+            >
+              {cfg.title}
+            </h2>
+          ) : <span className="flex-1" />}
         </>
       )}
 

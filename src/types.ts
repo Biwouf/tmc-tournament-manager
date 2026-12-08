@@ -181,6 +181,45 @@ export interface Actu {
   updated_at: string;
 }
 
+// ─── Interviews d'après-match : correctifs du club (RPC interview_admin_list, migration 2026120822) ───
+export interface AdminInterviewItem {
+  question_id: string;
+  question: string;
+  answer: string;          // texte publié, lu dans l'app
+  player_answer: string;   // version publiée par le joueur (son texte, ou la correction qu'il a choisie)
+  edited: boolean;         // corrigé par le club
+}
+
+export type AdminInterviewContext =
+  | { kind: 'rencontre'; rencontre_id: string; equipe: number | null; club_adverse: string | null; competition: string | null; date: string | null }
+  | { kind: 'live'; live_match_id: string; match_date: string | null; event: string | null };
+
+export interface AdminInterview {
+  id: string;
+  player: string;
+  status: 'submitted' | 'published'; // envoyée par le joueur, ou publiée par le club (D6)
+  submitted_at: string | null;
+  published_at: string | null;
+  members_only: boolean;   // joueur mineur : visible des membres du club seulement
+  published_version: 'original' | 'corrected'; // le joueur a publié la correction orthographique proposée
+  result: 'win' | 'loss' | null;
+  sets: [number | null, number | null][];
+  team: 'j1' | 'j2';
+  opponent: string;
+  context: AdminInterviewContext;
+  edited_at: string | null;
+  edited_by_name: string | null;
+  items: AdminInterviewItem[];
+}
+
+/** Interviews envoyées d'une rencontre (ou d'un live hors rencontre), à publier par le club. */
+export interface AdminInterviewGroup {
+  key: string;             // identifiant du groupe pour interview_admin_publish
+  context: AdminInterviewContext;
+  published_count: number; // interviews de ce groupe déjà publiées
+  interviews: AdminInterview[];
+}
+
 export interface Profile {
   id: string;
   prenom: string;

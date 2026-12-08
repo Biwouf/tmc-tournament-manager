@@ -14,7 +14,7 @@ const TONES: Record<number, { background: string; color: string }> = {
 
 export type AvatarPerson = { id: string; prenom?: string | null; nom?: string | null };
 
-export type AvatarSize = 24 | 26 | 32 | 36 | 40 | 88 | 96;
+export type AvatarSize = 24 | 26 | 32 | 36 | 40 | 72 | 88 | 96;
 
 /** Photo posée sur les initiales : invisible tant qu'elle n'est pas chargée, ou en cas d'erreur. */
 function Photo({ src }: { src: string }) {

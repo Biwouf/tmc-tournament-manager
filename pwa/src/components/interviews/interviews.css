@@ -13,12 +13,12 @@
   background: #121317;
   color: white;
 }
-.interview-kicker,
-.mixed-zone-kicker {
+.interview-kicker {
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.08em;
-  color: hsl(var(--primary-ink));
+  /* Sur le noir #121317 : blanc à 75 % (10,6:1). Le rouge du club n'y atteignait pas 4,5:1. */
+  color: rgb(255 255 255 / 0.75);
 }
 .interview-hero h1 {
   margin: 6px 0 4px;
@@ -104,6 +104,70 @@
   font-size: 13px;
 }
 
+/* Étape « Relis avant de publier » (D1, maquette m5). */
+.interview-review-title {
+  font-size: 18px;
+  font-weight: 800;
+  margin-bottom: 4px;
+}
+.interview-review-title:focus {
+  outline: none;
+}
+.interview-review-block {
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--background));
+}
+.interview-review-kicker {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--win-fg);
+}
+.interview-review-text {
+  font-size: 16px;
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+/* Soulignement, pas seulement la couleur (WCAG 1.4.1). */
+.interview-review-text ins {
+  text-decoration: underline 2px var(--win-fg);
+  text-underline-offset: 3px;
+}
+.interview-review-none {
+  margin-top: 4px;
+  font-size: 12px;
+  color: hsl(var(--muted-foreground));
+}
+.interview-review-original summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.interview-review-original p {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: hsl(var(--muted));
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.interview-review-keep {
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 /* Invitation en tête de l'onglet Live. */
 .interview-invite {
   display: flex;
@@ -139,38 +203,4 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-}
-.mixed-zone-card {
-  padding: 16px;
-  border-radius: 16px;
-  border: 1px solid hsl(var(--border));
-  background: hsl(var(--card));
-}
-.mixed-zone-card h3 {
-  font-size: 16px;
-  font-weight: 800;
-  margin: 4px 0 10px;
-}
-.mixed-zone-item + .mixed-zone-item {
-  margin-top: 12px;
-}
-.mixed-zone-question {
-  font-size: 13px;
-  font-weight: 700;
-  color: hsl(var(--muted-foreground));
-}
-.mixed-zone-answer {
-  margin-top: 4px;
-  font-size: 15px;
-  line-height: 1.45;
-  white-space: pre-line;
-  overflow-wrap: anywhere;
-}
-.mixed-zone-delete {
-  margin-top: 12px;
-  min-height: 44px;
-  font-size: 12px;
-  font-weight: 700;
-  color: hsl(var(--muted-foreground));
-  text-decoration: underline;
 }

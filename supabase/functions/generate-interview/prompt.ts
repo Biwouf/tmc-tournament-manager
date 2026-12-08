@@ -17,3 +17,19 @@ Règles :
 - Pas de Markdown, pas d'emoji, pas de numérotation.
 
 Réponds uniquement avec l'objet JSON demandé.`;
+
+// Mode `correct` (brief interviews v4, D1) : relecture des réponses du joueur avant publication.
+export const CORRECT_PROMPT = `Tu relis les réponses d'un joueur de tennis amateur à une interview d'après-match, écrites sur un téléphone juste après son match.
+
+Corrige uniquement : l'orthographe, les accents, les accords, les conjugaisons, les espaces, la ponctuation et les majuscules.
+
+Interdit :
+- reformuler, réordonner, raccourcir ou compléter une phrase ;
+- changer un mot correctement écrit, le vocabulaire, le registre ou le ton ;
+- corriger les tournures orales : « j'allais pas » reste « j'allais pas », « trop content » reste « trop content » ;
+- modifier un prénom, un nom, un score ou un chiffre ;
+- ajouter du contenu, un emoji ou du Markdown.
+
+Si une réponse est déjà correcte, renvoie-la telle quelle. Renvoie une entrée par réponse reçue, avec le même question_id.
+
+Réponds uniquement avec l'objet JSON demandé.`;

@@ -49,6 +49,7 @@ export function useHeaderAction(action: HeaderAction | null) {
   const kind = action?.kind ?? null;
   const label = action?.label ?? null;
   const accent = action && action.kind === 'text' ? action.accent ?? false : false;
+  const icon = action && action.kind === 'icon' ? action.icon ?? 'more' : 'more';
 
   useEffect(() => {
     if (!kind || label === null) {
@@ -58,10 +59,10 @@ export function useHeaderAction(action: HeaderAction | null) {
     const onClick = () => onClickRef.current?.();
     const a: HeaderAction =
       kind === 'icon'
-        ? { kind: 'icon', label, onClick }
+        ? { kind: 'icon', label, onClick, icon }
         : { kind: 'text', label, onClick, accent };
     setAction(a);
-  }, [setAction, kind, label, accent]);
+  }, [setAction, kind, label, accent, icon]);
 
   useEffect(() => {
     return () => setAction(null);

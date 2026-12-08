@@ -1,7 +1,7 @@
 # Spec — Module Actus
 
 > Statut : implémenté
-> Dernière mise à jour : 2026-06-03
+> Dernière mise à jour : 2026-12-08
 
 ---
 
@@ -130,6 +130,12 @@ Nommage des fichiers : `{actu-id}/{timestamp}-{index}-{nom-sanitizé}.{ext}`.
 - **Supprimer** → `window.confirm` → suppression en base + suppression de toutes les images du bucket
 
 **Bouton « Créer une actu »** : en haut à droite → `/actus/new`.
+
+**Onglets « Articles · Interviews »** (08/12/2026, admins du club et super-admin seulement) :
+`role="tablist"`, flèches gauche/droite, onglet gardé dans l'URL (`?tab=interviews`, en
+`replace`). Les boutons « Générer depuis des rencontres » et « Créer une actu » ne s'affichent que
+sur Articles. L'onglet Interviews (`src/components/actus/InterviewAdminList.tsx`) liste les
+interviews publiées et permet de corriger une réponse : voir `docs/specs/INTERVIEWS.md` §6.
 
 ---
 
@@ -357,20 +363,31 @@ export interface Actu {
 }
 ```
 
-### Requête Supabase (rôle `anon`)
+### Requête Supabase — fil mixte (08/12/2026)
+
+Le fil lit la RPC publique **`club_feed(p_club, p_type, p_before, p_before_key, p_limit)`**
+(`pwa/src/lib/interviews.ts`, `readClubFeed`), qui renvoie les actus publiées **et** les groupes
+d'interviews d'après-match, triés du plus récent au plus ancien :
 
 ```ts
-const { data } = await supabase
-  .from('actus')
-  .select('*')
-  .eq('published', true)
-  .order('published_at', { ascending: false })
-  .range(offset, offset + 9);
+type FeedItem =
+  | { kind: 'actu'; key: `a:${string}`; at: string; actu: Actu }
+  | { kind: 'interviews'; key: `g:${string}`; at: string; context; count; players };
+// réponse : { items: FeedItem[]; has_actus: boolean; has_interviews: boolean }
 ```
+
+- Date d'une actu : `published_at`, sinon `created_at`. Un groupe d'interviews (une rencontre, ou
+  un live hors rencontre) est daté de sa dernière publication.
+- Pagination par curseur `(at, key)` du dernier élément reçu, 10 par page (« Voir plus ») ; un
+  groupe remonté entre deux pages n'est affiché qu'une fois.
+- `p_type` : `all` (défaut), `actus` ou `interviews`. Détail des groupes, des mineurs et de la
+  page de lecture : `docs/specs/INTERVIEWS.md` §5.
 
 ### Pages
 
-**`ActusPage.tsx`** — flux vertical paginé (load more) par `published_at` DESC. Chaque carte : image, titre, extrait 2-3 lignes, date de publication. État vide : "Aucune actualité pour l'instant".
+**`ActuPage.tsx` → `components/actu/ActusFeed.tsx`** — onglet Actualités : flux vertical paginé (« Voir plus »). Carte d'actu (`ActuCard`) : image, titre, extrait 2-3 lignes, date de publication ; carte « Zone mixte » (`InterviewGroupCard`) pour un groupe d'interviews. État vide : « Aucune actualité pour l'instant ».
+
+**Filtre `FeedTypeChips.tsx`** (08/12/2026) — puces « Tout · Articles · Interviews » à choix unique (`aria-pressed`, coche, cible de 44 px), sous les onglets, non collantes ; affichées seulement si `has_actus` et `has_interviews`. Gardé dans l'URL (`/actu?tab=actus&type=interviews`, en `replace`) ; au changement, retour en haut et annonce `role="status"` (« 1 rencontre, 2 interviews », « 3 articles »). Fin de liste Interviews et état vide avec « Tout afficher ».
 
 **`ActuDetailPage.tsx`** — titre, image full-width, date, contenu Markdown rendu via `react-markdown` + `rehype-raw`. Bouton retour vers `/actus`.
 
@@ -399,12 +416,17 @@ export function focalPointStyle(fp: ActuFocalPoint | null | undefined): React.CS
 src/
   pages/ActusPage.tsx
   components/ActuForm.tsx
+  components/actus/InterviewAdminList.tsx
   types.ts
 
 pwa/src/
-  pages/ActusPage.tsx
+  pages/ActuPage.tsx
   pages/ActuDetailPage.tsx
+  components/actu/ActusFeed.tsx
+  components/actu/FeedTypeChips.tsx
+  components/actu/InterviewGroupCard.tsx
   components/actus/ActuCard.tsx
+  lib/interviews.ts
   utils/focalPoint.ts
   types.ts
 

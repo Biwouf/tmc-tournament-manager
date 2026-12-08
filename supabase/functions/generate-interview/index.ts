@@ -2,13 +2,17 @@ import Anthropic from 'npm:@anthropic-ai/sdk@0.128.0';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { buildInterviewFacts } from '../../../shared/interviewFacts.ts';
 import type { RawInterviewFacts } from '../../../shared/interviewFacts.ts';
-import { SYSTEM_PROMPT } from './prompt.ts';
+import { acceptCorrection } from '../../../shared/interviewCorrection.ts';
+import { CORRECT_PROMPT, SYSTEM_PROMPT } from './prompt.ts';
 
 // Questions de l'interview d'après-match (docs/specs/INTERVIEWS.md). Appelée par la PWA à
 // l'ouverture de l'interview, avec le jeton du joueur. interview_gen_begin contrôle les droits et
 // les plafonds AVANT l'appel payant et renvoie les faits relus en base (rien n'est cru du
 // client) ; interview_gen_save, réservée au service_role, enregistre les questions : le joueur ne
 // peut pas écrire les siennes. Les logs ne contiennent ni question ni prénom.
+// Mode `correct` (D1) : relecture orthographique des réponses avant publication, 4 s au plus.
+// Toute erreur renvoie `corrections: null` : la PWA publie alors le texte du joueur. Les logs ne
+// contiennent aucune réponse.
 const headers = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -20,6 +24,23 @@ const json = (status: number, body: Record<string, unknown>) =>
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MODEL = 'claude-haiku-5-5';
 const FAILED = 'Les questions n’ont pas pu être préparées. Réessaie dans un instant.';
+const CORRECT_TIMEOUT_MS = 4_000;
+const CORRECT_SCHEMA = {
+  type: 'object',
+  properties: {
+    corrections: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { question_id: { type: 'string' }, texte_corrige: { type: 'string' } },
+        required: ['question_id', 'texte_corrige'],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ['corrections'],
+  additionalProperties: false,
+};
 const SCHEMA = {
   type: 'object',
   properties: { questions: { type: 'array', items: { type: 'string' } } },
@@ -42,6 +63,56 @@ export function cleanQuestions(value: unknown): string[] {
     .slice(0, 4);
 }
 
+type Answer = { question_id: string; texte: string };
+
+/** Relecture : proposition enregistrée et renvoyée, ou `null` pour publier le texte du joueur. */
+async function correct(
+  client: ReturnType<typeof createClient>, url: string, member: string, interviewId: string, answers: unknown, started: number,
+) {
+  const { data: begun, error: beginError } = await client.rpc('interview_correct_begin', { p_id: interviewId, p_answers: answers ?? null });
+  if (beginError) {
+    const status = beginError.code === '42501' ? 403 : beginError.code === 'P0002' ? 404 : 400;
+    log({ interview_id: interviewId, mode: 'correct', status: 'refused', code: beginError.code, latency_ms: Date.now() - started });
+    return json(status, { error: beginError.message });
+  }
+  if (begun.status !== 'correct') return json(200, { corrections: begun.status === 'proposed' ? begun.corrected : null });
+  const apiKey = Deno.env.get('ANTHROPIC_API_KEY');
+  if (!apiKey) return json(200, { corrections: null });
+  const original = (begun.answers as Answer[]).filter(a => a.texte);
+  try {
+    const anthropic = new Anthropic({ apiKey, timeout: CORRECT_TIMEOUT_MS, maxRetries: 0 });
+    const message = await anthropic.messages.create({
+      model: MODEL,
+      max_tokens: 2000,
+      thinking: { type: 'disabled' },
+      output_config: { effort: 'low', format: { type: 'json_schema', schema: CORRECT_SCHEMA } },
+      system: CORRECT_PROMPT,
+      messages: [{ role: 'user', content: JSON.stringify({ reponses: original.map(a => ({ question_id: a.question_id, texte: a.texte })) }) }],
+    });
+    const block = message.stop_reason === 'end_turn' ? message.content.find(b => b.type === 'text') : undefined;
+    let proposed: { question_id?: unknown; texte_corrige?: unknown }[] = [];
+    if (block && block.type === 'text') { try { proposed = JSON.parse(block.text)?.corrections ?? []; } catch { proposed = []; } }
+    const accepted = original.flatMap(a => {
+      const texte = acceptCorrection(a.texte, (Array.isArray(proposed) ? proposed : []).find(p => p?.question_id === a.question_id)?.texte_corrige);
+      return texte ? [{ question_id: a.question_id, texte }] : [];
+    });
+    const usage = { input_tokens: message.usage?.input_tokens ?? 0, output_tokens: message.usage?.output_tokens ?? 0 };
+    log({ interview_id: interviewId, mode: 'correct', status: 'ok', answers: original.length, accepted: accepted.length, ...usage, latency_ms: Date.now() - started });
+    if (!accepted.length) return json(200, { corrections: null });
+    const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+    const { data: saved, error: saveError } = await admin.rpc('interview_correct_save', { p_id: interviewId, p_member: member, p_corrected: accepted });
+    if (saveError) {
+      log({ interview_id: interviewId, mode: 'correct', status: 'save_failed', code: saveError.code, latency_ms: Date.now() - started });
+      return json(200, { corrections: null });
+    }
+    return json(200, { corrections: saved });
+  } catch (error) {
+    log({ interview_id: interviewId, mode: 'correct', status: error instanceof Anthropic.APIConnectionTimeoutError ? 'timeout' : 'error',
+      error_name: error instanceof Error ? error.name : typeof error, latency_ms: Date.now() - started });
+    return json(200, { corrections: null });
+  }
+}
+
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers });
   if (req.method !== 'POST') return json(405, { error: 'Méthode non autorisée.' });
@@ -55,11 +126,12 @@ Deno.serve(async req => {
     const { data: { user }, error: authError } = await client.auth.getUser();
     if (authError || !user) return json(401, { error: 'Session expirée. Reconnecte-toi.' });
     const raw = await req.text();
-    if (raw.length > 2_000) return json(413, { error: 'Requête trop volumineuse.' });
-    let body: { interview_id?: unknown };
+    if (raw.length > 12_000) return json(413, { error: 'Requête trop volumineuse.' });
+    let body: { interview_id?: unknown; mode?: unknown; answers?: unknown };
     try { body = JSON.parse(raw); } catch { return json(400, { error: 'Requête invalide.' }); }
     if (typeof body?.interview_id !== 'string' || !uuid.test(body.interview_id)) return json(400, { error: 'Requête invalide.' });
     interviewId = body.interview_id;
+    if (body.mode === 'correct') return await correct(client, url, user.id, interviewId, body.answers, started);
 
     const globalLimit = Number(Deno.env.get('INTERVIEW_GEN_GLOBAL_DAILY_LIMIT') ?? '200');
     const { data: begun, error: beginError } = await client.rpc('interview_gen_begin', {

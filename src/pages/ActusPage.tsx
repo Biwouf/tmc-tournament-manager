@@ -1,11 +1,12 @@
-import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { useState, useEffect, useRef } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useClub } from '../contexts/ClubContext';
 import { useClubRole } from '../contexts/ClubRoleContext';
 import type { Actu } from '../types';
 import { STORAGE_BUCKETS, extractStoragePath } from '../lib/storage';
 import PageHeader from '../components/layout/PageHeader';
+import InterviewAdminList from '../components/actus/InterviewAdminList';
 
 const STORAGE_BUCKET = STORAGE_BUCKETS.actuImages;
 
@@ -19,6 +20,11 @@ export default function ActusPage() {
   const [actus, setActus] = useState<Actu[]>([]);
   const [loading, setLoading] = useState(true);
   const [reloadKey, setReloadKey] = useState(0);
+  const isAdmin = isSuperAdmin || role === 'admin';
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab: Tab = isAdmin && searchParams.get('tab') === 'interviews' ? 'interviews' : 'articles';
+  const setTab = (next: Tab) =>
+    setSearchParams(next === 'interviews' ? { tab: 'interviews' } : {}, { replace: true });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -86,8 +92,16 @@ export default function ActusPage() {
       <PageHeader title="Actus" description="Rédiger et publier les actualités du club." />
 
       <main className="container mx-auto px-4 py-8">
+        {isAdmin && <Tabs tab={tab} onChange={setTab} />}
+
+        {tab === 'interviews' ? (
+          <div role="tabpanel" id="actus-panel-interviews" aria-labelledby="actus-tab-interviews">
+            {clubId && <InterviewAdminList clubId={clubId} />}
+          </div>
+        ) : (
+        <div role={isAdmin ? 'tabpanel' : undefined} id="actus-panel-articles" aria-labelledby={isAdmin ? 'actus-tab-articles' : undefined}>
         <div className="mb-6 flex flex-wrap justify-end gap-2">
-          {(isSuperAdmin || role === 'admin') && (
+          {isAdmin && (
             <Link
               to="/actus/generer"
               className="rounded-lg border border-border bg-card px-5 py-2.5 text-sm font-medium shadow-sm transition hover:bg-muted"
@@ -122,7 +136,54 @@ export default function ActusPage() {
             ))}
           </div>
         )}
+        </div>
+        )}
       </main>
+    </div>
+  );
+}
+
+type Tab = 'articles' | 'interviews';
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'articles', label: 'Articles' },
+  { id: 'interviews', label: 'Interviews' },
+];
+
+function Tabs({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void }) {
+  const refs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
+  const move = (delta: number) => {
+    const index = TABS.findIndex((t) => t.id === tab);
+    const next = TABS[(index + delta + TABS.length) % TABS.length].id;
+    onChange(next);
+    refs.current[next]?.focus();
+  };
+  return (
+    <div role="tablist" aria-label="Contenus" className="mb-6 flex gap-1 border-b border-border">
+      {TABS.map((t) => {
+        const selected = t.id === tab;
+        return (
+          <button
+            key={t.id}
+            ref={(el) => { refs.current[t.id] = el; }}
+            id={`actus-tab-${t.id}`}
+            type="button"
+            role="tab"
+            aria-selected={selected}
+            aria-controls={`actus-panel-${t.id}`}
+            tabIndex={selected ? 0 : -1}
+            onClick={() => onChange(t.id)}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowRight') { e.preventDefault(); move(1); }
+              if (e.key === 'ArrowLeft') { e.preventDefault(); move(-1); }
+            }}
+            className={`-mb-px min-h-11 border-b-2 px-4 py-2 text-sm font-medium transition ${
+              selected ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            {t.label}
+          </button>
+        );
+      })}
     </div>
   );
 }
