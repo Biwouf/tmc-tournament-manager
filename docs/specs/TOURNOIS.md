@@ -1,0 +1,85 @@
+# TOURNOIS — Section Tournois du back-office
+
+> Livrée par la PR1 du 08/12/2026. Pages : `src/pages/TournoisPage.tsx`, `TournoiFormPage.tsx`,
+> `TournoiPage.tsx` ; calculs : `src/lib/tournois.ts` ; migration `2026120840_tournois.sql`.
+
+## Objectif
+
+Le tournoi homologué est l'événement le plus important de l'année pour un club. La section
+**Sportif › Tournois** regroupe ce qui le sert : le programme importé chaque jour (feuille de
+pointage exportée de Moja), l'affiche du programme et des résultats, la vidéo, et la bascule
+des matchs vers le Live Score.
+
+À ne pas confondre avec le **Planning TMC** (`/tmc-planning`, table `tournaments`), le
+planificateur des tournois multi-chances, renommé ce jour-là pour éviter la confusion.
+
+## Hors périmètre
+
+- **Pas de synchronisation FFT.** Les données sont dans Moja (`moja.fft.fr`), derrière la
+  connexion FFT protégée par DataDome (anti-robot : 403 depuis un navigateur piloté, constaté le
+  08/12/2026). Aucun identifiant FFT n'est stocké. La feuille exportée de Moja reste la source.
+- **Pas de page tournoi sur le site vitrine** : le site s'adresse aux futurs adhérents.
+- Une page temporaire du tournoi dans la PWA est envisagée pour plus tard.
+
+## Données
+
+| Table / colonne | Contenu |
+|---|---|
+| `tournois` | `club_id`, `nom` (1 à 120 car.), `date_debut`, `date_fin` (jours, fin ≥ début), `homologation` et `tenup_url` (informatifs, `https://` exigé), `event_id` facultatif (FK `events`, `SET NULL`). `UNIQUE (id, club_id)` sert de cible aux clés composées. |
+| `tournoi_jours` | Un programme par `(tournoi_id, jour)` : `matches` (tableau JSON des matchs tels que la page de programmation les manipule, type `FeuilleMatch`), `source` (`pdf` / `csv`). FK composée `(tournoi_id, club_id)` → `tournois`, `CASCADE`. Le PDF d'origine n'est pas conservé. |
+| `live_matches.tournoi_id` | Tournoi d'un match basculé depuis son programme. FK composée `(tournoi_id, club_id)` → `tournois`, `ON DELETE SET NULL (tournoi_id)` : un live ne peut viser que le tournoi de son club, et supprimer le tournoi garde le live. |
+
+**Droits** : `can_manage_club_content(club_id)` (admin ou gestionnaire d'un club actif,
+super-admin) en lecture comme en écriture sur les deux tables ; `anon` n'a rien. L'`event_id`
+d'un tournoi doit appartenir au même club (contrôle de la policy).
+
+## Écrans
+
+### Liste `/tournois`
+
+En cours, puis à venir (le plus proche d'abord), puis terminés (le plus récent d'abord) —
+`sortTournois`. Chaque carte : statut, nom, dates, homologation, nombre de jours de programme et de
+matchs en live. Bouton « Créer un tournoi ». État vide expliquant la section.
+
+### Formulaire `/tournois/new`, `/tournois/:id/edit`
+
+Nom, premier et dernier jour (le dernier suit le premier s'il le précède), homologation, lien
+Ten'Up, événement lié : « Aucun événement », « Créer l'événement de ce tournoi » (type `Tournoi`,
+titre = nom, de 9 h le premier jour à 20 h le dernier, heure locale) ou un des 50 derniers
+événements. Si le tournoi n'est pas enregistré après la création de l'événement, l'événement
+reste et est présélectionné. « Supprimer le tournoi » efface ses programmes, garde l'événement et
+les lives.
+
+### Page d'un tournoi `/tournois/:id` (Programme) et `/tournois/:id/live` (Live)
+
+En-tête : nom, dates, homologation, lien vers la fiche Ten'Up, lien vers l'événement, bouton
+Modifier.
+
+**Programme.** Un bouton par jour du tournoi (plus un jour importé hors dates), avec le nombre de
+matchs enregistrés. Jour présélectionné : aujourd'hui pendant le tournoi, sinon le dernier jour
+importé, sinon le premier jour. Sous les boutons, `ProgrammationImagePage` est monté avec la prop
+`tournoi` (et `key` = jour) :
+
+- il part du programme enregistré du jour ;
+- chaque import (PDF, CSV, données de test) est enregistré par un `upsert` dans `tournoi_jours` et
+  remplace le précédent ;
+- le jour d'enregistrement est la **date lue dans la feuille**, sinon le jour affiché
+  (`jourDuProgramme`). Une feuille datée d'un autre jour y est rangée et la page bascule sur ce
+  jour ; hors des dates du tournoi, elle est enregistrée avec un avertissement ;
+- l'« Événement lié » de la bascule vers le Live est masqué : les matchs prennent l'événement du
+  tournoi et `tournoi_id` ; le titre par défaut de la vidéo est le nom du tournoi.
+
+Les réglages de l'affiche (club mis en valeur, fond, partenaires, mode Résultats) ne sont pas
+enregistrés, comme dans `/medias`.
+
+**Live.** Les matchs du tournoi (`tournoi_id`), En live / En attente / Terminés, avec jour,
+heure, épreuve, court et score ; chaque ligne ouvre la saisie du score (`/live-score/:id`).
+
+## Visuels (`/medias`)
+
+Inchangé dans cette PR : le type Tournoi reste un outil sans enregistrement, et n'écrit pas
+`tournoi_id`. La PR2 le branchera sur un tournoi choisi.
+
+## Tests
+
+`npm run test:tournois` : statut, jours, tri et jour d'un programme (`src/lib/tournois.ts`).

@@ -5,12 +5,19 @@ Application web pour organiser des tournois de tennis multi-chances (TMCs) et g�
 ## Fonctionnalités
 
 ### Navigation du back office
-- Barre latérale sur ordinateur (dès 1024 px), menu en tiroir sur téléphone et tablette : Accueil, Adhérents, Cours, Rencontres, Live score, Tournois TMC, Actus, Événements, Visuels, Messages, Accueil du site, Tarifs, Partenaires, Site et identité (groupe « Site vitrine »), Réseaux sociaux, Audience de l'app (selon le rôle ; un membre ne voit qu'Accueil et Live score)
+- Barre latérale sur ordinateur (dès 1024 px), menu en tiroir sur téléphone et tablette : Accueil, Adhérents, Cours, Rencontres, Tournois, Live score, Planning TMC, Actus, Événements, Visuels, Messages, Accueil du site, Tarifs, Partenaires, Site et identité (groupe « Site vitrine »), Réseaux sociaux, Audience de l'app (selon le rôle ; un membre ne voit qu'Accueil et Live score)
 - Sur ordinateur, « Replier le menu » masque la barre pour gagner de la place ; le bouton ☰ la fait revenir (choix gardé par le navigateur)
 - En bas de la barre, le menu du compte (prénom et rôle) : « Mon mot de passe » et « Se déconnecter »
 - Chaque page a le même en-tête : titre, fil d'Ariane sur les sous-pages (ex. « Événements › Soirée › Inscrits »), onglets Cours / Types de cours et Calendrier / Saisons et équipes
 - **Accueil « À traiter »** (administrateurs) : demandes d'adhésion, scores de rencontre à saisir, inscriptions aux cours à valider, lives oubliés depuis plus de 6 jours, du plus ancien au plus récent, chacun avec son bouton. À côté, « Cette semaine au club » (événements, rencontres et cours des 7 prochains jours) et des raccourcis
 - Les mêmes comptes s'affichent dans la barre latérale (plus les lives en cours) ; ils se mettent à jour après chaque action et au retour sur la fenêtre
+
+### Tournois
+- Entrée **Tournois** de la barre latérale (administrateurs et gestionnaires) : le tournoi homologué du club, avec ses dates, son numéro d'homologation et son lien Ten'Up
+- Création de l'événement du tournoi d'un clic, ou lien vers un événement existant
+- Onglet **Programme** : un bouton par jour du tournoi ; on importe la feuille de pointage exportée de Moja (PDF ou CSV), le programme est enregistré pour ce jour et on retrouve l'affiche du programme et des résultats, la vidéo et l'envoi des matchs vers le Live Score
+- Onglet **Live** : les matchs du tournoi en live, en attente et terminés, avec leur score
+- Pas de synchronisation automatique avec la FFT : Moja n'est accessible qu'avec un compte et bloque les robots
 
 ### Planification TMC
 - Configuration de tournois multi-chances avec différents nombres de joueurs (4, 8, 12 ou 16)

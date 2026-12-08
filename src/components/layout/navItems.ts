@@ -39,8 +39,9 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     label: 'Sportif',
     items: [
       { to: '/team-matches', label: 'Rencontres', roles: STAFF, counter: { value: (i) => i.scores_to_enter, label: 'scores à saisir' } },
+      { to: '/tournois', label: 'Tournois', roles: STAFF },
       { to: '/live-score', label: 'Live score', roles: ALL, counter: { value: (i) => i.live_count, label: 'en cours', neutral: true } },
-      { to: '/tmc-planning', label: 'Tournois TMC', roles: STAFF },
+      { to: '/tmc-planning', label: 'Planning TMC', roles: STAFF },
     ],
   },
   {

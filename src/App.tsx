@@ -14,6 +14,9 @@ import HomePage from './pages/HomePage';
 import TournamentPage from './pages/TournamentPage';
 import LoginPage from './pages/LoginPage';
 import MediaGeneratorPage from './pages/MediaGeneratorPage';
+import TournoisPage from './pages/TournoisPage';
+import TournoiPage from './pages/TournoiPage';
+import TournoiFormPage from './pages/TournoiFormPage';
 import EventsPage from './pages/EventsPage';
 import EventForm from './components/EventForm';
 import EventRegistrationsPage from './pages/EventRegistrationsPage';
@@ -174,6 +177,11 @@ function GuardedRoutes({ user }: { user: User | null }) {
           <Route path="/tmc-planning" element={auth(<HomePage user={user!} />)} />
           <Route path="/tmc-planning/:id" element={auth(<TournamentPage user={user!} />)} />
           <Route path="/tournament/:id" element={<RedirectTournament />} />
+          <Route path="/tournois" element={auth(<TournoisPage />)} />
+          <Route path="/tournois/new" element={auth(<TournoiFormPage key="new" />)} />
+          <Route path="/tournois/:id" element={auth(<TournoiPage key="programme" tab="programme" />)} />
+          <Route path="/tournois/:id/live" element={auth(<TournoiPage key="live" tab="live" />)} />
+          <Route path="/tournois/:id/edit" element={auth(<TournoiFormPage />)} />
           <Route path="/medias" element={auth(<MediaGeneratorPage />)} />
           <Route path="/programmation-image" element={<Navigate to="/medias" replace />} />
           <Route path="/events" element={auth(<EventsPage />)} />
