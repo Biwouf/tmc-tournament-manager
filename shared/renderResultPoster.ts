@@ -1,11 +1,12 @@
 // Visuel de fin de rencontre (fil 1080×1350 ou Story 1080×1920) — rendu canvas partagé par le BO et la PWA.
 import { FINALE_GOLD, fitPosterHeading, orderedResultLines, photoCrop, posterPlayerLabel, type PosterLine } from './resultPoster.ts';
+import { clubPalette } from './clubPalette.ts';
 
 export interface ResultPosterInput {
   rencontre: { date_heure: string; domicile: boolean; club_adverse: string; wo: boolean };
   lines: PosterLine[];
-  /** Marque du club : seuls `logo` et `color` servent. */
-  config: { brand: { logo?: string; color?: string } };
+  /** Marque du club : `logo`, `color` et la secondaire (`color_secondary`, à défaut `color_accent`). */
+  config: { brand: { logo?: string; color?: string; color_secondary?: string; color_accent?: string } };
   /** Partenaires à poser en pied, déjà tirés (`drawPosterPartners`) : 10 au plus. */
   partners: { logo?: string; name?: string }[];
   clubName: string;
@@ -47,18 +48,23 @@ export function loadPosterImage(src: string): Promise<HTMLImageElement> {
 }
 
 /** Logos par rangée : une seule rangée jusqu'à 5, sinon 2 rangées équilibrées (10 → 5 + 5, 7 → 4 + 3). */
+export const MAX_POSTER_PARTNERS = 10;
+
 function partnersPerRow(partnerCount: number): number {
   return partnerCount <= 5 ? partnerCount : Math.ceil(partnerCount / 2);
 }
 
 /** Hauteur du pied : partenaires sur 2 rangées au plus, sans titre. */
-export function resultPosterFooterHeight(partnerCount: number): number {
+export function resultPosterFooterHeight(count: number): number {
+  const partnerCount = Math.min(count, MAX_POSTER_PARTNERS);
   if (!partnerCount) return 190;
   return 36 + Math.ceil(partnerCount / partnersPerRow(partnerCount)) * 92;
 }
 
 export async function renderResultPoster(input: ResultPosterInput): Promise<string> {
-  const { rencontre, config, partners, result, model, crop } = input;
+  const { rencontre, config, result, model, crop } = input;
+  // 10 partenaires au plus (deux rangées), comme les vidéos.
+  const partners = input.partners.slice(0, MAX_POSTER_PARTNERS);
   const sources = [...partners.map(p => p.logo || ''), config.brand.logo || '', model === 'photo' ? input.photo : ''];
   const images = await Promise.all(sources.map(src => src ? loadPosterImage(src) : null));
   const canvas = document.createElement('canvas');
@@ -72,6 +78,9 @@ export async function renderResultPoster(input: ResultPosterInput): Promise<stri
   if (!context) throw new Error('Votre navigateur ne permet pas de générer cette image.');
   const ctx = context;
   const brand = /^#[\da-f]{6}$/i.test(config.brand.color || '') ? config.brand.color! : '#e51828';
+  // Palette dérivée des couleurs du back-office : texte sur la principale clair ou foncé selon la
+  // luminance (≥ 4,5:1), principale assombrie pour le texte sur fond clair, filet en secondaire.
+  const pal = clubPalette({ primary: brand, secondary: config.brand.color_secondary || config.brand.color_accent });
   const ink = '#191919';
   const ivory = '#faf7f1';
   const footerHeight = resultPosterFooterHeight(partners.length);
@@ -124,7 +133,7 @@ export async function renderResultPoster(input: ResultPosterInput): Promise<stri
     const visible = rows.slice(0, 3);
     if (rows.length > 3) visible[2] += '…';
     visible.forEach((label, index) => centeredText(label, x, y + (index - (visible.length - 1) / 2) * 36, 29, ink, 300, 'center'));
-    ctx.fillStyle = brand;
+    ctx.fillStyle = pal.accentInk;
     ctx.fillRect(x - 48, y + 64, 96, 3);
   }
   // Same header for both models: competition (never truncated), then team · round · date · venue, club emblem.
@@ -135,10 +144,10 @@ export async function renderResultPoster(input: ResultPosterInput): Promise<stri
     const fit = fitPosterHeading((value, size) => { ctx.font = `700 ${size}px Arial, sans-serif`; return ctx.measureText(value).width; }, input.heading.toUpperCase(), headingWidth);
     const lineHeight = fit.size * 1.2;
     const headingTop = top + (fit.lines.length === 1 ? 52 : 40);
-    fit.lines.forEach((line, index) => centeredText(line, 50, headingTop + index * lineHeight, fit.size, '#ffffff', headingWidth));
+    fit.lines.forEach((line, index) => centeredText(line, 50, headingTop + index * lineHeight, fit.size, pal.onPrimary, headingWidth));
     const date = new Date(rencontre.date_heure).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' });
     const details = [input.stage, date, rencontre.domicile ? 'À domicile' : 'À l’extérieur'].join(' · ').toUpperCase();
-    centeredText(details, 50, top + (fit.lines.length === 1 ? 104 : 114), 21, '#ffffff', headingWidth, 'left', 400);
+    centeredText(details, 50, top + (fit.lines.length === 1 ? 104 : 114), 21, pal.onPrimary, headingWidth, 'left', 400);
     const logo = images[partners.length];
     if (logo) {
       ctx.save();
@@ -171,7 +180,7 @@ export async function renderResultPoster(input: ResultPosterInput): Promise<stri
     ctx.font = '700 29px Arial, sans-serif';
     const verdictWidth = Math.min(900, Math.max(370, ctx.measureText(verdict).width + 50));
     ctx.fillStyle = qualified ? FINALE_GOLD : brand; ctx.fillRect(540 - verdictWidth / 2, footerY - 95, verdictWidth, 58);
-    text(verdict, 540, footerY - 54, 29, qualified ? ink : '#ffffff', verdictWidth - 25, 'center');
+    text(verdict, 540, footerY - 54, 29, qualified ? ink : pal.onPrimary, verdictWidth - 25, 'center');
   } else {
     const lines = orderedResultLines(input.lines);
     const hasGroups = lines.some(line => line.match_type === 'simple') && lines.some(line => line.match_type === 'double');
@@ -185,7 +194,7 @@ export async function renderResultPoster(input: ResultPosterInput): Promise<stri
     clubLabel(input.clubName, 215, block + 290);
     clubLabel(rencontre.club_adverse, 865, block + 290);
     if (input.phase) stagePill(input.phase, 540, block + 168, 24, 46);
-    centeredText(score, 540, block + 295, 146, brand, 330, 'center');
+    centeredText(score, 540, block + 295, 146, pal.primaryInk, 330, 'center');
     centeredText(verdict, 540, block + 388, 22, ink, 900, 'center', input.winVerdict && verdict === input.winVerdict ? 800 : 400);
     const listTop = block + 475;
     centeredText('CLUB', 240, block + 440, 19, '#555555', 325, 'left', 400);
@@ -215,7 +224,7 @@ export async function renderResultPoster(input: ResultPosterInput): Promise<stri
       ctx.beginPath(); ctx.arc(993, center, 23, 0, Math.PI * 2);
       ctx.fillStyle = line.gagnant === 'club' ? brand : ink; ctx.fill();
       // Draw the status marks directly: no dependency on a platform's symbol font.
-      ctx.save(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.save(); ctx.strokeStyle = line.gagnant === 'club' ? pal.onPrimary : '#ffffff'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       ctx.beginPath();
       if (line.gagnant === 'club') {
         ctx.moveTo(983, center); ctx.lineTo(990, center + 7); ctx.lineTo(1003, center - 7);

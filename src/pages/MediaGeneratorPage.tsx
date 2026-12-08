@@ -2,19 +2,26 @@ import { useSearchParams } from 'react-router-dom';
 import TeamPosterGenerator from '../components/teamMatches/poster/TeamPosterGenerator';
 import MediaTournoiSection from '../components/tournois/MediaTournoiSection';
 import PageHeader from '../components/layout/PageHeader';
+import { useClubRole } from '../contexts/ClubRoleContext';
+import { listTemplates } from '../videoTemplates/registry';
 
-type MediaType = 'tournoi' | 'equipes' | 'resultats';
+type MediaType = 'tournoi' | 'equipes' | 'resultats' | 'recap';
 
 const MEDIA_TYPES: { key: MediaType; label: string; description: string }[] = [
   { key: 'tournoi', label: 'Tournoi', description: 'Programme à venir ou résultats, depuis la feuille de pointage.' },
   { key: 'equipes', label: 'Matches par équipe', description: 'Affiche des rencontres à venir et sa story vidéo.' },
   { key: 'resultats', label: 'Résultat de rencontre', description: 'Visuel de fin de rencontre : esprit d’équipe ou résultats détaillés.' },
+  { key: 'recap', label: 'Récap du week-end', description: 'Scores de toutes les rencontres d’un week-end, en image et en vidéo.' },
 ];
 
 export default function MediaGeneratorPage() {
   const [params, setParams] = useSearchParams();
+  const { isSuperAdmin } = useClubRole();
+  // Récap : proposé dès qu'un de ses modèles l'est à ce visiteur (super-admin tant qu'ils sont en aperçu).
+  const withRecap = listTemplates('recap', { superAdmin: isSuperAdmin }).length > 0;
+  const types = MEDIA_TYPES.filter((t) => t.key !== 'recap' || withRecap);
   const param = params.get('type');
-  const type: MediaType = param === 'equipes' || param === 'resultats' ? param : 'tournoi';
+  const type: MediaType = types.find((t) => t.key !== 'tournoi' && t.key === param)?.key ?? 'tournoi';
 
   return (
     <div className="min-h-screen">
@@ -22,8 +29,8 @@ export default function MediaGeneratorPage() {
 
       <div className="container mx-auto px-4 pt-8">
         <h2 className="mb-3 text-lg leading-7 font-semibold tracking-tight text-foreground">Quel média générer ?</h2>
-        <div className="grid gap-3 sm:grid-cols-3">
-          {MEDIA_TYPES.map(({ key, label, description }) => (
+        <div className={`grid gap-3 ${types.length > 3 ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-3'}`}>
+          {types.map(({ key, label, description }) => (
             <button
               key={key}
               type="button"
@@ -46,6 +53,7 @@ export default function MediaGeneratorPage() {
       </div>
       {type === 'equipes' && <TeamPosterGenerator mode="affiche" />}
       {type === 'resultats' && <TeamPosterGenerator mode="resultat" />}
+      {type === 'recap' && <TeamPosterGenerator mode="recap" />}
     </div>
   );
 }

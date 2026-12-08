@@ -95,7 +95,7 @@ const GAP = 36, AREA_TOP = 590, AREA_BOTTOM = 1640;
 const LINEUP_IN = 0.7, LINEUP_STEP = 0.28, LINEUP_HOLD = 0.4 + 3.2, LINEUP_EMPTY = 2.9, LINEUP_WIPE = 0.3;
 export const lineupSeconds = (players: number) => (players ? LINEUP_IN + LINEUP_STEP * players + LINEUP_HOLD : LINEUP_EMPTY);
 /** Panneau des partenaires, en bas : une rangée jusqu'à 5 logos, deux au-delà. */
-export const partnersPanelH = (n: number) => (n > 5 ? 130 : 90) + 36;
+export const partnersPanelH = (n: number) => (n > 5 ? 196 : 96) + 36;
 export const partnersPanelTop = (n: number, H = 1920) => H - 270 - partnersPanelH(n);
 const RECAP_TOP = 600, RECAP_BOTTOM = 1650, RECAP_ROW = 104, RECAP_GAP = 14, RECAP_HEAD = 64, RECAP_DAY_GAP = 10, RECAP_MIN_ROW = 80;
 

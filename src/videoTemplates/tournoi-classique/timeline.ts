@@ -8,7 +8,8 @@ import { formatHeure } from '../_kit/format.ts';
 import { M } from '../_kit/motion.ts';
 import { STORY_MAX_SECONDS, splitStoryParts } from '../_kit/storyParts.ts';
 
-export type AnimationFormat = VideoFormat;
+/** Le programme ne se décline qu'en story et en carré (le 4:5 `feed` est propre au récap). */
+export type AnimationFormat = Exclude<VideoFormat, 'feed'>;
 
 export type AnimPlayer = { first: string; last: string; rank: string; club: string; home: boolean };
 export type AnimMatch = { time: string; cat: string; a: AnimPlayer; b: AnimPlayer; derby: boolean; banner: string | null };
@@ -31,6 +32,8 @@ export type Timeline = {
   nRows: number;
   homeCount: number;
   club: string;
+  /** Logos partenaires montrés (0 à 10) : la place des cartes en dépend. */
+  partners: number;
 };
 
 export const BEAT = 0.5;
@@ -42,6 +45,11 @@ const CARD_GAP = 32;
 /** Story : panneau partenaires flottant au-dessus de la zone « Envoyer un message ». */
 export const PARTNERS_BOTTOM = 270;
 export const PARTNERS_H = 140;
+/** Hauteur du panneau partenaires (story) ou du bandeau (carré) : deux rangées au-delà de 5 logos. */
+export function partnersHeight(n: number, story: boolean): number {
+  if (story) return n > 5 ? 236 : PARTNERS_H;
+  return n > 5 ? 200 : 150;
+}
 /** Au-delà, le récap déborde sur les partenaires (réduire les polices n'est pas géré). */
 export const MAX_RECAP_ROWS: Record<AnimationFormat, number> = { story: 9, carre: 8 };
 /** Deux matchs qui se suivent à cet écart au plus partagent le même groupe d'écrans. */
@@ -103,8 +111,8 @@ export function splitScreens<T>(groups: { matches: T[] }[], maxPerScreen: number
  * `homeClub` : le club mis en valeur sur l'affiche — `null` ⇒ aucun joueur du club, donc ni
  * bandeau ni derby.
  */
-export function buildTimeline(matches: ProgrammeMatch[], homeClub: string | null, format: AnimationFormat): Timeline {
-  return layoutTimeline(buildScreens(matches, homeClub, format), homeClub, format);
+export function buildTimeline(matches: ProgrammeMatch[], homeClub: string | null, format: AnimationFormat, partners = 0): Timeline {
+  return layoutTimeline(buildScreens(matches, homeClub, format), homeClub, format, partners);
 }
 
 /** Écrans de l'animation, dans l'ordre de l'affiche. */
@@ -124,14 +132,14 @@ function buildScreens(matches: ProgrammeMatch[], homeClub: string | null, format
  * écrans, son récap, outro) : un récap de tous les matchs déborderait (`MAX_RECAP_ROWS`) dans les
  * cas mêmes qu'on découpe.
  */
-export function buildStoryParts(matches: ProgrammeMatch[], homeClub: string | null, maxSeconds = STORY_MAX_SECONDS): Timeline[] {
+export function buildStoryParts(matches: ProgrammeMatch[], homeClub: string | null, maxSeconds = STORY_MAX_SECONDS, partners = 0): Timeline[] {
   const screens = buildScreens(matches, homeClub, 'story');
-  const part = (i: number, j: number) => layoutTimeline(screens.slice(i, j), homeClub, 'story');
+  const part = (i: number, j: number) => layoutTimeline(screens.slice(i, j), homeClub, 'story', partners);
   const parts = splitStoryParts(screens.length, (i, j) => part(i, j).total, maxSeconds);
-  return parts.length ? parts.map(([i, j]) => part(i, j)) : [buildTimeline(matches, homeClub, 'story')]; // aucun match
+  return parts.length ? parts.map(([i, j]) => part(i, j)) : [buildTimeline(matches, homeClub, 'story', partners)]; // aucun match
 }
 
-function layoutTimeline(screens: AnimMatch[][], homeClub: string | null, format: AnimationFormat): Timeline {
+function layoutTimeline(screens: AnimMatch[][], homeClub: string | null, format: AnimationFormat, partners = 0): Timeline {
   const story = format === 'story';
   const W = 1080, H = story ? 1920 : 1080, OY = story ? 250 : 0;
 
@@ -165,7 +173,8 @@ function layoutTimeline(screens: AnimMatch[][], homeClub: string | null, format:
 
   // Cartes : départ, sortie, position, instant d'impact du VS
   const area = story ? 640 : 392;
-  const avail = (story ? H - PARTNERS_BOTTOM - PARTNERS_H : 930) - 24 - area;
+  const pH = partners > 0 ? partnersHeight(partners, story) : story ? PARTNERS_H : 150;
+  const avail = (story ? H - PARTNERS_BOTTOM - pH : H - pH) - 24 - area;
   const cards: AnimCard[] = [];
   slots.forEach((sl, si) => {
     const s0 = cues[sl.cue] + (sl.derby ? DERBY_LEAD : 0);
@@ -179,7 +188,7 @@ function layoutTimeline(screens: AnimMatch[][], homeClub: string | null, format:
   });
   const impacts = cards.map((c) => ({ t: c.impact, x: 540, y: c.top + 128, big: c.m.derby }));
 
-  return { format, story, W, H, OY, slots, cues, total, cards, impacts, nRows, homeCount, club: homeClub ?? '' };
+  return { format, story, W, H, OY, slots, cues, total, cards, impacts, nRows, homeCount, club: homeClub ?? '', partners };
 }
 
 /** Part de « mode derby » (0 → 1) à l'instant T. */

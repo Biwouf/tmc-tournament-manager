@@ -3,6 +3,7 @@ import { useTeamSaisons } from '../useTeamSaisons';
 import { useTeamSeasonGrid } from '../useTeamSeasonGrid';
 import PosterPanel from './PosterPanel';
 import SeasonResultPicker from './SeasonResultPicker';
+import WeekendRecapPanel from '../recap/WeekendRecapPanel';
 
 /**
  * Monté avec `key={saisonId}` : `useTeamSeasonGrid` garde les rencontres de l'ancienne saison
@@ -14,6 +15,7 @@ function SeasonPoster({ saisonId, mode }: { saisonId: string; mode: TeamMediaMod
   if (error) return <p className="text-sm text-destructive">Erreur de chargement : {error}</p>;
   if (loading) return <p className="text-sm text-muted-foreground">Chargement des rencontres…</p>;
   if (mode === 'resultat') return <SeasonResultPicker entries={entries} />;
+  if (mode === 'recap') return <WeekendRecapPanel entries={entries} />;
   return (
     <div className="max-w-2xl rounded-xl border border-border bg-card">
       <PosterPanel entries={entries} />
@@ -21,11 +23,12 @@ function SeasonPoster({ saisonId, mode }: { saisonId: string; mode: TeamMediaMod
   );
 }
 
-type TeamMediaMode = 'affiche' | 'resultat';
+type TeamMediaMode = 'affiche' | 'resultat' | 'recap';
 
 /**
  * Médias des rencontres par équipe dans `/medias` : choix de la saison, puis l'affiche des
- * rencontres à venir (`PosterPanel`) ou le visuel de fin d'une rencontre (`SeasonResultPicker`).
+ * rencontres à venir (`PosterPanel`), le visuel de fin d'une rencontre (`SeasonResultPicker`) ou le
+ * récap du week-end (`WeekendRecapPanel`).
  */
 export default function TeamPosterGenerator({ mode }: { mode: TeamMediaMode }) {
   const { saisons, error, ready, saisonId, selectSaison } = useTeamSaisons();

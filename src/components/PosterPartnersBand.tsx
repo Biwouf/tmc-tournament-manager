@@ -35,8 +35,12 @@ export default function PosterPartnersBand({ logos, left, right, bottom, rowHeig
         <div key={r} style={{ display: 'flex', justifyContent: 'center', height: rowHeight }}>
           {row.map((logo, i) => (
             <div key={i} style={{ width: `${100 / PARTNERS_PER_ROW}%`, padding: `0 ${padX}px`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              {/* `crossOrigin` : même raison que le fond — logo servi par le Storage. */}
-              <img src={logo} alt="" crossOrigin="anonymous" style={{ maxWidth: '100%', maxHeight: rowHeight, objectFit: 'contain' }} />
+              {/* Plaque claire uniforme (comme les vidéos, spec VIDEO_TEMPLATES § 4.7) : le logo
+                  garde ses couleurs et se lit sur tous les fonds du club, sombres ou vifs. */}
+              <div style={{ width: '100%', height: '100%', background: '#ffffff', borderRadius: Math.round(rowHeight * 0.14), padding: `${Math.round(rowHeight * 0.12)}px ${Math.round(rowHeight * 0.16)}px`, display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box' }}>
+                {/* `crossOrigin` : même raison que le fond — logo servi par le Storage. */}
+                <img src={logo} alt="" crossOrigin="anonymous" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
+              </div>
             </div>
           ))}
         </div>

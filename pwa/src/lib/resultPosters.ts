@@ -44,7 +44,7 @@ export function usePosterBrand(enabled: boolean) {
         .filter(p => p.logo || p.name);
       return {
         clubName: str(brand.name) || club?.name || 'Notre club',
-        config: { brand: { logo: str(brand.logo), color: str(brand.color) } },
+        config: { brand: { logo: str(brand.logo), color: str(brand.color), color_secondary: str(brand.color_secondary), color_accent: str(brand.color_accent) } },
         partners,
       };
     },

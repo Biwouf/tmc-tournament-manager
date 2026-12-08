@@ -6,8 +6,9 @@ import { MANROPE, PLEX_MONO, PROMPT } from '../_kit/fonts';
 import { clamp, decay } from '../_kit/motion';
 import { font, measure, type Ctx2D, type FrameAssets } from '../_kit/draw';
 import type { RencontresTexts } from '../types';
-import { HOUSE, PLANE, crest, logoPlate, drawFit, ease, filmGrain, fitText, hash, icon, lerp, partnerStrip, prog, spring, stagePill, tennisBall, text } from '../_kit/fx';
+import { HOUSE, PLANE, crest, logoPlate, drawFit, ease, filmGrain, fitText, hash, icon, lerp, prog, spring, stagePill, tennisBall, text } from '../_kit/fx';
 import { GOLD, SAFE_TOP, opponentLogo, dateHeadline } from '../_kit/rencontres';
+import { partnerPlates } from '../_kit/partners';
 import { drawPlayerPhoto, lineupCols, lineupGrid, playerBig, playerPhoto, playerSmall } from '../_kit/lineup';
 import { CELL_EXTRA, LGAP, PAD, lineupCardHeight, portraitD } from './lineupLayout';
 import { COURT, type CamKey, type CourtLeg, type CourtTimeline, type V3 } from './timeline';
@@ -118,6 +119,9 @@ function ballAt(tl: CourtTimeline, T: number): { p: V3; spin: number } | null {
 }
 
 /* ---------- Décor ---------- */
+/** Surface du court : la principale ; une principale claire est foncée (même teinte) jusqu'à ce que
+ *  les lignes blanches s'y lisent à 3:1, sinon le court disparaît sous ses propres lignes. */
+const courtSurface = (pal: AnimPalette) => (pal.primaryLight ? pal.toneOn(pal.red, '#ffffff', 3) : pal.red);
 function scene(g: Ctx2D, c: Ctx) {
   const { cam, pal, T, tl } = c;
   // Ciel nocturne + projecteurs
@@ -140,7 +144,7 @@ function scene(g: Ctx2D, c: Ctx) {
   }
   // Zone de dégagement + surface du court (couleur du club)
   fillPoly(g, cam, [[-9.5, 0, -6.4], [9.5, 0, -6.4], [9.5, 0, COURT.L + 6.4], [-9.5, 0, COURT.L + 6.4]], pal.shadeA(1, 24));
-  fillPoly(g, cam, [[-COURT.dW, 0, 0], [COURT.dW, 0, 0], [COURT.dW, 0, COURT.L], [-COURT.dW, 0, COURT.L]], pal.red);
+  fillPoly(g, cam, [[-COURT.dW, 0, 0], [COURT.dW, 0, 0], [COURT.dW, 0, COURT.L], [-COURT.dW, 0, COURT.L]], courtSurface(pal));
   // Texture de surface : petites taches déterministes
   g.save();
   g.globalAlpha = 0.03;
@@ -254,7 +258,7 @@ function marker(g: Ctx2D, { cam, T, pal }: Ctx, leg: CourtLeg) {
   g.roundRect(-w / 2, -178, w, 60, 14);
   g.fillStyle = '#fff';
   g.fill();
-  text(g, leg.m.time, 0, -174, 40, 800, PROMPT, pal.red, 'center');
+  text(g, leg.m.time, 0, -174, 40, 800, PROMPT, pal.primaryInk, 'center');
   g.restore();
 }
 
@@ -327,16 +331,16 @@ function cardBody(g: Ctx2D, c: Ctx, leg: CourtLeg, land: number) {
   g.roundRect(24, 16, tw, 60, 30);
   g.fillStyle = '#fff';
   g.fill();
-  text(g, m.time, 24 + tw / 2, 16, 50, 800, PROMPT, pal.red, 'center');
-  const catW = text(g, m.cat.toUpperCase(), 24 + tw + 22, 24, 40, 700, PROMPT, '#fff', 'left', 1);
+  text(g, m.time, 24 + tw / 2, 16, 50, 800, PROMPT, pal.primaryInk, 'center');
+  const catW = text(g, m.cat.toUpperCase(), 24 + tw + 22, 24, 40, 700, PROMPT, pal.onPrimary, 'left', 1);
   const compX = 24 + tw + 22 + catW + 24;
   const fc = fitText(g, m.comp, { maxW: CW - compX - 26, maxH: 64, max: 28, weight: 600, family: MANROPE, lh: 1.12, maxLines: 2 });
-  drawFit(g, fc, { x: compX, w: CW - compX - 26, top: (HEAD - fc.lines.length * fc.size * 1.12) / 2, weight: 600, family: MANROPE, color: 'rgba(255,255,255,0.88)', lh: 1.12, align: 'right' });
+  drawFit(g, fc, { x: compX, w: CW - compX - 26, top: (HEAD - fc.lines.length * fc.size * 1.12) / 2, weight: 600, family: MANROPE, color: pal.onA(0.88), lh: 1.12, align: 'right' });
   // Club
   crest(g, assets, texts.kicker, pal, 32, HEAD + 26, 100, false, PROMPT);
   const fh = fitText(g, texts.homeName, { maxW: CW - 190, maxH: 74, max: 70, weight: 800, family: PROMPT, maxLines: 1 });
   drawFit(g, fh, { x: 156, w: CW - 190, top: HEAD + 24, weight: 800, family: PROMPT, color: INK });
-  const teamW = text(g, m.team, 158, HEAD + 24 + fh.size + 2, 30, 700, PROMPT, pal.red, 'left', 3);
+  const teamW = text(g, m.team, 158, HEAD + 24 + fh.size + 2, 30, 700, PROMPT, pal.primaryInk, 'left', 3);
   // Phase finale : pastille dorée du stade, à droite du numéro d'équipe.
   if (m.stage) stagePill(g, m.stage, 158 + teamW + 16, HEAD + 24 + fh.size - 4, 44, 26, 800, PROMPT, INK, 2);
   // Séparateur + VS
@@ -349,9 +353,9 @@ function cardBody(g: Ctx2D, c: Ctx, leg: CourtLeg, land: number) {
   g.scale(pv, pv);
   g.beginPath();
   g.arc(0, 0, 40, 0, Math.PI * 2);
-  g.fillStyle = INK;
+  g.fillStyle = pal.hasSecondary ? pal.accent : INK;
   g.fill();
-  text(g, 'VS', -2, -24, 40, 800, PROMPT, '#fff', 'center', 0, true);
+  text(g, 'VS', -2, -24, 40, 800, PROMPT, pal.hasSecondary ? pal.onAccent : '#fff', 'center', 0, true);
   g.restore();
   // Adversaire : nom complet ajusté, jamais tronqué
   // Logo adverse à gauche comme le blason du club ; sans logo, le nom occupe toute la largeur.
@@ -371,8 +375,8 @@ function cardBody(g: Ctx2D, c: Ctx, leg: CourtLeg, land: number) {
   const label = m.home ? 'À DOMICILE · AU CLUB' : 'DÉPLACEMENT';
   g.font = font(700, 32, PROMPT);
   const lw = measure(g, label, 3) + 52;
-  icon(g, m.home ? HOUSE : PLANE, CW / 2 - lw / 2, CH - FOOT / 2 - 18, 36, '#fff');
-  text(g, label, CW / 2 - lw / 2 + 52, CH - FOOT / 2 - 18, 32, 700, PROMPT, '#fff', 'left', 3);
+  icon(g, m.home ? HOUSE : PLANE, CW / 2 - lw / 2, CH - FOOT / 2 - 18, 36, m.home ? pal.onPrimary : '#fff');
+  text(g, label, CW / 2 - lw / 2 + 52, CH - FOOT / 2 - 18, 32, 700, PROMPT, m.home ? pal.onPrimary : '#fff', 'left', 3);
 }
 
 /* ---------- Titres ---------- */
@@ -395,10 +399,10 @@ function lineupBody(g: Ctx2D, c: Ctx, leg: CourtLeg, land: number) {
   g.roundRect(24, 16, tw, 60, 30);
   g.fillStyle = '#fff';
   g.fill();
-  text(g, 'COMPO', 24 + tw / 2, 18, 46, 800, PROMPT, pal.red, 'center', 3);
+  text(g, 'COMPO', 24 + tw / 2, 18, 46, 800, PROMPT, pal.primaryInk, 'center', 3);
   const rx = 24 + tw + 24, rw = CW - rx - 26;
   const fr = fitText(g, `${m.team} · VS ${m.opp.name}`, { maxW: rw, maxH: 64, max: 32, weight: 700, family: PROMPT, lh: 1.08, maxLines: 2, ls: 0.02 });
-  drawFit(g, fr, { x: rx, w: rw, top: (LHEAD - fr.lines.length * fr.size * 1.08) / 2, weight: 700, family: PROMPT, color: '#fff', lh: 1.08, align: 'right', ls: 0.02 });
+  drawFit(g, fr, { x: rx, w: rw, top: (LHEAD - fr.lines.length * fr.size * 1.08) / 2, weight: 700, family: PROMPT, color: pal.onPrimary, lh: 1.08, align: 'right', ls: 0.02 });
   if (!ps.length) {
     // Compo pas encore saisie : « À VENIR » et trois cercles vides en pointillés
     text(g, 'À VENIR', CW / 2, LHEAD + 22, 84, 800, PROMPT, INK, 'center', 3);
@@ -439,13 +443,13 @@ function lineupBody(g: Ctx2D, c: Ctx, leg: CourtLeg, land: number) {
     else {
       g.fillStyle = '#efe9ea';
       g.fillRect(cx - D / 2, top, D, D);
-      text(g, p.initials, cx, top + D * 0.2, D * 0.46, 800, PROMPT, pal.red, 'center', 2);
+      text(g, p.initials, cx, top + D * 0.2, D * 0.46, 800, PROMPT, pal.primaryInk, 'center', 2);
     }
     g.restore();
     g.beginPath();
     g.arc(cx, top + D / 2, D / 2 - 2, 0, Math.PI * 2);
     g.lineWidth = 6;
-    g.strokeStyle = pal.red;
+    g.strokeStyle = pal.accent;
     g.stroke();
     // Nom en grand, prénom dessous, puis classement (et capitaine) sur une ligne de pastilles
     const nameW = sl.w - 12, ny = top + D + 14;
@@ -468,7 +472,7 @@ function lineupBody(g: Ctx2D, c: Ctx, leg: CourtLeg, land: number) {
       g.roundRect(px, py, widths[k], 34, 17);
       g.fillStyle = q.fill;
       g.fill();
-      text(g, q.label, px + widths[k] / 2, py + (34 - q.size) / 2 - 1, q.size, 700, PROMPT, '#fff', 'center', 1.5);
+      text(g, q.label, px + widths[k] / 2, py + (34 - q.size) / 2 - 1, q.size, 700, PROMPT, pal.textOn(q.fill), 'center', 1.5);
       px += widths[k] + 8;
     });
     g.restore();
@@ -492,7 +496,7 @@ function titles(g: Ctx2D, c: Ctx) {
     g.roundRect(540 - w / 2, by, w, 84, 42);
     g.fillStyle = pal.red;
     g.fill();
-    text(g, dh.long, 540, by + 12, 54, 800, PROMPT, '#fff', 'center', 2);
+    text(g, dh.long, 540, by + 12, 54, 800, PROMPT, pal.onPrimary, 'center', 2);
     g.restore();
   }
   // En-tête compact (sous la zone d'interface)
@@ -516,7 +520,7 @@ function titles(g: Ctx2D, c: Ctx) {
     g.roundRect(56, cy, w, 52, 26);
     g.fillStyle = pal.red;
     g.fill();
-    text(g, dh.long, 76, cy + 8, 32, 700, PROMPT, '#fff', 'left', 2);
+    text(g, dh.long, 76, cy + 8, 32, 700, PROMPT, pal.onPrimary, 'left', 2);
     // Compteur de rencontres
     const cur = tl.legs.filter((l) => T >= l.impact).length;
     if (cur > 0 && (!tl.recap || T < tl.recap.s)) text(g, `${cur} / ${tl.n}`, 1024, cy + 4, 40, 700, PLEX_MONO, '#fff', 'right', 2);
@@ -553,9 +557,10 @@ function scoreboard(g: Ctx2D, c: Ctx) {
   g.fill();
   g.shadowColor = 'transparent';
   g.lineWidth = 8;
-  g.strokeStyle = pal.red;
+  g.strokeStyle = pal.primaryOnDark;
   g.stroke();
-  text(g, 'TABLEAU DES RENCONTRES', x0 + PW / 2, y0 + 30, 40, 700, PLEX_MONO, '#ffd54a', 'center', 4);
+  // Lettrage des palettes : l'accent du club (secondaire, sinon principale) lisible sur le noir.
+  text(g, 'TABLEAU DES RENCONTRES', x0 + PW / 2, y0 + 30, 40, 700, PLEX_MONO, pal.accentOnDark, 'center', 4);
   text(g, dateHeadline(tl.days).long, x0 + PW / 2, y0 + 84, 30, 500, PLEX_MONO, 'rgba(255,255,255,0.7)', 'center', 3);
   rows.forEach((leg, i) => {
     const m = leg.m, y = y0 + 150 + i * rowH, settle = r.s + 1.3 + i * 0.25;
@@ -564,7 +569,7 @@ function scoreboard(g: Ctx2D, c: Ctx) {
     // Phase finale : ligne cerclée d'or.
     if (m.stage) { g.lineWidth = 6; g.strokeStyle = GOLD; g.strokeRect(x0 + 23, y + 3, PW - 46, rowH - 16); }
     const sz = Math.min(44, rowH * 0.34);
-    text(g, flap(m.time.toUpperCase().padEnd(5), T, settle, i), x0 + 44, y + (rowH - 10 - sz) / 2, sz, 700, PLEX_MONO, '#ffd54a', 'left');
+    text(g, flap(m.time.toUpperCase().padEnd(5), T, settle, i), x0 + 44, y + (rowH - 10 - sz) / 2, sz, 700, PLEX_MONO, pal.accentOnDark, 'left');
     text(g, flap(`ÉQ.${m.teamNo}`, T, settle + 0.05, i + 9), x0 + 210, y + (rowH - 10 - sz) / 2, sz, 700, PLEX_MONO, '#fff', 'left');
     const nameW = PW - 40 - 340 - 150;
     const fn = fitText(g, m.oppFull, { maxW: nameW, maxH: rowH - 26, max: sz, weight: 700, family: PLEX_MONO, lh: 1.05, maxLines: 2 });
@@ -576,7 +581,7 @@ function scoreboard(g: Ctx2D, c: Ctx) {
       g.roundRect(x0 + PW - 40 - bw - 8, y + (rowH - 10 - 54) / 2, bw, 54, 10);
       g.fillStyle = m.home ? pal.red : '#3a3f43';
       g.fill();
-      text(g, m.home ? 'DOM' : 'EXT', x0 + PW - 48 - bw / 2, y + (rowH - 10 - 54) / 2 + 8, 36, 700, PLEX_MONO, '#fff', 'center', 2);
+      text(g, m.home ? 'DOM' : 'EXT', x0 + PW - 48 - bw / 2, y + (rowH - 10 - 54) / 2 + 8, 36, 700, PLEX_MONO, m.home ? pal.onPrimary : '#fff', 'center', 2);
     }
   });
   g.restore();
@@ -613,15 +618,25 @@ function outro(g: Ctx2D, c: Ctx) {
     g.roundRect(-ws[i] / 2, -40, ws[i], 80, 40);
     g.fillStyle = i ? INK : '#fff';
     g.fill();
-    icon(g, ic, -ws[i] / 2 + 28, -19, 38, i ? '#fff' : pal.red);
-    text(g, l, -ws[i] / 2 + 78, -22, 40, 700, PROMPT, i ? '#fff' : pal.red, 'left');
+    icon(g, ic, -ws[i] / 2 + 28, -19, 38, i ? '#fff' : pal.primaryInk);
+    text(g, l, -ws[i] / 2 + 78, -22, 40, 700, PROMPT, i ? '#fff' : pal.primaryInk, 'left');
     g.restore();
     x += ws[i] + 24;
   });
   if (assets.partners.length) {
     const pr = prog(T, o.s + 1.1, 0.8, ease.expoOut);
-    text(g, 'Merci à nos partenaires', 540, 1300, 30, 600, MANROPE, `rgba(255,255,255,${0.85 * pr})`, 'center', 1);
-    partnerStrip(g, assets.partners, 60, 1350, 960, 140, pr, 20);
+    // Une rangée jusqu'à 5 logos, deux au-delà (10 au plus) : le bloc remonte pour finir au-dessus
+    // de la zone sûre basse (SAFE_BOTTOM, 1540).
+    const n = assets.partners.length, by = n > 5 ? 1240 : 1350;
+    // Voile sombre sous le bloc : détache le titre et les pastilles des lignes du court.
+    const vg = g.createLinearGradient(0, by - 100, 0, by + 350);
+    vg.addColorStop(0, 'rgba(0,0,0,0)');
+    vg.addColorStop(0.25, `rgba(0,0,0,${0.42 * pr})`);
+    vg.addColorStop(1, `rgba(0,0,0,${0.5 * pr})`);
+    g.fillStyle = vg;
+    g.fillRect(0, by - 100, 1080, 450);
+    text(g, 'Merci à nos partenaires', 540, by - 50, 30, 600, MANROPE, `rgba(255,255,255,${0.85 * pr})`, 'center', 1);
+    partnerPlates(g, assets.partners, 60, by, 960, n > 5 ? 290 : 140, pr, { radius: 20, gap: 12, maxH: 136 });
   }
 }
 
