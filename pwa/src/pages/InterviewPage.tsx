@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { RequireAuth } from '../components/AuthGuards';
 import InterviewReadView from '../components/interviews/InterviewReadView';
+import InterviewReview from '../components/interviews/InterviewReview';
 import { LoadError } from '../components/layout/LoadState';
 import { useAuth } from '../hooks/useAuth';
 import { uiMessage } from '../lib/uiMessage';
@@ -15,8 +16,10 @@ import {
   readDraft,
   readInterview,
   readPublicInterview,
+  requestCorrection,
   writeDraft,
   type Interview,
+  type InterviewAnswer,
 } from '../lib/interviews';
 import '../components/courses/courses.css';
 import '../components/interviews/interviews.css';
@@ -147,6 +150,11 @@ function AnswerForm({ interview }: { interview: Interview }) {
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<Record<string, string>>(() => readDraft(interview.id));
   const [confirmDecline, setConfirmDecline] = useState(false);
+  // Proposition en attente (réouverture) : l'étape de relecture revient telle quelle.
+  const [review, setReview] = useState<{ answers: InterviewAnswer[]; corrected: InterviewAnswer[] } | null>(() =>
+    interview.answers_corrected ? { answers: interview.answers, corrected: interview.answers_corrected } : null,
+  );
+  const [checking, setChecking] = useState(false);
   const refresh = () => {
     writeDraft(interview.id, null);
     // Publiée : la page passe d'elle-même en lecture (interview_public_get).
@@ -155,15 +163,24 @@ function AnswerForm({ interview }: { interview: Interview }) {
     void queryClient.invalidateQueries({ queryKey: ['interview', interview.id] });
     void queryClient.invalidateQueries({ queryKey: ['interviews-pending'] });
   };
+  // Relecture d'abord (4 s au plus côté serveur) ; sans proposition, publication directe.
   const publish = useMutation({
-    mutationFn: () =>
-      answerInterview(interview.id, interview.questions.map((q) => ({ question_id: q.id, texte: draft[q.id] ?? '' }))),
-    onSuccess: refresh,
+    mutationFn: async () => {
+      const answers = interview.questions.map((q) => ({ question_id: q.id, texte: draft[q.id] ?? '' }));
+      setChecking(true);
+      const corrected = await requestCorrection(interview.id, answers).finally(() => setChecking(false));
+      if (corrected) return { answers, corrected };
+      await answerInterview(interview.id, answers, 'original');
+      return null;
+    },
+    onSuccess: (proposal) => (proposal ? setReview(proposal) : refresh()),
   });
   const decline = useMutation({ mutationFn: () => declineInterview(interview.id), onSuccess: refresh });
   const busy = publish.isPending || decline.isPending;
   const answered = interview.questions.some((q) => (draft[q.id] ?? '').trim());
   const error = publish.error ?? decline.error;
+
+  if (review) return <InterviewReview interview={interview} {...review} onPublished={refresh} />;
 
   const change = (question: string, value: string) => {
     const next = { ...draft, [question]: value.slice(0, MAX) };
@@ -205,7 +222,7 @@ function AnswerForm({ interview }: { interview: Interview }) {
         </p>
       )}
       <button type="submit" className="booking-button primary booking-wide" disabled={!answered || busy}>
-        {publish.isPending ? 'Publication…' : 'Publier mes réponses'}
+        {checking ? 'Relecture…' : publish.isPending ? 'Publication…' : 'Publier mes réponses'}
       </button>
       {confirmDecline ? (
         <div className="interview-decline" role="group" aria-label="Confirmer">

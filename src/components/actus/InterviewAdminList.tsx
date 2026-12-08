@@ -131,6 +131,7 @@ function InterviewCard({ interview: i, editing, setEditing, onSaved }: {
         </div>
         <div className="flex flex-wrap gap-2">
           {i.members_only && <Badge tone="gray">Membres seulement</Badge>}
+          {i.published_version === 'corrected' && <Badge tone="gray">Version corrigée</Badge>}
           {edited && <Badge tone="amber">Corrigée par le club</Badge>}
         </div>
       </div>

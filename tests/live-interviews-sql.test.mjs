@@ -452,35 +452,42 @@ test('interview feed: groups by rencontre, minors for members only, public page,
 });
 
 // Brief BRIEF-INTERVIEWS v4, commit 5 (2026120822) : correctifs du club depuis le BO.
-test('interview admin edits: club admins only, published text changes everywhere, player text kept', async () => {
+// Interviews publiables (commits 1 à 6) : deux lives terminés, mineure 104, questions q1 à q3.
+async function setupPublishing() {
   const { db, as, insertMatch, update } = await setup();
+  for (const name of ['2026112010_live_interviews', '2026112101_interview_push_channel',
+    '2026120101_interview_my_list', '2026120701_interview_team_context']) await db.exec(await migration(name));
+  const avatars = await migration('2026112530_avatars');
+  const compo = await migration('2026112810_avatars_compo_bo');
+  await db.exec(`ALTER TABLE profile_details ADD COLUMN birth_year smallint,ADD COLUMN avatar_path text;
+    ${between(avatars, 'CREATE FUNCTION public.is_minor', '$$;')}
+    ${between(avatars, 'CREATE FUNCTION public.avatar_readable', '$$;')}
+    ${between(compo, 'CREATE FUNCTION public.initials_tone', 'END $$;')}`);
+  for (const name of ['2026120820_interview_feed', '2026120821_interview_live_lines', '2026120822_interview_admin_edit',
+    '2026120823_interview_spelling'])
+    await db.exec(await migration(name));
+  const year = new Date().getFullYear();
+  await db.exec(`INSERT INTO profile_details(user_id,birth_year) VALUES('${id(103)}',${year - 30}),('${id(104)}',${year - 15});
+    UPDATE profiles SET prenom='Alex',nom='Martin' WHERE id='${id(103)}';
+    UPDATE profiles SET prenom='Ada',nom='Admin' WHERE id='${id(101)}';
+    UPDATE profiles SET prenom='Léa',nom='Jeune' WHERE id='${id(104)}';
+    ALTER TABLE actus ADD COLUMN published_at timestamptz, ADD COLUMN created_at timestamptz DEFAULT now();`);
+  const M1 = id(51), M2 = id(52);
+  await insertMatch(M1, ['Alex', 'Martin'], ['Paul', 'Pierre']);
+  await insertMatch(M2, ['Léa', 'Jeune'], ['Zoé', 'Adverse']);
+  for (const m of [M1, M2]) await update(m, `set1_j1=6,set1_j2=4,set2_j1=6,set2_j2=1,winner='j1',status='finished',finished_at=now()`);
+  const questions = JSON.stringify([{ id: 'q1', texte: 'Ton premier set ?' }, { id: 'q2', texte: 'Le tournant ?' }, { id: 'q3', texte: 'Passée ?' }]);
+  const make = async (key, match, member) => {
+    await db.exec(`INSERT INTO live_interviews(id,club_id,live_match_id,member_id,side,status,questions,expires_at)
+      VALUES('${id(key)}','${C1}','${match}','${id(member)}','j1','ready','${questions}',now()+interval '1 day')`);
+    return id(key);
+  };
+  return { db, as, M1, M2, make };
+}
+
+test('interview admin edits: club admins only, published text changes everywhere, player text kept', async () => {
+  const { db, as, M1, M2, make } = await setupPublishing();
   try {
-    for (const name of ['2026112010_live_interviews', '2026112101_interview_push_channel',
-      '2026120101_interview_my_list', '2026120701_interview_team_context']) await db.exec(await migration(name));
-    const avatars = await migration('2026112530_avatars');
-    const compo = await migration('2026112810_avatars_compo_bo');
-    await db.exec(`ALTER TABLE profile_details ADD COLUMN birth_year smallint,ADD COLUMN avatar_path text;
-      ${between(avatars, 'CREATE FUNCTION public.is_minor', '$$;')}
-      ${between(avatars, 'CREATE FUNCTION public.avatar_readable', '$$;')}
-      ${between(compo, 'CREATE FUNCTION public.initials_tone', 'END $$;')}`);
-    for (const name of ['2026120820_interview_feed', '2026120821_interview_live_lines', '2026120822_interview_admin_edit'])
-      await db.exec(await migration(name));
-    const year = new Date().getFullYear();
-    await db.exec(`INSERT INTO profile_details(user_id,birth_year) VALUES('${id(103)}',${year - 30}),('${id(104)}',${year - 15});
-      UPDATE profiles SET prenom='Alex',nom='Martin' WHERE id='${id(103)}';
-      UPDATE profiles SET prenom='Ada',nom='Admin' WHERE id='${id(101)}';
-      UPDATE profiles SET prenom='Léa',nom='Jeune' WHERE id='${id(104)}';
-      ALTER TABLE actus ADD COLUMN published_at timestamptz, ADD COLUMN created_at timestamptz DEFAULT now();`);
-    const M1 = id(51), M2 = id(52);
-    await insertMatch(M1, ['Alex', 'Martin'], ['Paul', 'Pierre']);
-    await insertMatch(M2, ['Léa', 'Jeune'], ['Zoé', 'Adverse']);
-    for (const m of [M1, M2]) await update(m, `set1_j1=6,set1_j2=4,set2_j1=6,set2_j2=1,winner='j1',status='finished',finished_at=now()`);
-    const questions = JSON.stringify([{ id: 'q1', texte: 'Ton premier set ?' }, { id: 'q2', texte: 'Le tournant ?' }, { id: 'q3', texte: 'Passée ?' }]);
-    const make = async (key, match, member) => {
-      await db.exec(`INSERT INTO live_interviews(id,club_id,live_match_id,member_id,side,status,questions,expires_at)
-        VALUES('${id(key)}','${C1}','${match}','${id(member)}','j1','ready','${questions}',now()+interval '1 day')`);
-      return id(key);
-    };
     const iAlex = await make(301, M1, 103), iLea = await make(302, M2, 104), draft = await make(303, M1, 104);
     await as(103, `SELECT interview_answer($1,'[{"question_id":"q1","texte":"J''ai étais focus."},{"question_id":"q2","texte":"Contre Alex Laurns, dur."}]'::jsonb)`, [iAlex]);
     await as(104, `SELECT interview_answer($1,'[{"question_id":"q1","texte":"Super."}]'::jsonb)`, [iLea]);
@@ -533,6 +540,77 @@ test('interview admin edits: club admins only, published text changes everywhere
     await as(101, 'SELECT interview_delete($1)', [iAlex]);
     await err(fix(101, iAlex, 'q1', 'x'), /Interview introuvable/);
     assert.deepEqual((await list(101)).map((x) => x.id), [iLea]);
+  } finally {
+    await db.close();
+  }
+});
+
+test('interview spelling: proposal kept until the player chooses, chosen version published, cap and expiry', async () => {
+  const { db, as, M1, M2, make } = await setupPublishing();
+  try {
+    const iv = await make(311, M1, 103), other = await make(312, M2, 104);
+    const draft = JSON.stringify([{ question_id: 'q1', texte: ' Je me suis re concentré ' }, { question_id: 'q2', texte: 'Contre Paul, dur.' }]);
+    const begin = (user, key, answers = draft) => as(user, 'SELECT interview_correct_begin($1,$2::jsonb) r', [key, answers]).then((r) => r[0].r);
+    const save = (key, member, corrected) =>
+      as('service', 'SELECT interview_correct_save($1,$2,$3::jsonb) r', [key, id(member), JSON.stringify(corrected)]).then((r) => r[0].r);
+    const answer = (user, key, version, answers = draft) =>
+      as(user, `SELECT interview_answer($1,$2::jsonb${version ? ',$3' : ''}) r`, version ? [key, answers, version] : [key, answers]);
+    const get = (key) => as(103, 'SELECT interview_get($1) r', [key]).then((r) => r[0].r);
+    const state = (key) => db.query(`SELECT status,published_version v,answers_published p,answers_corrected c,correct_attempts n FROM live_interviews WHERE id='${key}'`).then((r) => r.rows[0]);
+
+    // Droits : le joueur seul ; la proposition s'enregistre par le service_role seulement.
+    await err(begin(104, iv), /ne t'est pas destinée/);
+    await err(begin(null, iv), /permission denied/);
+    await err(as(103, 'SELECT interview_correct_save($1,$2,$3::jsonb)', [iv, id(103), '[]']), /permission denied/);
+    await err(begin(103, iv, '[]'), /Réponds au moins/);
+
+    const first = await begin(103, iv);
+    assert.equal(first.status, 'correct');
+    assert.deepEqual(first.answers.map((a) => a.texte), ['Je me suis re concentré', 'Contre Paul, dur.', ''], 'cleaned, every question');
+    assert.equal((await state(iv)).status, 'ready', 'nothing published');
+    await err(save(iv, 104, []), /Interview introuvable/);
+    const proposal = await save(iv, 103, [{ question_id: 'q1', texte: 'Je me suis reconcentré.' }, { question_id: 'q3', texte: 'Inventée' }]);
+    assert.deepEqual(proposal.map((a) => a.texte), ['Je me suis reconcentré.', 'Contre Paul, dur.', ''], 'missing answer kept, skipped question stays empty');
+
+    // Réouverture : la proposition revient, sans nouvel appel compté.
+    assert.deepEqual((await get(iv)).answers_corrected, proposal);
+    const again = await begin(103, iv);
+    assert.deepEqual([again.status, again.corrected], ['proposed', proposal]);
+    assert.equal((await state(iv)).n, 1);
+    // Texte modifié : nouvelle relecture, l'ancienne proposition ne vaut plus.
+    const edited = JSON.stringify([{ question_id: 'q1', texte: 'Autre texte' }]);
+    assert.equal((await begin(103, iv, edited)).status, 'correct');
+    assert.equal((await get(iv)).answers_corrected, null);
+    await err(answer(103, iv, 'corrected', edited), /ne correspond plus/);
+    await begin(103, iv);
+    await save(iv, 103, [{ question_id: 'q1', texte: 'Je me suis reconcentré.' }]);
+    await err(answer(103, iv, 'corrected', edited), /ne correspond plus/, 'answers changed since the proposal');
+    await err(answer(103, iv, 'autre'), /VALIDATION_ERROR/);
+
+    // Choix : version corrigée publiée, texte du joueur gardé, plus de proposition dans interview_get.
+    await answer(103, iv, 'corrected');
+    const done = await state(iv);
+    assert.deepEqual([done.status, done.v, done.p.map((a) => a.texte)], ['published', 'corrected', ['Je me suis reconcentré.', 'Contre Paul, dur.', '']]);
+    assert.equal((await db.query(`SELECT answers->0->>'texte' t FROM live_interviews WHERE id='${iv}'`)).rows[0].t, 'Je me suis re concentré');
+    assert.equal((await as(null, 'SELECT interview_public_get($1) r', [iv]))[0].r.items[0].answer, 'Je me suis reconcentré.');
+    assert.equal((await get(iv)).answers_corrected, null);
+    // BO : le texte du joueur est la version qu'il a publiée ; une correction du club se voit à part.
+    const item = (await as(101, 'SELECT interview_admin_list($1) r', [C1]))[0].r.find((x) => x.id === iv);
+    assert.deepEqual([item.published_version, item.items[0].player_answer, item.items[0].edited], ['corrected', 'Je me suis reconcentré.', false]);
+    await err(begin(103, iv), /plus disponible/);
+
+    // Version d'origine (y compris l'appel à 2 arguments de l'ancienne PWA), plafond de 3 appels, expiration.
+    await answer(104, other, null, JSON.stringify([{ question_id: 'q1', texte: 'Super.' }]));
+    assert.deepEqual([(await state(other)).v, (await state(other)).p[0].texte], ['original', 'Super.']);
+    const capped = await make(313, M2, 103);
+    for (const t of ['a', 'b', 'c']) assert.equal((await begin(103, capped, JSON.stringify([{ question_id: 'q1', texte: t }]))).status, 'correct');
+    assert.equal((await begin(103, capped, JSON.stringify([{ question_id: 'q1', texte: 'd' }]))).status, 'none', 'cap reached');
+    assert.equal((await state(capped)).n, 3);
+    await db.exec(`UPDATE live_interviews SET expires_at=now()-interval '1 minute' WHERE id='${capped}'`);
+    await err(begin(103, capped), /plus disponible/);
+    await err(save(capped, 103, [{ question_id: 'q1', texte: 'D.' }]), /Interview introuvable/);
+    assert.equal((await get(capped)).status, 'expired');
+    assert.equal((await state(capped)).status, 'ready', 'never published automatically');
   } finally {
     await db.close();
   }

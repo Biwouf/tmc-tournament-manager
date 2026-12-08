@@ -186,7 +186,7 @@ export interface AdminInterviewItem {
   question_id: string;
   question: string;
   answer: string;          // texte publié, lu dans l'app
-  player_answer: string;   // texte publié par le joueur
+  player_answer: string;   // version publiée par le joueur (son texte, ou la correction qu'il a choisie)
   edited: boolean;         // corrigé par le club
 }
 
@@ -199,6 +199,7 @@ export interface AdminInterview {
   player: string;
   published_at: string;
   members_only: boolean;   // joueur mineur : visible des membres du club seulement
+  published_version: 'original' | 'corrected'; // le joueur a publié la correction orthographique proposée
   result: 'win' | 'loss' | null;
   sets: [number | null, number | null][];
   team: 'j1' | 'j2';

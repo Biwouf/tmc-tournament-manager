@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { mkdir } from 'node:fs/promises';
 import { buildInterviewFacts, nameKey } from '../shared/interviewFacts.ts';
+import { acceptCorrection, correctionDiff } from '../shared/interviewCorrection.ts';
 
 const P = (prenom, nom, classement = '30') => ({ prenom, nom, classement });
 const sets = (s) => ({
@@ -181,5 +182,107 @@ test('generate-interview: rights and quota before Claude, questions saved by the
     console.log = previous.log;
     delete globalThis.__ivClient;
     delete globalThis.__ivCreate;
+  }
+});
+
+test('interview correction guards: spelling only, names and scores kept, diff for the review step', () => {
+  const o = 'Je me suis re concentré je me suis dit que j’allais pas lâcher un seul point j’ai étais focus sur chaque point';
+  const c = 'Je me suis reconcentré, je me suis dit que j’allais pas lâcher un seul point, j’ai été focus sur chaque point';
+  assert.equal(acceptCorrection(o, c), c);
+  assert.equal(acceptCorrection(o, o), null, 'identical');
+  assert.equal(acceptCorrection(o, 42), null);
+  assert.equal(acceptCorrection('Contre Paul j’ai gagné 6-4 6-2 facile', 'Contre Pierre j’ai gagné 6-4 6-2 facile.'), null, 'name changed');
+  assert.equal(acceptCorrection('Contre Paul j’ai gagné 6-4 6-2 facile', 'Contre Paul, j’ai gagné 6-3 6-2 facile.'), null, 'score changed');
+  assert.equal(acceptCorrection('Merci a Theo pour le coaching', 'Merci à Théo pour le coaching.'), 'Merci à Théo pour le coaching.', 'accents on a name');
+  assert.equal(acceptCorrection('Super match vraiment', 'Un super match, vraiment génial'), null, 'content added');
+  assert.equal(acceptCorrection('Le premier set était dur mais après ça allait mieux', 'Le premier set fut difficile, mais ensuite ça allait mieux'), null, 'rephrased');
+  const d = correctionDiff(o, c);
+  assert.equal(d.changes, 3);
+  assert.deepEqual(d.parts.filter((p) => p.ins).map((p) => p.text), ['reconcentré,', ',', 'été']);
+  assert.equal(d.parts.map((p) => p.text).join(''), c, 'parts rebuild the corrected text');
+  assert.deepEqual(d.summary, ['reconcentré,', 'virgule ajoutée', 'été']);
+  assert.deepEqual(correctionDiff('Bien joué bien joué', 'Bien joué').summary, ['« bien joué » retiré']);
+});
+
+test('generate-interview correct mode: proposal guarded and saved, never blocks publication', async () => {
+  const dir = new URL('../node_modules/.tmp/generate-interview-edge/', import.meta.url);
+  await mkdir(dir, { recursive: true });
+  const out = new URL('edge-correct.mjs', dir);
+  await build({
+    entryPoints: [new URL('../supabase/functions/generate-interview/index.ts', import.meta.url).pathname], outfile: out.pathname, bundle: true, platform: 'node', format: 'esm',
+    plugins: [{ name: 'mocks', setup(b) {
+      b.onResolve({ filter: /^https:/ }, () => ({ path: 'supabase', namespace: 'mock' }));
+      b.onResolve({ filter: /^npm:@anthropic-ai\/sdk/ }, () => ({ path: 'anthropic', namespace: 'mock' }));
+      b.onLoad({ filter: /^supabase$/, namespace: 'mock' }, () => ({ contents: 'export const createClient=(...args)=>globalThis.__ivClient(...args);' }));
+      b.onLoad({ filter: /^anthropic$/, namespace: 'mock' }, () => ({ contents: `class APIError extends Error { constructor(status){ super('api'); this.status=status; } }
+        class RateLimitError extends APIError {} class APIConnectionTimeoutError extends Error {}
+        export default class Anthropic { static APIError=APIError; static RateLimitError=RateLimitError; static APIConnectionTimeoutError=APIConnectionTimeoutError;
+          constructor(options){ globalThis.__ivOptions=options; this.messages={create:p=>globalThis.__ivCreate(p)}; } }` }));
+    } }],
+  });
+  const previous = { Deno: globalThis.Deno, log: console.log };
+  const ID = '00000000-0000-0000-0000-0000000000aa';
+  const answers = [{ question_id: 'q1', texte: 'J’ai étais focus sur chaque point du match' }, { question_id: 'q2', texte: '' },
+    { question_id: 'q3', texte: 'Contre Paul j’ai gagné 6-4 6-2' }];
+  let handler, begin, params, reply, saveError = null;
+  const calls = [];
+  globalThis.Deno = { serve: (fn) => { handler = fn; }, env: { get: (n) => n === 'ANTHROPIC_API_KEY' ? 'sk' : n } };
+  globalThis.__ivClient = (url, apiKey) => ({
+    auth: { getUser: async () => ({ data: { user: { id: 'u103' } }, error: null }) },
+    rpc: async (name, args) => {
+      calls.push([name, apiKey, args]);
+      if (name === 'interview_correct_begin') return begin;
+      return saveError ? { data: null, error: saveError } : { data: args.p_corrected, error: null };
+    },
+  });
+  let created = 0;
+  globalThis.__ivCreate = async (p) => { created++; params = p; if (reply instanceof Error) throw reply; return reply; };
+  const logs = [];
+  console.log = (line) => logs.push(line);
+  const request = () => new Request('https://x/functions/v1/generate-interview', {
+    method: 'POST', headers: { Authorization: 'Bearer jwt' }, body: JSON.stringify({ interview_id: ID, mode: 'correct', answers }) });
+  const corrections = async () => { const res = await handler(request()); assert.equal(res.status, 200); return (await res.json()).corrections; };
+  try {
+    await import(out.href);
+    begin = { data: null, error: { code: '42501', message: 'Refusé.' } };
+    assert.equal((await handler(request())).status, 403);
+    begin = { data: { status: 'proposed', corrected: [{ question_id: 'q1', texte: 'Déjà.' }] }, error: null };
+    assert.deepEqual(await corrections(), [{ question_id: 'q1', texte: 'Déjà.' }], 'reopened: same proposal');
+    begin = { data: { status: 'none', answers }, error: null };
+    assert.equal(await corrections(), null);
+    assert.equal(created, 0, 'no Claude call without status correct');
+
+    begin = { data: { status: 'correct', answers }, error: null };
+    reply = { stop_reason: 'end_turn', usage: { input_tokens: 100, output_tokens: 40 }, content: [{ type: 'text', text: JSON.stringify({ corrections: [
+      { question_id: 'q1', texte_corrige: 'J’ai été focus sur chaque point du match.' },
+      { question_id: 'q3', texte_corrige: 'Contre Pierre, j’ai gagné 6-4 6-2.' },
+      { question_id: 'q2', texte_corrige: 'Inventée' }] }) }] };
+    calls.length = 0;
+    assert.deepEqual(await corrections(), [{ question_id: 'q1', texte: 'J’ai été focus sur chaque point du match.' }], 'name change rejected');
+    assert.equal(globalThis.__ivOptions.timeout, 4000);
+    assert.equal(globalThis.__ivOptions.maxRetries, 0);
+    assert.equal(params.model, 'claude-haiku-5-5');
+    assert.match(params.system, /reformuler/);
+    assert.ok(!params.messages[0].content.includes('"q2"'), 'empty answers are not sent');
+    assert.deepEqual(calls.map(([name, apiKey]) => [name, apiKey]),
+      [['interview_correct_begin', 'SUPABASE_ANON_KEY'], ['interview_correct_save', 'SUPABASE_SERVICE_ROLE_KEY']]);
+    assert.equal(calls[1][2].p_member, 'u103');
+    assert.ok(logs.every((l) => !l.includes('focus') && !l.includes('Paul')), 'no answer in logs');
+
+    reply = { ...reply, content: [{ type: 'text', text: JSON.stringify({ corrections: [{ question_id: 'q1', texte_corrige: answers[0].texte }] }) }] };
+    assert.equal(await corrections(), null, 'nothing to correct');
+    reply = new Error('délai dépassé');
+    assert.equal(await corrections(), null, 'timeout or API error: publish the player text');
+    reply = { stop_reason: 'end_turn', usage: {}, content: [{ type: 'text', text: 'pas du json' }] };
+    assert.equal(await corrections(), null);
+    reply = { stop_reason: 'end_turn', usage: {}, content: [{ type: 'text', text: JSON.stringify({ corrections: [{ question_id: 'q1', texte_corrige: 'J’ai été focus sur chaque point du match.' }] }) }] };
+    saveError = { code: 'P0002', message: 'Interview introuvable.' };
+    assert.equal(await corrections(), null, 'save failed');
+  } finally {
+    globalThis.Deno = previous.Deno;
+    console.log = previous.log;
+    delete globalThis.__ivClient;
+    delete globalThis.__ivCreate;
+    delete globalThis.__ivOptions;
   }
 });

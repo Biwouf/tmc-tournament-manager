@@ -22,7 +22,10 @@ export type InterviewSummary = {
 export type Interview = InterviewSummary & {
   questions: InterviewQuestion[];
   answers: InterviewAnswer[];
+  /** Correction orthographique proposée, en attente du choix du joueur (D1). */
+  answers_corrected: InterviewAnswer[] | null;
 };
+export type PublishVersion = 'original' | 'corrected';
 /** Ligne joueur d'une carte Zone mixte (RPC interview_line, côté serveur). */
 export type InterviewLine = Omit<InterviewSummary, 'id' | 'club_id' | 'status' | 'expires_at'> & {
   interview_id: string;
@@ -88,8 +91,25 @@ export const readMyInterviews = (club: string) =>
 
 export const readInterview = (id: string) => rpc<Interview>('interview_get', { p_id: id });
 
-export const answerInterview = (id: string, answers: InterviewAnswer[]) =>
-  rpc<{ status: 'published' }>('interview_answer', { p_id: id, p_answers: answers });
+export const answerInterview = (id: string, answers: InterviewAnswer[], version: PublishVersion = 'original') =>
+  rpc<{ status: 'published' }>('interview_answer', { p_id: id, p_answers: answers, p_version: version });
+
+/**
+ * Relecture orthographique avant publication (generate-interview, mode `correct`). `null` : rien à
+ * proposer, ou relecture impossible (erreur, plus de 6 s) : le texte du joueur est publié tel quel.
+ * La relecture ne bloque jamais une publication.
+ */
+export async function requestCorrection(id: string, answers: InterviewAnswer[]): Promise<InterviewAnswer[] | null> {
+  const call = supabase.functions
+    .invoke('generate-interview', { body: { interview_id: id, mode: 'correct', answers } })
+    .then(({ data, error }) => (error ? null : ((data as { corrections?: InterviewAnswer[] | null })?.corrections ?? null)))
+    .catch(() => null);
+  const late = new Promise<null>((resolve) => setTimeout(() => resolve(null), 6000));
+  const corrected = await Promise.race([call, late]);
+  return corrected?.some((c) => c.texte !== (answers.find((a) => a.question_id === c.question_id)?.texte ?? '').trim())
+    ? corrected
+    : null;
+}
 
 export const declineInterview = (id: string) => rpc<null>('interview_decline', { p_id: id });
 
