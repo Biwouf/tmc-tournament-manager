@@ -135,7 +135,7 @@ function parseFullName(str: string): { nom: string; prenom: string } {
   return { nom: words.slice(0, i).join(' '), prenom: words.slice(i).join(' ') };
 }
 
-// Dans le PDF "Feuille de programmation" FFT/TEN'UP :
+// Dans le PDF "Feuille de pointage" FFT/TEN'UP :
 //  - La page est en mode paysage : les matchs sont des colonnes (distincts par X)
 //  - Les types d'information sont des lignes (distincts par Y) :
 //      y ≈ 60-65  → catégorie (NC-30/3), type (SM Senior), heure du match
@@ -649,7 +649,7 @@ function formatEventLabel(ev: Pick<ClubEvent, 'titre' | 'date_debut'>): string {
   return `${ev.titre} — ${dd}/${mm}/${d.getFullYear()}`;
 }
 
-export default function ProgrammationImagePage({ hidden = false, tournoi }: { hidden?: boolean; tournoi?: ProgrammationTournoi }) {
+export default function ProgrammationImagePage({ tournoi }: { tournoi?: ProgrammationTournoi }) {
   const { clubId, club } = useClub();
   // Une PAGE monte le hook elle-même. `TeamMatchImagePreview`, lui, reçoit son fond en prop :
   // il est monté deux fois sur le même écran (brief §8).
@@ -827,7 +827,7 @@ export default function ProgrammationImagePage({ hidden = false, tournoi }: { hi
     try {
       const result = await parsePDF(file);
       if (result.length === 0) {
-        setPdfError('Aucun match trouvé dans ce PDF. Vérifiez que le format correspond bien à une feuille de programmation.');
+        setPdfError('Aucun match trouvé dans ce PDF. Vérifiez que le format correspond bien à une feuille de pointage.');
       } else {
         importMatches(result, 'pdf');
       }
@@ -883,13 +883,13 @@ export default function ProgrammationImagePage({ hidden = false, tournoi }: { hi
   }
 
   return (
-    <div hidden={hidden}>
+    <div>
       <main className="container mx-auto px-4 py-8 space-y-6">
         {/* Import PDF */}
         <div className="rounded-xl border border-border bg-card p-6 space-y-4">
           <h2 className="text-lg leading-7 font-semibold tracking-tight text-foreground">Import PDF</h2>
           <p className="text-xs text-muted-foreground">
-            Feuille de programmation exportée depuis Ten'Up / FFT.
+            Feuille de pointage exportée depuis Ten'Up / FFT.
           </p>
           <label className="flex items-center gap-3 cursor-pointer">
             <span className="rounded-lg bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground transition hover:opacity-90">

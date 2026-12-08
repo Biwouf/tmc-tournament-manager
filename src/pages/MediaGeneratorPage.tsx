@@ -1,12 +1,12 @@
 import { useSearchParams } from 'react-router-dom';
 import TeamPosterGenerator from '../components/teamMatches/poster/TeamPosterGenerator';
-import ProgrammationImagePage from './ProgrammationImagePage';
+import MediaTournoiSection from '../components/tournois/MediaTournoiSection';
 import PageHeader from '../components/layout/PageHeader';
 
 type MediaType = 'tournoi' | 'equipes' | 'resultats';
 
 const MEDIA_TYPES: { key: MediaType; label: string; description: string }[] = [
-  { key: 'tournoi', label: 'Tournoi', description: 'Programme à venir ou résultats, depuis une feuille Ten’Up.' },
+  { key: 'tournoi', label: 'Tournoi', description: 'Programme à venir ou résultats, depuis la feuille de pointage.' },
   { key: 'equipes', label: 'Matches par équipe', description: 'Affiche des rencontres à venir et sa story vidéo.' },
   { key: 'resultats', label: 'Résultat de rencontre', description: 'Visuel de fin de rencontre : esprit d’équipe ou résultats détaillés.' },
 ];
@@ -41,7 +41,9 @@ export default function MediaGeneratorPage() {
       </div>
 
       {/* Masqué plutôt que démonté : changer de type ne doit pas perdre le PDF importé. */}
-      <ProgrammationImagePage hidden={type !== 'tournoi'} />
+      <div hidden={type !== 'tournoi'}>
+        <MediaTournoiSection />
+      </div>
       {type === 'equipes' && <TeamPosterGenerator mode="affiche" />}
       {type === 'resultats' && <TeamPosterGenerator mode="resultat" />}
     </div>
