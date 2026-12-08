@@ -181,6 +181,34 @@ export interface Actu {
   updated_at: string;
 }
 
+// ─── Interviews d'après-match : correctifs du club (RPC interview_admin_list, migration 2026120822) ───
+export interface AdminInterviewItem {
+  question_id: string;
+  question: string;
+  answer: string;          // texte publié, lu dans l'app
+  player_answer: string;   // texte publié par le joueur
+  edited: boolean;         // corrigé par le club
+}
+
+export type AdminInterviewContext =
+  | { kind: 'rencontre'; rencontre_id: string; equipe: number | null; club_adverse: string | null; competition: string | null; date: string | null }
+  | { kind: 'live'; live_match_id: string; match_date: string | null; event: string | null };
+
+export interface AdminInterview {
+  id: string;
+  player: string;
+  published_at: string;
+  members_only: boolean;   // joueur mineur : visible des membres du club seulement
+  result: 'win' | 'loss' | null;
+  sets: [number | null, number | null][];
+  team: 'j1' | 'j2';
+  opponent: string;
+  context: AdminInterviewContext;
+  edited_at: string | null;
+  edited_by_name: string | null;
+  items: AdminInterviewItem[];
+}
+
 export interface Profile {
   id: string;
   prenom: string;

@@ -450,3 +450,90 @@ test('interview feed: groups by rencontre, minors for members only, public page,
     await db.close();
   }
 });
+
+// Brief BRIEF-INTERVIEWS v4, commit 5 (2026120822) : correctifs du club depuis le BO.
+test('interview admin edits: club admins only, published text changes everywhere, player text kept', async () => {
+  const { db, as, insertMatch, update } = await setup();
+  try {
+    for (const name of ['2026112010_live_interviews', '2026112101_interview_push_channel',
+      '2026120101_interview_my_list', '2026120701_interview_team_context']) await db.exec(await migration(name));
+    const avatars = await migration('2026112530_avatars');
+    const compo = await migration('2026112810_avatars_compo_bo');
+    await db.exec(`ALTER TABLE profile_details ADD COLUMN birth_year smallint,ADD COLUMN avatar_path text;
+      ${between(avatars, 'CREATE FUNCTION public.is_minor', '$$;')}
+      ${between(avatars, 'CREATE FUNCTION public.avatar_readable', '$$;')}
+      ${between(compo, 'CREATE FUNCTION public.initials_tone', 'END $$;')}`);
+    for (const name of ['2026120820_interview_feed', '2026120821_interview_live_lines', '2026120822_interview_admin_edit'])
+      await db.exec(await migration(name));
+    const year = new Date().getFullYear();
+    await db.exec(`INSERT INTO profile_details(user_id,birth_year) VALUES('${id(103)}',${year - 30}),('${id(104)}',${year - 15});
+      UPDATE profiles SET prenom='Alex',nom='Martin' WHERE id='${id(103)}';
+      UPDATE profiles SET prenom='Ada',nom='Admin' WHERE id='${id(101)}';
+      UPDATE profiles SET prenom='Léa',nom='Jeune' WHERE id='${id(104)}';
+      ALTER TABLE actus ADD COLUMN published_at timestamptz, ADD COLUMN created_at timestamptz DEFAULT now();`);
+    const M1 = id(51), M2 = id(52);
+    await insertMatch(M1, ['Alex', 'Martin'], ['Paul', 'Pierre']);
+    await insertMatch(M2, ['Léa', 'Jeune'], ['Zoé', 'Adverse']);
+    for (const m of [M1, M2]) await update(m, `set1_j1=6,set1_j2=4,set2_j1=6,set2_j2=1,winner='j1',status='finished',finished_at=now()`);
+    const questions = JSON.stringify([{ id: 'q1', texte: 'Ton premier set ?' }, { id: 'q2', texte: 'Le tournant ?' }, { id: 'q3', texte: 'Passée ?' }]);
+    const make = async (key, match, member) => {
+      await db.exec(`INSERT INTO live_interviews(id,club_id,live_match_id,member_id,side,status,questions,expires_at)
+        VALUES('${id(key)}','${C1}','${match}','${id(member)}','j1','ready','${questions}',now()+interval '1 day')`);
+      return id(key);
+    };
+    const iAlex = await make(301, M1, 103), iLea = await make(302, M2, 104), draft = await make(303, M1, 104);
+    await as(103, `SELECT interview_answer($1,'[{"question_id":"q1","texte":"J''ai étais focus."},{"question_id":"q2","texte":"Contre Alex Laurns, dur."}]'::jsonb)`, [iAlex]);
+    await as(104, `SELECT interview_answer($1,'[{"question_id":"q1","texte":"Super."}]'::jsonb)`, [iLea]);
+    await db.exec(`UPDATE live_interviews SET published_at=now()-interval '1 day' WHERE id='${iAlex}'`);
+    const publishedAt = (await db.query(`SELECT published_at FROM live_interviews WHERE id='${iAlex}'`)).rows[0].published_at;
+
+    // Liste : admin du club et super-admin ; mineure comprise ; plus récente d'abord ; brouillon absent.
+    const list = (user, ...args) => as(user, 'SELECT interview_admin_list($1,$2,$3,$4) r', [C1, ...[...args, null, null, null].slice(0, 3)]).then((r) => r[0].r);
+    const admin = await list(101);
+    assert.deepEqual(admin.map((x) => [x.id, x.player, x.members_only]), [[iLea, 'Léa Jeune', true], [iAlex, 'Alex Martin', false]]);
+    assert.deepEqual(admin[1].items.map((x) => [x.question_id, x.answer, x.player_answer, x.edited]),
+      [['q1', 'J\'ai étais focus.', 'J\'ai étais focus.', false], ['q2', 'Contre Alex Laurns, dur.', 'Contre Alex Laurns, dur.', false]]);
+    assert.equal(admin[1].edited_at, null);
+    assert.equal((await list(108)).length, 2, 'super-admin');
+    for (const user of [102, 103, 106, null]) await err(list(user), user === null ? /permission denied/ : /Réservé aux administrateurs/);
+    // Curseur.
+    const first = await list(101, null, null, 1);
+    assert.deepEqual(first.map((x) => x.id), [iLea]);
+    assert.deepEqual((await list(101, first[0].published_at, first[0].id, 1)).map((x) => x.id), [iAlex]);
+
+    // Correction : refusée hors admin, texte vide ou trop long, question passée, interview non publiée.
+    const fix = (user, key, q, text) => as(user, 'SELECT interview_admin_update_answer($1,$2,$3) r', [key, q, text]).then((r) => r[0].r);
+    for (const user of [102, 103, 106]) await err(fix(user, iAlex, 'q1', 'x'), /Seuls les administrateurs/);
+    await err(fix(null, iAlex, 'q1', 'x'), /permission denied/);
+    await err(fix(101, iAlex, 'q1', '   '), /ne peut pas être vide/);
+    await err(fix(101, iAlex, 'q1', 'x'.repeat(1001)), /1 000 caractères/);
+    await err(fix(101, iAlex, 'q3', 'x'), /Réponse introuvable/);
+    await err(fix(101, draft, 'q1', 'x'), /Interview introuvable/);
+
+    const fixed = await fix(101, iAlex, 'q1', '  J\'ai été focus.  ');
+    assert.deepEqual(fixed.items.map((x) => [x.answer, x.player_answer, x.edited]),
+      [['J\'ai été focus.', 'J\'ai étais focus.', true], ['Contre Alex Laurns, dur.', 'Contre Alex Laurns, dur.', false]]);
+    assert.equal(fixed.edited_by_name, 'Ada Admin');
+    assert.ok(fixed.edited_at);
+    const row = (await db.query(`SELECT published_at,answers->0->>'texte' player,status FROM live_interviews WHERE id='${iAlex}'`)).rows[0];
+    assert.deepEqual([row.published_at.getTime(), row.player, row.status], [publishedAt.getTime(), 'J\'ai étais focus.', 'published'],
+      'published_at and player text untouched');
+    // Le texte corrigé est celui de la page, du fil et de la zone mixte.
+    assert.equal((await as(null, 'SELECT interview_public_get($1) r', [iAlex]))[0].r.items[0].answer, 'J\'ai été focus.');
+    assert.equal((await as(null, 'SELECT live_match_interviews($1,$2) r', [M1, C1]))[0].r[0].items[0].answer, 'J\'ai été focus.');
+    const feedLine = (await as(null, 'SELECT club_feed($1) r', [C1]))[0].r.items.find((x) => x.key === `g:${M1}`).players[0];
+    assert.equal(feedLine.quote, 'Contre Alex Laurns, dur.');
+    // Même texte : rien ne change, pas de nouvelle trace. Super-admin : accepté.
+    const before = (await db.query(`SELECT answers_edited_at t FROM live_interviews WHERE id='${iAlex}'`)).rows[0].t;
+    await fix(108, iAlex, 'q1', 'J\'ai été focus.');
+    assert.equal((await db.query(`SELECT answers_edited_at t FROM live_interviews WHERE id='${iAlex}'`)).rows[0].t.getTime(), before.getTime());
+    const bySuper = await fix(108, iAlex, 'q2', 'Contre Alex Laurens, dur.');
+    assert.equal(bySuper.items[1].answer, 'Contre Alex Laurens, dur.');
+    // Interview retirée : plus de correction.
+    await as(101, 'SELECT interview_delete($1)', [iAlex]);
+    await err(fix(101, iAlex, 'q1', 'x'), /Interview introuvable/);
+    assert.deepEqual((await list(101)).map((x) => x.id), [iLea]);
+  } finally {
+    await db.close();
+  }
+});
