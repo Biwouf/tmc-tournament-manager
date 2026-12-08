@@ -415,6 +415,8 @@ export interface TeamRencontre {
   adverse_tenup_club_id?: string | null;
   /** Jointure `opponent_club:tenup_clubs(logo_path)` : chemin du logo dans `content-images`. */
   opponent_club?: { logo_path: string | null } | null;
+  /** Rencontre confirmée (tous les résultats validés, ou double sans enjeu non joué). */
+  confirmed_at?: string | null;
   created_at: string;
   updated_at: string;
 }

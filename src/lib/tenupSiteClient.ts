@@ -57,3 +57,17 @@ export async function consumeTenupSite(client: Client, clubId: string): Promise<
   const { error } = await client.rpc('club_tenup_site_consume', { p_club: clubId });
   if (error) throw new Error(error.message);
 }
+
+/** Équipes de la saison active (sinon la plus récente), pour les chiffres clés ; 0 sur erreur ou sans saison. */
+export async function countSeasonTeams(client: Client, clubId: string): Promise<number> {
+  const { data: saisons, error } = await client.from('team_saisons').select('id, actif').eq('club_id', clubId).order('created_at', { ascending: false });
+  const rows = (saisons ?? []) as { id: string; actif: boolean }[];
+  const saison = rows.find((s) => s.actif) ?? rows[0];
+  if (error || !saison) return 0;
+  const { data: comps, error: compError } = await client.from('team_competitions').select('id').eq('club_id', clubId).eq('saison_id', saison.id);
+  if (compError || !comps?.length) return 0;
+  const ids = new Set((comps as { id: string }[]).map((c) => c.id));
+  const { data: teams, error: teamError } = await client.from('team_equipes').select('competition_id').eq('club_id', clubId);
+  if (teamError) return 0;
+  return ((teams ?? []) as { competition_id: string }[]).filter((t) => ids.has(t.competition_id)).length;
+}

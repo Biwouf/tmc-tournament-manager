@@ -650,8 +650,9 @@ affiches » ne l'active pas.
 ### Modèles de la story (VT1, 02/12/2026)
 
 Sélecteur « Modèle de la vidéo » au-dessus du lecteur, une vignette par modèle (l'image `posterTime`
-dessinée avec les rencontres du club) : **Classique** (la story ci-dessus, seul modèle avec la
-compo), **Affiche matchday**, **Court en caméra**, **Broadcast TV**. Les trois derniers sont en statut
+dessinée avec les rencontres du club) : **Classique** (la story ci-dessus), **Affiche matchday**,
+**Court en caméra**, **Broadcast TV**. Les quatre savent montrer la compo (voir « Compo dans les trois
+modèles » plus bas). Les trois derniers sont en statut
 `preview` : visibles du seul super-admin tant qu'ils n'ont pas été validés en production (Safari
 compris). Le choix d'un admin devient le défaut du club (`config.videos.defaults.rencontres`) ; cf.
 `VIDEO_TEMPLATES.md`. Mêmes données (`TeamMatch[]`, palette, textes, logos, partenaires), même export
@@ -663,7 +664,7 @@ effets communs `_kit/fx.ts`. Direction artistique validée le 28/11/2026 : ne pa
 - Noms jamais tronqués : `fitText` cherche la plus grande taille sur 1 à 3 lignes équilibrées.
 - Rien d'essentiel au-dessus de 220 px ni sous 1540 px (interfaces Instagram / TikTok).
 - Rythme varié (premier et dernier écrans plus longs), ressorts et courbes expo, traînées de mouvement.
-- Durées pour 4 rencontres un même jour : affiche 17 s, court 19,9 s, broadcast 19 s.
+- Durées pour 4 rencontres un même jour, sans la compo : affiche 17 s, court 19,9 s, broadcast 19 s.
 - Polices ajoutées au jeu embarqué (`_kit/fonts.ts`) : Big Shoulders Display 800/900, Instrument Sans
   600/700, IBM Plex Mono 500/700.
 - Broadcast TV : pastille d'angle « PROGRAMME · DIM 29 NOV », un face-à-face par rencontre (club à
@@ -677,6 +678,36 @@ effets communs `_kit/fx.ts`. Direction artistique validée le 28/11/2026 : ne pa
   pastille dans le récap). Sans logo, ou si le chargement échoue, composition typographique : nom du
   club adverse en grand, auto-ajusté sur 1 à 3 lignes, ligne secondaire (ville / numéro d'équipe) ; en
   Broadcast, nom répété en contour dégradé en écho. Jamais d'initiales pour l'adversaire.
+
+
+#### Compo dans les trois modèles (03/12/2026)
+
+Même interrupteur et mêmes données que Classique : `BuildOptions.compo` (bascule « Avec / Sans la
+compo » de `RencontresAnimationSection`, `true` par défaut) et `TeamMatch.compo` chargée par
+`useRencontresVideo` (`fetchLineup` → `team_compo_get`, tri `sortByRanking`). `template.compo` passe à
+`true` pour Affiche, Court et Broadcast. Sans l'option, les timelines sont **inchangées**.
+
+- Un **écran de compo par rencontre**, juste après son face-à-face (qui est raccourci d'environ 0,4 s) ;
+  compo pas encore saisie : écran bref « Compo à venir » (places vides en pointillés), jamais d'écran vide.
+- **Affiche** : titre « LA COMPO » qui claque, une rangée papier en biseau par joueur (portrait carré, nom
+  géant auto-ajusté, prénom, classement en pastille d'accent), coupes sur le tempo de 0,5 s (écran de
+  compo : 2,5 s ; « à venir » : 1,5 s). **Court** : la balle roule vers un second spot et y fait atterrir
+  une carte de compo (portraits ronds en grille 1 × 3, 2 × 2 ou 2 × 3, anneau d'accent ; 2,7 s ; « à
+  venir » 1,9 s). **Broadcast** : panneau de verre « composition d'équipe », une ligne par joueur
+  (n°, portrait, nom, classement tabulaire), 2,7 s ; « à venir » 1,8 s.
+- 2 à 6 joueurs (au-delà, tailles réduites jusqu'à 9) ; nom très long sur une ligne auto-ajustée ;
+  invité sans nom : son prénom en grand ; capitaine : pastille « CAPITAINE » à côté du prénom, jamais sur
+  le visage. Calcul des positions dans `_kit/lineup.ts` (`lineupRows`, `lineupGrid`), testé.
+- **Photos** : `TeamMatch.compo[].photoUrl` (URL décodée par `useVideoExport` dans `assets.images`) ; sans photo, monogramme (initiales), jamais de silhouette inventée. Alimentation : `useCompos` (voir « photos des joueurs » ci-dessus).
+- Durées pour 4 rencontres un même jour avec compos de 6, 4 et 3 joueurs et une compo à venir : affiche
+  26 s, court 28,5 s, broadcast 27,5 s ; plus de rencontres : découpe en stories de 30 s comme avant.
+
+**Classique, travelling lent.** Chaque photo de carte de compo fait un Ken Burns : poussée douce de 9 % et dérive
+vers un coin, courbe sinus, `kenBurnsRect` de `_kit/lineup.ts`, fonction pure de `T`, calée sur le
+`photoCrop` de `shared/resultPoster.ts`. Cadrage de base de la carte : celui du correctif du 05/12
+(ancré vers le haut, un quart du surplus coupé au-dessus), traduit en `{ x, y, zoom }` ; les visages du
+récap restent fixes (`drawCover`). Ailleurs, le cadrage par défaut est `FACE_CROP` `{ x: 50, y: 42, zoom: 1 }` ; le rectangle source reste dans le cadrage de base, donc dans l'image,
+sans bord noir. Durée de la timeline inchangée ; sans photo, rendu identique à avant.
 
 ### Logo du club adverse (données, 02/12/2026)
 

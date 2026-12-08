@@ -242,14 +242,15 @@ export type SignupPhoto = { src: string; kind: 'own' | 'tenup' | 'gallery'; gall
 
 /**
  * Photo du bandeau de la branche Ten'Up (brief ONBOARDING_IMAGES_DEFAUT) : celle déposée par le club,
- * sinon celle choisie dans la galerie, sinon le bandeau Ten'Up, sinon une photo de la galerie choisie
- * d'office (toujours la même pour ce club). Jamais vide.
+ * sinon le bandeau Ten'Up, sinon celle choisie dans la galerie, sinon une photo de la galerie choisie
+ * d'office (toujours la même pour ce club). Jamais vide. La galerie ne sert qu'aux clubs sans photo
+ * Ten'Up (07/12/2026) : un `galleryPhoto` resté dans un ancien brouillon est ignoré s'il y a un bandeau.
  */
 export function signupPhoto(draft: Pick<SignupDraft, 'photo' | 'galleryPhoto'>, tenup: LookupResult): SignupPhoto {
   if (draft.photo) return { src: draft.photo, kind: 'own', gallery: null };
+  if (tenup.banner_url) return { src: tenup.banner_url, kind: 'tenup', gallery: null };
   const picked = defaultPhotoById(draft.galleryPhoto);
   if (picked) return { src: picked.src, kind: 'gallery', gallery: picked };
-  if (tenup.banner_url) return { src: tenup.banner_url, kind: 'tenup', gallery: null };
   const auto = defaultPhotoFor(tenup.tenup_club_id, tenup.sports);
   return { src: auto.src, kind: 'gallery', gallery: auto };
 }

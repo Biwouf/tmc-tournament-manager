@@ -1009,6 +1009,25 @@ dès qu'elle est prête, sans rien afficher. Décisions de Maxime du 02/12/2026 
   composant : application au montage, club ancien ou `manager` sans aucun appel, lecture lancée depuis
   les premiers pas attendue puis appliquée). Aucune migration, aucune Edge Function.
 
+### 13.7 Chiffres clés préremplis (brief `CHIFFRES_CLES_TENUP.md`, 08/12/2026)
+
+`buildReview` propose aussi la bande « chiffres clés » de l'accueil (`home.stats`), donc appliquée
+d'office (§13.6) et proposée cochée dans la relecture manuelle (lignes « Chiffre clé », carte Accueil).
+
+- **Calcul** (`tenupStats(courts, teams)`, `lib/tenupSiteImport.ts`), dans cet ordre : courts de
+  tennis (total), courts couverts, équipes en championnat, puis un chiffre par autre sport
+  (« 2 terrains de padel ») ; chacun seulement s'il est > 0, **4 au plus**, et **rien sous 2** (une
+  bande à un seul chiffre fait vide). Singulier / pluriel gérés. Moissac : 5 courts de tennis ·
+  2 courts couverts · 2 équipes en championnat · 2 terrains de padel.
+- **Équipes** : `countSeasonTeams` (`lib/tenupSiteClient.ts`) compte les `team_equipes` des
+  compétitions de la saison active (sinon la plus récente) ; erreur ou aucune saison → 0, pas de
+  chiffre d'équipes. Lu par `applyTenupSiteAuto` et à l'ouverture de la relecture (`TenupSiteImport`).
+- **Jamais mêlés** : rien n'est proposé si le club a déjà un chiffre clé.
+- **Limites** : un import d'équipes fait **après** l'application d'office ne met pas le chiffre à
+  jour ; le nombre de licenciés n'est pas lu (Ten'Up le publie-t-il ? à vérifier).
+- **Tests** : `tests/tenup-site-auto.test.mjs` (ordre, plafond, seuil, saison active, bande déjà
+  remplie). Aucune migration, aucune Edge Function.
+
 ## 14. Onboarding « Ten'Up d'abord » (brief `SAAS_11_onboarding_tenup`)
 
 Livré par PR, dans l'ordre P0 → P1-back / P1-front → P2 (P3 reporté). Les décisions de Maxime
@@ -1541,17 +1560,27 @@ et un aperçu vides. Branche Ten'Up seulement ; la branche manuelle et les clubs
 
 - **Galerie** (`lib/defaultHeroPhotos.ts`, fichiers dans `public/default-photos/`, servis tels quels) :
   10 photos, 6 tennis et 4 padel, chacune avec sa vignette `-vignette` (480 px). Bandeau de l'écran 02 et
-  de l'aperçu (`signupPhoto`) : photo déposée > photo choisie dans la galerie (`draft.galleryPhoto`) >
-  bandeau Ten'Up > photo de la galerie choisie d'office (`defaultPhotoFor` : hachage de l'identifiant
-  Ten'Up, dans le sport du club — premier sport Ten'Up reconnu, sinon tennis). Mention « Photo
-  d'illustration » sur le bandeau. « Choisir une photo dans la galerie » ouvre la grille (boutons radio,
-  flèches, sport du club d'abord). Déposer une photo efface le choix de galerie.
+  de l'aperçu (`signupPhoto`) : photo déposée > bandeau Ten'Up > photo choisie dans la galerie
+  (`draft.galleryPhoto`) > photo de la galerie choisie d'office (`defaultPhotoFor` : hachage de
+  l'identifiant Ten'Up, dans le sport du club — premier sport Ten'Up reconnu, sinon tennis ; au hasard
+  d'un club à l'autre mais stable au rechargement). Mention « Photo d'illustration » sur le bandeau.
+  Déposer une photo efface le choix de galerie.
+- **Galerie réservée aux clubs sans photo Ten'Up** (07/12/2026, `fix/galerie-ecran02`) : si `banner_url`
+  existe (repli `installation_image` compris), ni message, ni bouton, ni grille — seul « Changer la
+  photo » (fichier) reste ; un `galleryPhoto` resté dans un ancien brouillon est ignoré (carte, aperçu
+  et envoi suivent le bandeau Ten'Up). Sans `banner_url`, sous la carte : « Ten’Up n’a pas de photo de
+  votre club : nous en avons choisi une d’illustration. » (« … vous avez choisi une photo
+  d’illustration. » après un choix) et « Choisir une autre photo dans la galerie » (`aria-expanded`,
+  `aria-controls`, `aria-describedby` vers le message), qui ouvre la grille (boutons radio, flèches,
+  sport du club d'abord). Après une photo déposée, le bouton redevient « Choisir une photo dans la
+  galerie », sans message.
 - **Logo dessiné** (`lib/generatedLogo.ts`) : sans logo déposé ni logo Ten'Up affichable (absent ou
   `monogram`), disque `--brand-fill` et initiales `--brand-foreground` (`brandTokens`, ≥ 4,5:1 même
   sur `#e8c547`), 512 px, initiales de `clubInitials` (celles de la carte). Il suit le nom et la couleur.
 - **Envoi** : le navigateur relit la photo de la galerie et l'envoie en `photo_illustration`, le logo
   dessiné en `logo_generated` (PNG). `club-signup` ignore chacun si `photo` ou `logo` est là ; la photo
-  de galerie compte comme une photo envoyée (elle l'emporte sur le bandeau Ten'Up, jamais copié) ; le
+  de galerie compte comme une photo envoyée (côté serveur, elle l'emporterait sur le bandeau Ten'Up ;
+  le tunnel n'en envoie plus quand ce bandeau existe) ; le
   logo dessiné n'est posé que si aucun autre logo n'en sort (copie Ten'Up, retouché, monogramme →
   dessiné et original gardé), sinon il est supprimé du stockage.
 - **Reconnaissance par le nom de fichier** (`shared/defaultImages.mjs`) : `<ts>-hero-illustration.<ext>`

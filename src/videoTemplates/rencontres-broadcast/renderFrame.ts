@@ -9,6 +9,7 @@ import { COURTS, drawContain, font, measure, type Ctx2D, type FrameAssets } from
 import type { RencontresTexts } from '../types';
 import { HOUSE, PLANE, crest, drawFit, ease, filmGrain, fitText, icon, lerp, logoPlate, makeCanvas, prog, stagePill, text } from '../_kit/fx';
 import { GOLD, SAFE_TOP, clock, dateHeadline, opponentLogo, shortDate } from '../_kit/rencontres';
+import { drawPlayerPhoto, lineupRows, playerBig, playerPhoto, playerSmall } from '../_kit/lineup';
 import { WIPE, type BroadcastScreen, type BroadcastSeg, type BroadcastTimeline } from './timeline';
 
 type Ctx = { tl: BroadcastTimeline; T: number; pal: AnimPalette; texts: RencontresTexts; assets: FrameAssets };
@@ -431,6 +432,149 @@ function matchScene(g: Ctx2D, sc: BroadcastScreen, c: Ctx, u: number) {
   g.restore();
 }
 
+/* ---------- Compo : panneau de verre « composition d'équipe », une ligne par joueur ---------- */
+const pad2 = (n: number) => String(n).padStart(2, '0');
+function lineupScene(g: Ctx2D, sc: BroadcastScreen, c: Ctx, u: number) {
+  const { tl, pal, assets, T } = c, m = sc.m, ps = m.players ?? [];
+  g.save();
+  const push = 1 + 0.012 * u;
+  g.translate(540, 900);
+  g.scale(push, push);
+  g.translate(-540, -900);
+
+  // En-tête : n° de rencontre, « COMPO », équipe et adversaire
+  const hp = prog(u, 0.05, 0.5, linexpo), hy = 372, hh = 70;
+  mask(g, 48, hy - 4, 984, hh + 8, hp, 'l', () => {
+    g.fillStyle = pal.red;
+    g.fillRect(48, hy, 8, hh);
+    text(g, pad2(sc.i + 1), 76, hy + 6, 50, 700, PLEX_MONO, WHITE, 'left');
+    text(g, `/${pad2(tl.n)}`, 76 + 62, hy + 24, 28, 500, PLEX_MONO, DIM, 'left');
+    const cx = 228, tag = 'COMPO';
+    g.font = font(700, 30, INSTRUMENT);
+    const cw = measure(g, tag, 3) + 40;
+    g.fillStyle = 'rgba(255,255,255,0.14)';
+    g.fillRect(cx, hy + 6, cw, hh - 12);
+    g.fillStyle = pal.red;
+    g.fillRect(cx, hy + 6, 4, hh - 12);
+    text(g, tag, cx + 22, hy + (hh - 30) / 2, 30, 700, INSTRUMENT, WHITE, 'left', 3);
+    const rx = cx + cw + 28, rw = 1032 - rx;
+    const fr = fitText(g, `${m.team} · VS ${m.opp.name}`.toUpperCase(), { maxW: rw, maxH: hh - 6, max: 28, weight: 600, family: INSTRUMENT, lh: 1.1, maxLines: 2, ls: 0.04 });
+    drawFit(g, fr, { x: rx, w: rw, top: hy + (hh - fr.lines.length * fr.size * 1.1) / 2, weight: 600, family: INSTRUMENT, color: DIM, lh: 1.1, align: 'right', ls: 0.04 });
+  });
+
+  const px = 48, py = 470, pw = 984, pp = prog(u, 0.08, 0.55, linexpo);
+  const heading = (right: string) => {
+    text(g, 'COMPOSITION D’ÉQUIPE', px + 28, py + 30, 22, 500, PLEX_MONO, DIM, 'left', 6);
+    if (right) text(g, right, px + pw - 28, py + 30, 22, 500, PLEX_MONO, DIM, 'right', 6);
+  };
+  if (!ps.length) {
+    // Compo pas encore saisie : trois lignes fantômes dans le panneau, balayées par un reflet
+    const ph = 690;
+    mask(g, px - 4, py - 4, pw + 8, ph + 8, pp, 'l', () => {
+      glass(g, c, px, py, pw, ph, { accent: pal.red });
+      heading('');
+      lineupRows(3, { x: px + 24, y: py + 90, w: pw - 48, h: 3 * 112 + 2 * 14 }, { gap: 14, maxH: 112 }).forEach((r, i) => {
+        g.fillStyle = 'rgba(255,255,255,0.04)';
+        g.fillRect(r.x, r.y, r.w, r.h);
+        g.strokeStyle = 'rgba(255,255,255,0.14)';
+        g.lineWidth = 1.5;
+        g.setLineDash([10, 8]);
+        g.strokeRect(r.x + 0.75, r.y + 0.75, r.w - 1.5, r.h - 1.5);
+        g.setLineDash([]);
+        g.fillStyle = 'rgba(255,255,255,0.08)';
+        g.fillRect(r.x + 24, r.y + (r.h - 72) / 2, 72, 72);
+        g.fillStyle = 'rgba(255,255,255,0.10)';
+        g.fillRect(r.x + 124, r.y + r.h / 2 - 22, 300 - i * 50, 14);
+        g.fillRect(r.x + 124, r.y + r.h / 2 + 8, 170 - i * 20, 10);
+      });
+      const fl = fitText(g, 'COMPO À VENIR', { maxW: pw - 80, maxH: 130, max: 130, weight: 900, family: BIG_SHOULDERS, maxLines: 1 });
+      const lp = prog(u, 0.4, 0.55, ease.expoOut);
+      g.save();
+      g.globalAlpha *= lp;
+      drawFit(g, fl, { x: px + 40, w: pw - 80, top: py + 90 + 3 * 112 + 28 + 36 + (1 - lp) * 30, weight: 900, family: BIG_SHOULDERS, color: WHITE, align: 'center' });
+      g.restore();
+    });
+    glintOn(g, prog(u, 0.7, 0.9), px, py, pw, ph);
+    g.restore();
+    return;
+  }
+
+  const gap = 12, rh = Math.min(ps.length <= 3 ? 210 : ps.length === 4 ? 190 : 170, (900 - gap * (ps.length - 1)) / ps.length), areaH = ps.length * rh + (ps.length - 1) * gap, ph = 80 + areaH + 28;
+  mask(g, px - 4, py - 4, pw + 8, ph + 8, pp, 'l', () => {
+    glass(g, c, px, py, pw, ph, { accent: pal.red });
+    heading(`${pad2(ps.length)} JOUEUR${ps.length > 1 ? 'S' : ''}`);
+  });
+  const rows = lineupRows(ps.length, { x: px + 24, y: py + 80, w: pw - 48, h: areaH }, { gap, maxH: rh });
+  ps.forEach((p, i) => {
+    const r = rows[i], rp = prog(u, 0.22 + i * 0.09, 0.5, linexpo);
+    mask(g, r.x - 2, r.y - 2, r.w + 4, r.h + 4, rp, 'l', () => {
+      g.fillStyle = 'rgba(255,255,255,0.055)';
+      g.fillRect(r.x, r.y, r.w, r.h);
+      g.fillStyle = p.captain ? pal.red : 'rgba(255,255,255,0.28)';
+      g.fillRect(r.x, r.y, 6, r.h);
+      text(g, pad2(i + 1), r.x + 30, r.y + (r.h - 28) / 2, 28, 500, PLEX_MONO, DIM, 'left');
+      // Portrait carré : photo en travelling lent, ou monogramme sur aplat de verre
+      const sz = r.h - 20, ix = r.x + 92, iy = r.y + 10;
+      g.save();
+      g.beginPath();
+      g.rect(ix, iy, sz, sz);
+      g.clip();
+      const img = playerPhoto(p, assets.images);
+      if (img) drawPlayerPhoto(g, img, ix, iy, sz, sz, T, sc.s, sc.e - sc.s, { index: i });
+      else {
+        const mg = g.createLinearGradient(ix, iy, ix + sz, iy + sz);
+        mg.addColorStop(0, 'rgba(255,255,255,0.16)');
+        mg.addColorStop(1, 'rgba(255,255,255,0.05)');
+        g.fillStyle = mg;
+        g.fillRect(ix, iy, sz, sz);
+        text(g, p.initials, ix + sz / 2, iy + sz * 0.2, sz * 0.46, 900, BIG_SHOULDERS, WHITE, 'center', sz * 0.01);
+        g.fillStyle = pal.red;
+        g.fillRect(ix, iy + sz - 5, sz, 5);
+      }
+      g.restore();
+      g.strokeStyle = 'rgba(255,255,255,0.25)';
+      g.lineWidth = 1.5;
+      g.strokeRect(ix + 0.75, iy + 0.75, sz - 1.5, sz - 1.5);
+      // Classement à droite, chiffres tabulaires
+      const rkW = p.rank ? 200 : 0;
+      if (p.rank) {
+        const rx = r.x + r.w - 28;
+        text(g, 'CLASSEMENT', rx, r.y + r.h / 2 - 50, 16, 500, PLEX_MONO, DIM, 'right', 4);
+        text(g, p.rank, rx, r.y + r.h / 2 - 26, Math.min(60, r.h * 0.4), 700, PLEX_MONO, WHITE, 'right');
+      }
+      // Nom en grand (auto-ajusté), prénom et capitaine dessous
+      const x0 = ix + sz + 26, nameW = r.x + r.w - 28 - rkW - 16 - x0;
+      const small = playerSmall(p).toUpperCase(), ss = Math.min(26, Math.max(20, r.h * 0.17));
+      const fn = fitText(g, playerBig(p), { maxW: nameW, maxH: r.h * 0.52, max: r.h * 0.52, weight: 900, family: BIG_SHOULDERS, lh: LH, maxLines: 1, ls: 0.01 });
+      const hasSub = !!small || p.captain, total = fn.size * LH + (hasSub ? ss + 10 : 0), top = r.y + (r.h - total) / 2;
+      drawFit(g, fn, { x: x0, w: nameW, top, weight: 900, family: BIG_SHOULDERS, color: WHITE, lh: LH, ls: 0.01 });
+      if (hasSub) {
+        const sy = top + fn.size * LH + 10;
+        let sx = x0;
+        if (small) {
+          const fs = fitText(g, small, { maxW: Math.max(60, nameW - (p.captain ? 190 : 0)), maxH: ss + 4, max: ss, weight: 600, family: INSTRUMENT, maxLines: 1, ls: 0.1 });
+          drawFit(g, fs, { x: sx, w: fs.widths[0] ?? 0, top: sy, weight: 600, family: INSTRUMENT, color: DIM, ls: 0.1 });
+          sx += (fs.widths[0] ?? 0) + 18;
+        }
+        if (p.captain) {
+          g.font = font(500, 17, PLEX_MONO);
+          const cw = measure(g, 'CAPITAINE', 3) + 24;
+          g.strokeStyle = pal.red;
+          g.lineWidth = 2;
+          g.strokeRect(sx + 1, sy, cw - 2, ss + 2);
+          text(g, 'CAPITAINE', sx + 12, sy + (ss + 2 - 17) / 2, 17, 500, PLEX_MONO, WHITE, 'left', 3);
+        }
+      }
+      if (i < ps.length - 1) {
+        g.fillStyle = 'rgba(255,255,255,0.08)';
+        g.fillRect(r.x, r.y + r.h + gap / 2 - 0.5, r.w, 1);
+      }
+    });
+  });
+  glintOn(g, prog(u, 0.7, 0.9), px, py, pw, ph);
+  g.restore();
+}
+
 /* ---------- Récap : grille horaire ---------- */
 function recapScene(g: Ctx2D, c: Ctx, u: number) {
   const { tl, pal } = c, d = dateHeadline(tl.days);
@@ -617,6 +761,7 @@ export function renderBroadcastFrame(g: Ctx2D, tl: BroadcastTimeline, T: number,
   const draw = (s: BroadcastSeg, u: number) => {
     if (s.kind === 'intro') intro(g, c, u);
     else if (s.kind === 'match') matchScene(g, s.screen!, c, u);
+    else if (s.kind === 'lineup') lineupScene(g, s.screen!, c, u);
     else if (s.kind === 'recap') recapScene(g, c, u);
     else outroScene(g, c, u);
   };

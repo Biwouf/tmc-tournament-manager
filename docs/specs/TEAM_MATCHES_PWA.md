@@ -70,6 +70,11 @@ rencontre, et plus match par match.
   0–0 hors WO n'est plus présenté comme un nul dans « Passés ».
 - Rencontre : quand toutes les places ont un résultat, un message invite à vérifier et le
   bouton « Vérifier et confirmer la rencontre » passe en bouton principal.
+- Double sans enjeu (07/12/2026) : si tous les simples sont validés et que l'écart acquis
+  dépasse strictement les points des doubles manquants (ex. 3-0 en 3S1D ou 3S1D2), la rencontre
+  se confirme sans ces doubles (`rencontreComplete`, même règle que `team_rencontre_complete`
+  en base). Le compteur devient « 3/3 résultats validés » et le message précise que le double,
+  sans enjeu, n'est pas à jouer. Un double créé mais sans résultat bloque toujours.
 
 - Saisie directe du résultat (`TeamResultSheet`) : le focus passe au champ suivant dès
   qu'un score est complet (set 1 club → adversaire → set 2 → 3e set s'il apparaît, sinon
