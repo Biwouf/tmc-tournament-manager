@@ -19,6 +19,8 @@ export type RencontresVideoInput = {
   /** Logos déjà tirés pour l'affiche ; vide si les partenaires y sont masqués. */
   partnerLogos: string[];
   color: string;
+  /** Secondaire du club (`brand.color_secondary`, à défaut `brand.color_accent`). */
+  secondary?: string;
   logo: string;
   logoInverse: string;
   clubName: string;
@@ -72,7 +74,7 @@ function useCompos(matches: TeamMatch[], enabled: boolean) {
   return { matches: withCompo, ready };
 }
 
-export function useRencontresVideo({ matches: rawMatches, partnerLogos, color, logo, logoInverse, clubName, homeName, compo: compoWanted = false, templateId }: RencontresVideoInput) {
+export function useRencontresVideo({ matches: rawMatches, partnerLogos, color, secondary, logo, logoInverse, clubName, homeName, compo: compoWanted = false, templateId }: RencontresVideoInput) {
   const template = getTemplate('rencontres', templateId);
   const compo = compoWanted && template.compo;
   const { matches, ready: compoReady } = useCompos(rawMatches, compo);
@@ -85,7 +87,7 @@ export function useRencontresVideo({ matches: rawMatches, partnerLogos, color, l
   // de la compo (vides sans l'option `compo`).
   const images = useMemo(() => [...opponentLogoUrls(rawMatches), ...playerPhotoUrls(matches)], [rawMatches, matches]);
   const video = useVideoExport({
-    template, input, texts, partnerLogos, color, logo, logoInverse, images,
+    template, input, texts, partnerLogos, color, secondary, logo, logoInverse, images,
     options: { format: 'story', compo, partners: partnerLogos.length },
   });
 

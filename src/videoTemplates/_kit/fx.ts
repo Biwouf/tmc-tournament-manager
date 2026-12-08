@@ -187,32 +187,11 @@ export function crest(g: Ctx2D, assets: FrameAssets, kicker: string, pal: AnimPa
   if (assets.logo) return drawContain(g, assets.logo, x + size * 0.13, y + size * 0.13, size * 0.74, size * 0.74);
   g.beginPath();
   g.arc(x + size / 2, y + size / 2, size * 0.42, 0, Math.PI * 2);
-  g.strokeStyle = pal.red;
+  g.strokeStyle = pal.primaryInk;
   g.lineWidth = Math.max(2, size * 0.03);
   g.stroke();
   const initials = kicker.split(/\s+/).filter(Boolean).slice(0, 3).map((w) => w[0]).join('');
-  text(g, initials, x + size / 2, y + size * 0.3, size * 0.4, 800, family, pal.red, 'center');
-}
-
-/** Partenaires : une rangée de logos dans des pastilles blanches, révélés de gauche à droite. */
-export function partnerStrip(g: Ctx2D, logos: ImageBitmap[], x: number, y: number, w: number, h: number, reveal: number, radius = 18) {
-  if (!logos.length || reveal <= 0) return;
-  const rows = logos.length > 5 ? 2 : 1, perRow = Math.ceil(logos.length / rows), gap = 12;
-  const cw = (w - gap * (perRow - 1)) / perRow, ch = (h - gap * (rows - 1)) / rows;
-  logos.forEach((img, i) => {
-    const r = Math.floor(i / perRow), c = i % perRow;
-    const p = ease.expoOut(clamp(reveal * (perRow + 2) - c - r * 0.5, 0, 1));
-    if (p <= 0) return;
-    const cx = x + c * (cw + gap), cy = y + r * (ch + gap) + (1 - p) * 30;
-    g.save();
-    g.globalAlpha *= p;
-    g.beginPath();
-    g.roundRect(cx, cy, cw, ch, radius);
-    g.fillStyle = '#fff';
-    g.fill();
-    drawContain(g, img, cx + 10, cy + 8, cw - 20, ch - 16);
-    g.restore();
-  });
+  text(g, initials, x + size / 2, y + size * 0.3, size * 0.4, 800, family, pal.primaryInk, 'center');
 }
 
 /* ---------- Icônes (jamais d'emoji : rendu identique partout, worker compris) ---------- */

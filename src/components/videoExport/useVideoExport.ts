@@ -21,6 +21,8 @@ export type VideoExportInput<D extends VideoDomain> = {
   /** Logos déjà tirés pour l'affiche ; vide si les partenaires y sont masqués. */
   partnerLogos: string[];
   color: string;
+  /** Secondaire du club (`brand.color_secondary`, à défaut `brand.color_accent`). */
+  secondary?: string;
   logo: string;
   logoInverse: string;
   /** Images propres au sujet (logos adverses, photos des joueurs), décodées une fois par URL dans
@@ -28,7 +30,7 @@ export type VideoExportInput<D extends VideoDomain> = {
   images?: string[];
 };
 
-export function useVideoExport<D extends VideoDomain>({ template, input, options, texts, partnerLogos, color, logo, logoInverse, images = [] }: VideoExportInput<D>) {
+export function useVideoExport<D extends VideoDomain>({ template, input, options, texts, partnerLogos, color, secondary = '', logo, logoInverse, images = [] }: VideoExportInput<D>) {
   const [assets, setAssets] = useState<FrameAssets | null>(null);
   // Images pour lesquelles `assets` a été décodé : on n'exporte pas avec celles d'avant (photos de
   // la compo arrivées après les logos).
@@ -47,7 +49,7 @@ export function useVideoExport<D extends VideoDomain>({ template, input, options
     () => (format === 'story' ? template.buildStoryParts(input, STORY_MAX_SECONDS, { format, compo, partners }) : []),
     [template, input, format, compo, partners],
   );
-  const palette = useMemo(() => animationPalette(color), [color]);
+  const palette = useMemo(() => animationPalette(color, secondary), [color, secondary]);
 
   // Vignettes du sélecteur : chaque modèle du sujet, mêmes données et mêmes réglages (format et
   // compo ramenés à ce que le modèle propose), figé sur son `posterTime`.
@@ -94,7 +96,7 @@ export function useVideoExport<D extends VideoDomain>({ template, input, options
   function encode(timeline: BaseTimeline, frameTexts: VideoTexts[D] = texts, bitrate?: number): Promise<Blob> {
     setProgress({ frame: 0, frames: Math.round(timeline.total * 30) });
     return exportMp4(
-      { templateId: template.id, tl: timeline, color: palette.red, texts: frameTexts, assets: assets!, bitrate },
+      { templateId: template.id, tl: timeline, color: palette.red, secondary, texts: frameTexts, assets: assets!, bitrate },
       (frame, frames) => setProgress({ frame, frames }),
       () => cancelRef.current,
     ).finally(() => setProgress(null));

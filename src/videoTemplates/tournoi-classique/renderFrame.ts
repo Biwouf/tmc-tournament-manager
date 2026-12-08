@@ -16,9 +16,10 @@ import {
   type Ctx2D, type FrameAssets,
 } from '../_kit/draw';
 import { Easing, M, clamp, decay } from '../_kit/motion';
+import { partnerCells } from '../_kit/partners';
 import type { TournoiTexts } from '../types';
 import {
-  BEAT, CARD_H, DERBY_LEAD, PARTNERS_BOTTOM, PARTNERS_H, TITLE_HIT, derbyOn,
+  BEAT, CARD_H, DERBY_LEAD, PARTNERS_BOTTOM, TITLE_HIT, derbyOn, partnersHeight,
   type AnimCard, type AnimPlayer, type Timeline,
 } from './timeline';
 
@@ -46,7 +47,7 @@ function background(g: Ctx2D, { tl, T, pal }: Ctx) {
     g.translate(0, -24 * prog);
   });
   const box: [number, number, number, number] = [bx, by, bw, bh];
-  ellipseGradient(g, bx + bw / 2, by + bh * 0.42, bw * 0.75, bh * 0.65, [[0, pal.glow], [0.42, pal.red], [1, pal.dark]], box);
+  ellipseGradient(g, bx + bw / 2, by + bh * 0.42, bw * 0.75, bh * 0.65, [[0, pal.glow], [0.42, pal.red], [1, pal.edge]], box);
   if (dOn > 0) {
     g.globalAlpha = 0.45 * dOn;
     g.fillStyle = pal.derbyShade;
@@ -58,7 +59,7 @@ function background(g: Ctx2D, { tl, T, pal }: Ctx) {
     const R = Math.hypot(bw / 2, bh / 2); // cercle « farthest-corner »
     ellipseGradient(g, bx + bw / 2, by + bh / 2, R, R, [[0, pal.lightA(a)], [0.55, pal.lightA(0)]], box);
   }
-  g.strokeStyle = '#fff';
+  g.strokeStyle = pal.onPrimary;
   g.lineCap = 'round';
   COURTS[tl.format].forEach((l, i) => {
     const p = M.draw(T, 0.1 + i * 0.05, 0.7);
@@ -72,7 +73,7 @@ function background(g: Ctx2D, { tl, T, pal }: Ctx) {
   });
   g.restore();
 
-  ellipseGradient(g, W / 2, H / 2, W * 0.8, H * 0.8, [[0.55, pal.shadeA(0, 8)], [1, pal.shadeA(0.55, 8)]], [0, 0, W, H]);
+  ellipseGradient(g, W / 2, H / 2, W * 0.8, H * 0.8, [[0.55, pal.shadeA(0, 8)], [1, pal.shadeA(pal.primaryLight ? 0.22 : 0.55, 8)]], [0, 0, W, H]);
 
   g.save();
   g.globalAlpha = 0.07;
@@ -103,16 +104,16 @@ const PL = [26 * 1.1, 31 * 1.15, 24 * 1.3, 2 + 14 * LH];
 function playerLines(g: Ctx2D, p: AnimPlayer, r: number, onRed: boolean, pal: AnimPalette, x: number, y: number, w: number, h: number) {
   const cx = x + 6, cw = w - 12;
   let top = y + 6 + (h - 12 - PL.reduce((a, b) => a + b, 0) + (p.club ? 0 : 14 * LH)) / 2;
-  const ink = onRed ? '#fff' : INK;
+  const ink = onRed ? pal.onPrimary : INK;
   textLine(g, { text: p.first || ' ', f: font(600, 26, PROMPT), lh: PL[0], color: ink, x: cx, w: cw, top, align: 'center', ell: true });
   top += PL[0];
   textLine(g, { text: p.last, f: font(700, 31, PROMPT), lh: PL[1], color: ink, x: cx, w: cw, top, align: 'center', ell: true });
   top += PL[1];
   g.save();
   g.globalAlpha = r;
-  textLine(g, { text: p.rank || ' ', f: font(700, 24, PROMPT), lh: PL[2], color: onRed ? '#fff' : pal.red, x: cx, w: cw, top: top + (1 - r) * 10, align: 'center' });
+  textLine(g, { text: p.rank || ' ', f: font(700, 24, PROMPT), lh: PL[2], color: onRed ? pal.onPrimary : pal.primaryInk, x: cx, w: cw, top: top + (1 - r) * 10, align: 'center' });
   top += PL[2] + 2;
-  textLine(g, { text: p.club.toUpperCase(), f: font(p.home ? 800 : 600, 14, MANROPE), lh: 14 * LH, color: onRed ? '#fff' : p.home ? pal.red : '#5b5355',
+  textLine(g, { text: p.club.toUpperCase(), f: font(p.home ? 800 : 600, 14, MANROPE), lh: 14 * LH, color: onRed ? pal.onPrimary : p.home ? pal.primaryInk : '#5b5355',
     x: cx, w: cw, top, align: 'center', ls: 0.28, ell: true });
   g.restore();
 }
@@ -193,14 +194,14 @@ function card(g: Ctx2D, c: AnimCard, { tl, T, pal, assets }: Ctx) {
     g.save();
     around(g, px + pw / 2, py + 20, () => g.scale(pill, pill));
     fillRR(g, px, py, pw, 40, 20, pal.red);
-    textLine(g, { text: time, f: pf, lh: 36, color: '#fff', x: px + 20, w: pw - 40, top: py + 2 });
+    textLine(g, { text: time, f: pf, lh: 36, color: pal.onPrimary, x: px + 20, w: pw - 40, top: py + 2 });
     g.restore();
     const cf = font(600, 24, PROMPT), padR = hasHome && logo ? 56 : 0, cx = px + pw + 18;
     g.font = cf;
     const cw = Math.min(measure(g, m.cat) + padR, L + CW - 28 - cx);
     g.save();
     g.globalAlpha = M.enter(T, s + 0.2, 0.35);
-    textLine(g, { text: m.cat, f: cf, lh: 36, color: pal.red, x: cx, w: cw - padR, top: py + 2, ell: true });
+    textLine(g, { text: m.cat, f: cf, lh: 36, color: pal.primaryInk, x: cx, w: cw - padR, top: py + 2, ell: true });
     g.restore();
     if (hasHome && logo && stamp) {
       const lx = L + CW - 24 - 44, ly = top + 8;
@@ -220,7 +221,7 @@ function card(g: Ctx2D, c: AnimCard, { tl, T, pal, assets }: Ctx) {
     const pw2 = (CW - 48 - 112 - 12) / 2, ax = L + 24, mx = ax + pw2 + 6, bx = mx + 112 + 6;
     player(g, m.a, T, s + 0.08, 'L', flipAt, pal, ax, iy, pw2, ih);
     const vs = vsBox(g, 84), ll = (ih - vs.h - 16) / 2;
-    g.fillStyle = pal.redA(0.25);
+    g.fillStyle = pal.accentA(0.3);
     if (line > 0) {
       g.fillRect(mx + 55, iy + ll * (1 - line), 2, ll * line);
       g.fillRect(mx + 55, iy + ll + 16 + vs.h, 2, ll * line);
@@ -234,7 +235,7 @@ function card(g: Ctx2D, c: AnimCard, { tl, T, pal, assets }: Ctx) {
         g.scale(vsScale, vsScale);
         g.rotate((1 - fall) * -12 * RAD);
       });
-      drawVS(g, vs.f, vs.fs, vx, vy, pal.red);
+      drawVS(g, vs.f, vs.fs, vx, vy, pal.accentInk);
       g.restore();
     }
     player(g, m.b, T, s + 0.08, 'R', flipAt + (m.derby ? 0.12 : 0), pal, bx, iy, pw2, ih);
@@ -297,10 +298,10 @@ function derbyTitle(g: Ctx2D, { tl, T, pal }: Ctx) {
         fillRun(g, 'DERBY', x, bl + 12, ls);
         if (back > 0) fillRun(g, 'DERBY', x, bl + 12, ls, true);
       }
-      g.fillStyle = `rgba(255,255,255,${1 - 0.88 * back})`;
+      g.fillStyle = pal.onA(1 - 0.88 * back);
       fillRun(g, 'DERBY', x, bl, ls);
       if (back > 0) {
-        g.strokeStyle = 'rgba(255,255,255,0.35)';
+        g.strokeStyle = pal.onA(0.35);
         fillRun(g, 'DERBY', x, bl, ls, true);
       }
       g.restore();
@@ -311,7 +312,7 @@ function derbyTitle(g: Ctx2D, { tl, T, pal }: Ctx) {
         const sw = Math.min(measure(g, text, 7.7), 1000);
         g.save();
         g.globalAlpha = a;
-        textLine(g, { text, f: sf, lh: 33, color: '#fff', x: (tl.W - sw) / 2, w: sw, top: top + 233 + (1 - sub) * 16, ls: 7.7, ell: true });
+        textLine(g, { text, f: sf, lh: 33, color: pal.onPrimary, x: (tl.W - sw) / 2, w: sw, top: top + 233 + (1 - sub) * 16, ls: 7.7, ell: true });
         g.restore();
       }
     });
@@ -403,7 +404,7 @@ function header(g: Ctx2D, { tl, T, pal, texts, assets }: Ctx) {
       g.fill();
       if (assets.logo) return drawContain(g, assets.logo, lx + 11, ly + 11, 62, 62);
       const initials = texts.kicker.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('');
-      textLine(g, { text: initials, f: font(800, 22, PROMPT), lh: 33, color: pal.red, x: lx, w: 84, top: ly + 42 - 16.5, align: 'center' });
+      textLine(g, { text: initials, f: font(800, 22, PROMPT), lh: 33, color: pal.primaryInk, x: lx, w: 84, top: ly + 42 - 16.5, align: 'center' });
     });
     g.restore();
   }
@@ -414,7 +415,7 @@ function header(g: Ctx2D, { tl, T, pal, texts, assets }: Ctx) {
   const chars = Array.from(texts.kicker), cws = chars.map((ch) => g.measureText(ch).width + 6);
   const kw = cws.reduce((a, b) => a + b, 0), rw = 70 * rule;
   let kx = (W - (rw * 2 + 44 + kw)) / 2;
-  g.fillStyle = '#fff';
+  g.fillStyle = pal.onPrimary;
   g.fillRect(kx, ky + 14, rw, 2);
   g.fillRect(kx + rw + 44 + kw, ky + 14, rw, 2);
   kx += rw + 22;
@@ -440,8 +441,8 @@ function header(g: Ctx2D, { tl, T, pal, texts, assets }: Ctx) {
       g.translate(0, (1 - ti) * 100);
       g.scale(ts, ts);
     });
-    shadow(g, pal.shadeA(0.35, 12), 24, 0, 6);
-    textLine(g, { text: texts.title, f: tf, lh: tlh, color: '#fff', x: 30, w: W - 60, top, align: 'center', ls: -2.58, ell: true });
+    if (!pal.primaryLight) shadow(g, pal.shadeA(0.35, 12), 24, 0, 6);
+    textLine(g, { text: texts.title, f: tf, lh: tlh, color: pal.onPrimary, x: 30, w: W - 60, top, align: 'center', ls: -2.58, ell: true });
     g.restore();
   }
 
@@ -455,12 +456,12 @@ function header(g: Ctx2D, { tl, T, pal, texts, assets }: Ctx) {
     const x = (W - w1 - w2) / 2 + (1 - d) * -140, bl = baseline(g, df, top, 54);
     g.save();
     g.globalAlpha = d;
-    g.fillStyle = '#fff';
+    g.fillStyle = pal.onPrimary;
     g.font = pf;
     g.fillText(texts.datePrefix, x, bl);
     g.font = df;
     g.fillText(texts.dateLabel, x + w1, bl);
-    if (hl > 0) fillRR(g, x + w1, bl + metrics(g, df).d, hl * w2, 4, 2, '#fff');
+    if (hl > 0) fillRR(g, x + w1, bl + metrics(g, df).d, hl * w2, 4, 2, pal.accentOnPrimary);
     g.restore();
   }
 }
@@ -486,13 +487,13 @@ function tabs(g: Ctx2D, { tl, T, pal }: Ctx) {
       const w = ws[ti];
       g.save();
       around(g, x + w / 2, top + h / 2, () => g.scale(1 + 0.08 * on, 1 + 0.08 * on));
-      if (on > 0) fillRR(g, x, top, w, h, h / 2, `rgba(255,255,255,${on})`);
+      if (on > 0) fillRR(g, x, top, w, h, h / 2, pal.onA(on));
       g.beginPath();
       rr(g, x, top, w, h, h / 2);
       rr(g, x + 2, top + 2, w - 4, h - 4, h / 2 - 2);
-      g.fillStyle = '#fff';
+      g.fillStyle = pal.onPrimary;
       g.fill('evenodd');
-      textLine(g, { text: time, f, lh: 33, color: on > 0.5 ? pal.red : '#fff', x: x + 24, w: w - 48, top: top + 6 });
+      textLine(g, { text: time, f, lh: 33, color: on > 0.5 ? pal.primaryOnText : pal.onPrimary, x: x + 24, w: w - 48, top: top + 6 });
       g.restore();
       x += w + 14;
     });
@@ -500,22 +501,12 @@ function tabs(g: Ctx2D, { tl, T, pal }: Ctx) {
 }
 
 // Logos des partenaires déjà tirés (`drawPosterPartners`) : une rangée jusqu'à 5, deux au-delà.
+/** Logos dans des cases uniformes (une rangée jusqu'à 5, deux au-delà), révélés de gauche à droite. */
 function partnerLogos(g: Ctx2D, logos: ImageBitmap[], x: number, y: number, w: number, h: number, reveal: number) {
   if (reveal <= 0) return;
-  const half = Math.ceil(logos.length / 2);
-  const rows = logos.length > 5 ? [logos.slice(0, half), logos.slice(half)] : [logos];
-  const rowH = (h - 10 * (rows.length - 1)) / rows.length;
   g.save();
   clipRect(g, x, y, w * reveal, h);
-  rows.forEach((row, r) => {
-    const n = row.length, full = n * 160 + (n - 1) * 24;
-    const iw = full > w ? 160 - (full - w) / n : 160;
-    let ix = x + (w - (n * iw + (n - 1) * 24)) / 2;
-    for (const img of row) {
-      drawContain(g, img, ix, y + r * (rowH + 10), iw, rowH);
-      ix += iw + 24;
-    }
-  });
+  partnerCells(logos.length, x, y, w, h, { gap: 18, maxAspect: 2.6 }).forEach((c, i) => drawContain(g, logos[i], c.x + 6, c.y + 4, c.w - 12, c.h - 8));
   g.restore();
 }
 
@@ -524,21 +515,23 @@ function partners(g: Ctx2D, { tl, T, assets, pal }: Ctx) {
   const k = M.enter(T, tl.cues.Date + 0.4, 0.45), w = M.draw(T, tl.cues.Date + 0.55, 0.6);
   if (k <= 0) return;
   if (tl.story) { // story : petit panneau blanc flottant, sans titre, au-dessus de la zone « Envoyer un message »
-    const top = tl.H - PARTNERS_BOTTOM - PARTNERS_H + (1 - k) * 120;
+    const ph = partnersHeight(assets.partners.length, true);
+    const top = tl.H - PARTNERS_BOTTOM - ph + (1 - k) * 120;
     withAlpha(g, clamp(k * 1.5, 0, 1), (g) => {
       g.save();
       shadow(g, pal.shadeA(0.3), 36, 0, 16);
-      fillRR(g, 50, top, tl.W - 100, PARTNERS_H, 22, '#fff');
+      fillRR(g, 50, top, tl.W - 100, ph, 22, '#fff');
       g.restore();
-      partnerLogos(g, assets.partners, 100, top + 15, 880, 110, w);
+      partnerLogos(g, assets.partners, 80, top + 15, 920, ph - 30, w);
     });
     return;
   }
-  const top = tl.H - 150 + (1 - k) * 160;
+  const bh = partnersHeight(assets.partners.length, false);
+  const top = tl.H - bh + (1 - k) * 160;
   g.fillStyle = '#fff';
-  g.fillRect(0, top, tl.W, 150);
+  g.fillRect(0, top, tl.W, bh);
   textLine(g, { text: 'NOS PARTENAIRES', f: font(600, 18, PROMPT), lh: 27, color: INK, x: 0, w: tl.W, top: top + 10, align: 'center', ls: 5.4 });
-  partnerLogos(g, assets.partners, 180, top + 43, 720, 100, w);
+  partnerLogos(g, assets.partners, 60, top + 43, 960, bh - 53, w);
 }
 
 /* ---------- Récap ---------- */
@@ -600,10 +593,10 @@ function recapSide(g: Ctx2D, p: AnimPlayer, align: 'left' | 'right', f: number, 
     g.fillStyle = pal.redA(0.08 + 0.92 * on);
     g.fillRect(x, y, w, h);
   }
-  textLine(g, { text: [p.first, p.last].filter(Boolean).join(' '), f: font(700, 22, PROMPT), lh: 22 * 1.15, color: white ? '#fff' : INK, x: x + 12, w: w - 24, top: y + 4, align, ell: true });
-  const clubColor = white ? '#fff' : p.home ? pal.red : '#5b5355';
+  textLine(g, { text: [p.first, p.last].filter(Boolean).join(' '), f: font(700, 22, PROMPT), lh: 22 * 1.15, color: white ? pal.onPrimary : INK, x: x + 12, w: w - 24, top: y + 4, align, ell: true });
+  const clubColor = white ? pal.onPrimary : p.home ? pal.primaryInk : '#5b5355';
   runsLine(g, [
-    { text: p.rank, f: rankF, color: white ? '#fff' : pal.red },
+    { text: p.rank, f: rankF, color: white ? pal.onPrimary : pal.primaryInk },
     { text: p.rank && p.club ? ' · ' : '', f: clubF, color: clubColor },
     { text: p.club.toUpperCase(), f: clubF, color: clubColor },
   ].filter((r) => r.text), clubF, x + 12, w - 24, y + 4 + 22 * 1.15 + 1 + l2.above, align);
@@ -615,7 +608,9 @@ function recap(g: Ctx2D, { tl, T, pal, assets }: Ctx) {
   if (T < s - 0.05) return;
   const { story, OY, homeCount, W } = tl;
   const rows = tl.slots.flatMap((sl) => sl.matches.map((m) => ({ m, time: m.time })));
-  const STEP = Math.min(story ? 110 : 106, ((homeCount ? 510 : 550) + (story ? 280 : 0)) / rows.length), RH = STEP - 10;
+  // Deux rangées de partenaires prennent la place d'une rangée de plus en bas : le récap se resserre.
+  const extra = assets.partners.length ? partnersHeight(assets.partners.length, story) - partnersHeight(1, story) : 0;
+  const STEP = Math.min(story ? 110 : 106, ((homeCount ? 510 : 550) + (story ? 280 : 0) - extra) / rows.length), RH = STEP - 10;
   const t = M.enter(T, s + 0.1, 0.4);
   const last = s + BEAT * (1 + (rows.length - 1) * 0.5) + 0.3;
   const cnt = M.pop(T, last + 0.1, 0.4);
@@ -623,7 +618,7 @@ function recap(g: Ctx2D, { tl, T, pal, assets }: Ctx) {
   if (t > 0) {
     g.save();
     g.globalAlpha = t;
-    textLine(g, { text: 'LE PROGRAMME', f: font(600, 20, PROMPT), lh: 30, color: '#fff', x: 0, w: W, top: 318 + OY + (1 - t) * 12, align: 'center', ls: 6 });
+    textLine(g, { text: 'LE PROGRAMME', f: font(600, 20, PROMPT), lh: 30, color: pal.onPrimary, x: 0, w: W, top: 318 + OY + (1 - t) * 12, align: 'center', ls: 6 });
     g.restore();
   }
   const vs = vsBox(g, 46), sideW = (W - 100 - 24 - 92 - 30 - vs.w) / 2;
@@ -642,10 +637,10 @@ function recap(g: Ctx2D, { tl, T, pal, assets }: Ctx) {
       g.font = pf;
       const pw = measure(g, time) + 28, ph = 19 * LH + 4, cx = x + 12;
       fillRR(g, cx + (92 - pw) / 2, y + (RH - ph) / 2, pw, ph, ph / 2, pal.red);
-      textLine(g, { text: time, f: pf, lh: 19 * LH, color: '#fff', x: cx + (92 - pw) / 2 + 14, w: pw - 28, top: y + (RH - ph) / 2 + 2 });
+      textLine(g, { text: time, f: pf, lh: 19 * LH, color: pal.onPrimary, x: cx + (92 - pw) / 2 + 14, w: pw - 28, top: y + (RH - ph) / 2 + 2 });
       const ax = cx + 92 + 10, vx = ax + sideW + 10, bx = vx + vs.w + 10;
       recapSide(g, m.a, 'right', f, pal, ax, y, RH, sideW);
-      drawVS(g, vs.f, vs.fs, vx, y + (RH - vs.h) / 2, pal.red);
+      drawVS(g, vs.f, vs.fs, vx, y + (RH - vs.h) / 2, pal.accentInk);
       recapSide(g, m.b, 'left', f, pal, bx, y, RH, sideW);
     });
   });
@@ -660,7 +655,7 @@ function recap(g: Ctx2D, { tl, T, pal, assets }: Ctx) {
     withAlpha(g, clamp(cnt * 2, 0, 1), (g) => {
       fillRR(g, x, top, pw, 38, 19, '#fff');
       if (assets.logo) drawContain(g, assets.logo, x + 8, top + 4, 30, 30);
-      textLine(g, { text, f: tf, lh: 30, color: pal.red, x: x + lead, w: tw, top: top + 4, ls: 2.4 });
+      textLine(g, { text, f: tf, lh: 30, color: pal.primaryInk, x: x + lead, w: tw, top: top + 4, ls: 2.4 });
     });
     g.restore();
   }

@@ -38,6 +38,8 @@ export type ExportJob = {
   templateId: string;
   tl: BaseTimeline;
   color: string;
+  /** Secondaire du club (ou son accent), facultative : accent des modèles. */
+  secondary?: string;
   texts: VideoTexts[keyof VideoTexts];
   assets: FrameAssets;
   bitrate?: number;
@@ -62,7 +64,7 @@ export async function encodeAnimation(job: ExportJob, onProgress: Progress, isCa
   if (!config) throw new Error('Ce navigateur ne sait pas encoder de vidéo H.264.');
   const canvas = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(W, H) : Object.assign(document.createElement('canvas'), { width: W, height: H });
   const g = canvas.getContext('2d', { alpha: false }) as Ctx2D;
-  const pal = animationPalette(color);
+  const pal = animationPalette(color, job.secondary);
 
   // Vidéo muette. Une musique viendra peut-être (décision du 19/11/2026) : le conteneur MP4 et
   // `mp4-muxer` acceptent une piste `audio: { codec: 'aac', … }` à côté de `video`, alimentée par
