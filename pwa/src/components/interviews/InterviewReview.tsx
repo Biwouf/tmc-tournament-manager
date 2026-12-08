@@ -5,9 +5,9 @@ import { answerInterview, type Interview, type InterviewAnswer, type PublishVers
 import { uiMessage } from '../../lib/uiMessage';
 
 /**
- * Étape « Relis avant de publier » (D1, maquette m5) : à la place des zones de texte, la version
- * corrigée de chaque réponse, mots modifiés soulignés. Un seul choix pour toute l'interview, publié
- * aussitôt. Rien n'est publié tant que le joueur n'a pas choisi ; la proposition est gardée côté
+ * Étape « Relis avant d'envoyer » (D1, maquette m5) : à la place des zones de texte, la version
+ * corrigée de chaque réponse, mots modifiés soulignés. Un seul choix pour toute l'interview, envoyé
+ * aussitôt au club, qui la publiera (D6). Rien n'est envoyé tant que le joueur n'a pas choisi ; la proposition est gardée côté
  * serveur et revient à la réouverture.
  */
 export default function InterviewReview({ interview, answers, corrected, onPublished }: {
@@ -31,9 +31,9 @@ export default function InterviewReview({ interview, answers, corrected, onPubli
   return (
     <div className="interview-form">
       <div>
-        <h2 ref={heading} tabIndex={-1} className="interview-review-title">Relis avant de publier</h2>
+        <h2 ref={heading} tabIndex={-1} className="interview-review-title">Relis avant d’envoyer</h2>
         <p className="interview-intro">
-          On a corrigé l’orthographe de {changed} réponse{changed > 1 ? 's' : ''} sur {rows.length}. Rien n’est publié tant
+          On a corrigé l’orthographe de {changed} réponse{changed > 1 ? 's' : ''} sur {rows.length}. Rien n’est envoyé tant
           que tu n’as pas choisi.
         </p>
         <p className="sr-only" role="status">Version corrigée proposée</p>
@@ -75,11 +75,11 @@ export default function InterviewReview({ interview, answers, corrected, onPubli
       )}
       <button type="button" className="booking-button primary booking-wide" disabled={publish.isPending}
         onClick={() => publish.mutate('corrected')}>
-        {publish.isPending && publish.variables === 'corrected' ? 'Publication…' : 'Publier la version corrigée'}
+        {publish.isPending && publish.variables === 'corrected' ? 'Envoi…' : 'Envoyer la version corrigée'}
       </button>
       <button type="button" className="interview-review-keep" disabled={publish.isPending}
         onClick={() => publish.mutate('original')}>
-        {publish.isPending && publish.variables === 'original' ? 'Publication…' : 'Publier mon texte d’origine'}
+        {publish.isPending && publish.variables === 'original' ? 'Envoi…' : 'Envoyer mon texte d’origine'}
       </button>
     </div>
   );

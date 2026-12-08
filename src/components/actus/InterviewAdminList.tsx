@@ -1,10 +1,12 @@
-// Onglet « Interviews » de la page Actus (admins du club) : interviews publiées, et correction du
-// texte d'une réponse (brief interviews v4, D5, §4.8). Trace interne seulement : rien n'est signalé
-// dans l'app ni au joueur, et la carte du fil ne remonte pas.
+// Onglet « Interviews » de la page Actus (admins du club), brief interviews v4.
+// - À publier (D6) : interviews envoyées par les joueurs, une carte par rencontre ; l'admin publie la
+//   rencontre quand il le décide et choisit de notifier les membres.
+// - Publiées : correction du texte d'une réponse (D5). Trace interne seulement : rien n'est signalé
+//   dans l'app ni au joueur, et la carte du fil ne remonte pas.
 import { useCallback, useEffect, useId, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import { useToast } from '../ui/useToast';
-import type { AdminInterview, AdminInterviewContext, AdminInterviewItem } from '../../types';
+import type { AdminInterview, AdminInterviewContext, AdminInterviewGroup, AdminInterviewItem } from '../../types';
 
 const PAGE_SIZE = 20;
 const MAX = 1000;
@@ -35,13 +37,135 @@ function Badge({ tone, children }: { tone: 'gray' | 'amber'; children: string })
 }
 
 type Editing = { interview: string; question: string } | null;
+type Shared = { clubId: string; editing: Editing; setEditing: (e: Editing) => void };
 
 export default function InterviewAdminList({ clubId }: { clubId: string }) {
+  const [editing, setEditing] = useState<Editing>(null);
+  // Une publication fait passer des interviews dans « Publiées » : la liste se recharge.
+  const [published, setPublished] = useState(0);
+  const shared = { clubId, editing, setEditing };
+  return (
+    <div className="flex flex-col gap-10">
+      <PendingSection {...shared} onPublished={() => setPublished((n) => n + 1)} />
+      <PublishedSection key={published} {...shared} />
+    </div>
+  );
+}
+
+function PendingSection({ clubId, editing, setEditing, onPublished }: Shared & { onPublished: () => void }) {
+  const [groups, setGroups] = useState<AdminInterviewGroup[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const fetchPending = useCallback(() =>
+    supabase.rpc('interview_admin_pending', { p_club: clubId }).then(({ data, error: rpcError }) => {
+      if (rpcError) {
+        setError(rpcError.message);
+        return;
+      }
+      setError(null);
+      setGroups((data ?? []) as AdminInterviewGroup[]);
+    }), [clubId]);
+  useEffect(() => {
+    void fetchPending();
+  }, [fetchPending]);
+
+  const replace = (next: AdminInterview) => setGroups((prev) => prev?.map((g) => ({
+    ...g, interviews: g.interviews.map((i) => (i.id === next.id ? next : i)),
+  })) ?? null);
+
+  return (
+    <section aria-labelledby="interviews-pending" className="flex flex-col gap-4">
+      <h2 id="interviews-pending" className="text-lg font-semibold">À publier</h2>
+      {error ? (
+        <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+          Impossible de charger les interviews à publier : {error}{' '}
+          <button className="font-semibold underline" onClick={() => void fetchPending()}>Réessayer</button>
+        </p>
+      ) : groups === null ? (
+        <p className="text-sm text-muted-foreground">Chargement...</p>
+      ) : groups.length === 0 ? (
+        <p className="rounded-2xl border border-dashed border-border bg-card/50 p-6 text-sm text-muted-foreground">
+          Aucune interview en attente. Les joueurs envoient leurs réponses après leurs matchs suivis en live ; elles
+          apparaissent ici jusqu’à ce que vous les publiiez.
+        </p>
+      ) : (
+        groups.map((g) => (
+          <PendingGroup key={g.key} clubId={clubId} group={g} editing={editing} setEditing={setEditing} onSaved={replace}
+            onPublished={() => {
+              void fetchPending();
+              onPublished();
+            }} />
+        ))
+      )}
+    </section>
+  );
+}
+
+function PendingGroup({ clubId, group: g, editing, setEditing, onSaved, onPublished }: Shared & {
+  group: AdminInterviewGroup;
+  onSaved: (i: AdminInterview) => void;
+  onPublished: () => void;
+}) {
+  const toast = useToast();
+  const titleId = useId();
+  // Une interview arrivée après la publication de la rencontre : pas de seconde notification par défaut.
+  const [notify, setNotify] = useState(g.published_count === 0);
+  const [publishing, setPublishing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const n = g.interviews.length;
+
+  const publish = async () => {
+    setPublishing(true);
+    setError(null);
+    const { data, error: rpcError } = await supabase.rpc('interview_admin_publish', { p_club: clubId, p_group: g.key, p_notify: notify });
+    setPublishing(false);
+    if (rpcError) {
+      setError(rpcError.message);
+      return;
+    }
+    const { published, notified } = data as { published: number; notified: number };
+    toast.show({
+      message: `${published > 1 ? `${published} interviews publiées` : 'Interview publiée'}${
+        notify ? (notified ? ` · notification envoyée sur ${notified} appareil${notified > 1 ? 's' : ''}` : ' · aucun appareil à prévenir') : ''}`,
+    });
+    onPublished();
+  };
+
+  return (
+    <article aria-labelledby={titleId} className="flex flex-col gap-4 rounded-2xl border border-amber-200 bg-amber-50/50 p-6">
+      <div>
+        <h3 id={titleId} className="text-base font-semibold">{contextTitle(g.context)}</h3>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {n > 1 ? `${n} interviews envoyées` : '1 interview envoyée'}
+          {g.published_count > 0 && ` · ${g.published_count} déjà publiée${g.published_count > 1 ? 's' : ''}`}
+        </p>
+      </div>
+      {g.interviews.map((i) => (
+        <InterviewCard key={i.id} interview={i} editing={editing} setEditing={setEditing} onSaved={onSaved} />
+      ))}
+      <div className="flex flex-col gap-3 border-t border-amber-200 pt-4">
+        <label className="flex min-h-11 items-center gap-3 text-sm font-medium">
+          <input type="checkbox" className="h-5 w-5" checked={notify} disabled={publishing}
+            onChange={(e) => setNotify(e.target.checked)} />
+          Envoyer une notification aux membres du club
+        </label>
+        <p className="text-xs text-muted-foreground">
+          Chaque joueur est prévenu de la publication de son interview, que la case soit cochée ou non.
+        </p>
+        {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+        <button type="button" onClick={() => void publish()} disabled={publishing}
+          className="min-h-11 self-start rounded-lg bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground shadow-sm transition hover:brightness-95 disabled:opacity-50">
+          {publishing ? 'Publication...' : n > 1 ? `Publier les ${n} interviews` : 'Publier l’interview'}
+        </button>
+      </div>
+    </article>
+  );
+}
+
+function PublishedSection({ clubId, editing, setEditing }: Shared) {
   const [list, setList] = useState<AdminInterview[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
-  const [editing, setEditing] = useState<Editing>(null);
 
   const fetchPage = useCallback((after: AdminInterview | null) =>
     supabase.rpc('interview_admin_list', {
@@ -69,24 +193,32 @@ export default function InterviewAdminList({ clubId }: { clubId: string }) {
 
   const replace = (next: AdminInterview) => setList((prev) => prev.map((i) => (i.id === next.id ? next : i)));
 
+  const heading = <h2 id="interviews-published" className="text-lg font-semibold">Publiées</h2>;
   if (error && !list.length) {
     return (
-      <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-6 text-sm text-red-800">
-        Impossible de charger les interviews : {error}{' '}
-        <button className="font-semibold underline" onClick={() => void load(null)}>Réessayer</button>
-      </div>
+      <section aria-labelledby="interviews-published" className="flex flex-col gap-4">
+        {heading}
+        <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-6 text-sm text-red-800">
+          Impossible de charger les interviews : {error}{' '}
+          <button className="font-semibold underline" onClick={() => void load(null)}>Réessayer</button>
+        </div>
+      </section>
     );
   }
-  if (loading && !list.length) return <div className="py-12 text-center text-muted-foreground">Chargement...</div>;
+  if (loading && !list.length) return <section aria-labelledby="interviews-published">{heading}<p className="py-6 text-sm text-muted-foreground">Chargement...</p></section>;
   if (!list.length) {
     return (
-      <div className="rounded-2xl border border-dashed border-border bg-card/50 p-12 text-center text-muted-foreground">
-        Aucune interview publiée pour l’instant. Les joueurs répondent après leurs matchs suivis en live.
-      </div>
+      <section aria-labelledby="interviews-published" className="flex flex-col gap-4">
+        {heading}
+        <p className="rounded-2xl border border-dashed border-border bg-card/50 p-6 text-sm text-muted-foreground">
+          Aucune interview publiée pour l’instant.
+        </p>
+      </section>
     );
   }
   return (
-    <div className="flex flex-col gap-4">
+    <section aria-labelledby="interviews-published" className="flex flex-col gap-4">
+      {heading}
       <p className="text-sm text-muted-foreground">
         Interviews publiées dans l’app. Vous pouvez corriger le texte d’une réponse (faute, nom mal écrit) :
         la correction n’est signalée ni dans l’app ni au joueur.
@@ -104,7 +236,7 @@ export default function InterviewAdminList({ clubId }: { clubId: string }) {
           {loading ? 'Chargement...' : 'Voir plus'}
         </button>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -118,14 +250,18 @@ function InterviewCard({ interview: i, editing, setEditing, onSaved }: {
   const panelId = useId();
   const edited = i.items.some((x) => x.edited);
   const result = i.result === 'win' ? 'victoire' : i.result === 'loss' ? 'défaite' : null;
-  const meta = [contextTitle(i.context), [result, score(i)].filter(Boolean).join(' '), `publiée le ${day(i.published_at)}`]
+  const when = i.published_at ? `publiée le ${day(i.published_at)}` : i.submitted_at ? `envoyée le ${day(i.submitted_at)}` : '';
+  const pending = i.status === 'submitted';
+  // Dans « À publier », la rencontre est le titre du groupe : on ne la répète pas.
+  const meta = [pending ? '' : contextTitle(i.context), [result, score(i)].filter(Boolean).join(' '), when]
     .filter(Boolean).join(' · ');
+  const Heading = pending ? 'h4' : 'h3';
   return (
     <article className="rounded-2xl border bg-card/90 p-6 shadow-sm">
       <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
         <div className="min-w-0 flex-1">
-          {/* `h2` : la page Actus n'a pas de titre de section, h1 → h2 sans saut. */}
-          <h2 className="text-base font-semibold text-card-foreground">{i.player}</h2>
+          {/* h2 = section (À publier, Publiées), h3 = rencontre à publier. */}
+          <Heading className="text-base font-semibold text-card-foreground">{i.player}</Heading>
           <p className="mt-1 text-sm text-muted-foreground">{meta}</p>
           {i.opponent && <p className="text-sm text-muted-foreground">Contre {i.opponent}</p>}
         </div>

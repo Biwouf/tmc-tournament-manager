@@ -97,7 +97,7 @@ Tout le trigger est dans un bloc `EXCEPTION` : une erreur (push compris) est jou
 | `live_match_id` | uuid → `live_matches` ON DELETE CASCADE | |
 | `member_id` | uuid → `auth.users` ON DELETE CASCADE | Joueur interviewé |
 | `side` | `'j1'…'j4'` | Place du joueur dans le match |
-| `status` | `pending` → `ready` → `published` / `declined`, puis `removed` (retirée) | « expirée » est calculé à la lecture (`expires_at` passé), pas stocké |
+| `status` | `pending` → `ready` → `submitted` (envoyée au club) → `published` (publiée par le club, D6) ; ou `declined` ; puis `removed` (retirée) | « expirée » est calculé à la lecture (`expires_at` passé), pas stocké |
 | `questions` | jsonb `[{ id, texte }]` | Rempli à la génération |
 | `answers` | jsonb `[{ question_id, texte }]` | Texte saisi par le joueur (vides = question passée). Jamais modifié par le club |
 | `answers_corrected` | jsonb, même forme | Correction orthographique proposée (§4.1), `NULL` si aucune |
@@ -106,7 +106,8 @@ Tout le trigger est dans un bloc `EXCEPTION` : une erreur (push compris) est jou
 | `correct_attempts` | integer, défaut 0 | Relectures orthographiques demandées (3 au plus) |
 | `answers_edited_at`, `answers_edited_by` | timestamptz, uuid → `profiles` ON DELETE SET NULL | Dernier correctif du club (trace interne, §6) |
 | `gen_attempts` | integer, défaut 0 | Tentatives de génération (3 au plus) |
-| `generated_at`, `published_at` | timestamptz | |
+| `generated_at`, `published_at` | timestamptz | `published_at` : publication par le club |
+| `submitted_at` | timestamptz | Envoi des réponses par le joueur (D6) |
 | `expires_at` | timestamptz | `finished_at` + 48 h |
 | `created_at` | timestamptz | |
 
@@ -123,9 +124,11 @@ Tout le trigger est dans un bloc `EXCEPTION` : une erreur (push compris) est jou
 | `interview_gen_save(id, member, questions)` | `service_role` seul | Enregistre les questions (`q1`, `q2`…), passe en `ready` |
 | `interview_correct_begin(id, answers)` | le joueur seul | Enregistre les réponses sans publier ; `correct` (appeler l'IA), `proposed` (proposition déjà enregistrée pour ces réponses) ou `none` (§4.1) |
 | `interview_correct_save(id, member, corrected)` | `service_role` seul | Enregistre la proposition acceptée par les garde-fous |
-| `interview_answer(id, answers, version = 'original')` | le joueur seul | Au moins une réponse non vide, 1 000 caractères au plus ; copie la version choisie dans `answers_published`, passe en `published`. `'corrected'` exige une proposition faite sur ces mêmes réponses |
+| `interview_answer(id, answers, version = 'original')` | le joueur seul | Au moins une réponse non vide, 1 000 caractères au plus ; copie la version choisie dans `answers_published`, passe en `submitted` (envoyée au club, rien de public). `'corrected'` exige une proposition faite sur ces mêmes réponses |
+| `interview_admin_pending(club)` | admin du club, super-admin | Interviews envoyées, une entrée par rencontre (ou par live) : `key`, contexte, `published_count`, interviews (D6) |
+| `interview_admin_publish(club, group, notify)` | admin du club, super-admin | Publie les interviews envoyées du groupe ; notifie chaque joueur, et les membres si `notify` (D6) |
 | `interview_decline(id)` | le joueur seul | « Pas de commentaire » → `declined` |
-| `interview_delete(id)` | joueur, admin du club, super-admin | Interview publiée → `removed` |
+| `interview_delete(id)` | joueur, admin du club, super-admin | Interview envoyée ou publiée → `removed` |
 | `live_match_interviews(match, club)` | public (`anon` compris) | Zone mixte du live : lignes joueur (comme le fil), texte publié, filtre mineurs, `can_delete` |
 | `club_feed(club, type, before, before_key, limit)` | public | Fil des actus : actus publiées et groupes d'interviews (§5) |
 | `interview_public_get(id)` | public | Page de lecture d'une interview publiée, ou `{ restricted: true }` (§5) |
@@ -275,23 +278,39 @@ Même function, appelée par la PWA quand le joueur appuie sur « Publier mes r�
 
 ### 4.1 Correction orthographique (D1) — `InterviewReview.tsx`
 
-- « Publier mes réponses » affiche « Relecture… » le temps du mode `correct` (6 s au plus côté
-  PWA). Sans proposition : publication directe du texte du joueur.
-- Avec une proposition : l'écran devient sur place **« Relis avant de publier »** (titre focalisé,
+- « Envoyer mes réponses » affiche « Relecture… » le temps du mode `correct` (6 s au plus côté
+  PWA). Sans proposition : envoi direct du texte du joueur au club.
+- Avec une proposition : l'écran devient sur place **« Relis avant d'envoyer »** (titre focalisé,
   région `status` « Version corrigée proposée »). Pour chaque question répondue, la version
   corrigée, mots modifiés dans des `<ins>` soulignés en vert (`--win-fg`), « VERSION CORRIGÉE ·
   n corrections », résumé `sr-only`, et « Voir mon texte d'origine » dépliable. Diff calculé par
   `correctionDiff` (`shared/interviewCorrection.ts`).
-- Deux actions, un seul choix pour toute l'interview, publié aussitôt : **« Publier la version
-  corrigée »** et **« Publier mon texte d'origine »**. Pas d'édition dans cette étape.
-- Le joueur quitte sans choisir : rien n'est publié ; la proposition, gardée en base, revient à
+- Deux actions, un seul choix pour toute l'interview, envoyé aussitôt au club : **« Envoyer la
+  version corrigée »** et **« Envoyer mon texte d'origine »**. Pas d'édition dans cette étape.
+- Le joueur quitte sans choisir : rien n'est envoyé ; la proposition, gardée en base, revient à
   la réouverture (`interview_get`). À l'expiration, rien n'est publié.
 
 ## 5. Publication
 
+**Le club publie, pas le joueur (D6, 08/12/2026).** Les interviews animent la semaine qui suit une
+rencontre : un admin choisit le moment et décide de la notification.
+
 - `interview_answer(id, answers, version)` : vérifie le joueur, le statut `ready` et
   l'expiration, enregistre les réponses, copie la version choisie dans `answers_published`, passe
-  en `published`. Le joueur ne modifie plus son texte ensuite (seul le club le peut, §6).
+  en **`submitted`** (envoyée au club). Rien n'est public. Écran du joueur : « C'est envoyé » ;
+  Mon compte : « Envoyée au club · en attente de publication ». Le joueur ne modifie plus son
+  texte (seul le club le peut, §6) mais peut la retirer. Le délai de 48 h ne vaut que pour
+  répondre : une interview envoyée n'expire pas.
+- **Publication par le club** (`interview_admin_publish`, BO §6) : toutes les interviews envoyées
+  d'une rencontre (ou d'un live hors rencontre) passent en `published`, `published_at = now()` ;
+  la carte du fil est datée de ce moment. Une interview arrivée après se publie ensuite seule.
+- **Notifications** (`content_push_deliveries`) :
+  - chaque joueur publié, toujours : `interview_online`, « 🎙️ Ton interview est en ligne », vers
+    sa page (préférence « Interviews ») ;
+  - les membres du club, si l'admin coche la case : `interview_group`, « 🎙️ Zone mixte » /
+    « Lucas et David racontent la rencontre de l'équipe 1 contre TC Montauban », vers la première
+    interview (préférence « Actus et événements »), une seule par publication, ni à l'admin ni
+    aux joueurs publiés. Les destinataires sont des membres : un mineur peut y être nommé (D2).
 - **Toutes les lectures publiques lisent `answers_published`** (`live_interview_items`).
 
 ### Joueurs mineurs (D2)
@@ -334,16 +353,26 @@ live. Les lignes portent `members_only` pour la mention « Visible par les membr
   seule interview par joueur et par match).
 - Pas de push aux suiveurs à la publication.
 
-## 6. Correctifs du club — BO, onglet « Interviews » d'Actus (D5)
+## 6. BO, onglet « Interviews » d'Actus : publication (D6) et correctifs du club (D5)
 
-- Pour corriger 2 ou 3 réponses publiées (faute non vue, nom mal écrit) ; ce n'est pas un outil
-  de réécriture. Réservé aux admins du club et au super-admin (`interview_club_admin`) ; l'onglet
-  n'apparaît pas pour un éditeur.
-- `src/components/actus/InterviewAdminList.tsx`, onglets « Articles · Interviews » de
+Réservé aux admins du club et au super-admin (`interview_club_admin`) ; l'onglet n'apparaît pas pour
+un éditeur. `src/components/actus/InterviewAdminList.tsx`, deux sections.
+
+**À publier** (`interview_admin_pending`) : une carte par rencontre (ou par live), avec ses
+interviews envoyées (relisibles et corrigeables comme ci-dessous), « n déjà publiées » le cas
+échéant, la case **« Envoyer une notification aux membres du club »** (cochée par défaut, décochée
+si la rencontre a déjà des interviews publiées) et le bouton **« Publier les n interviews »**.
+Toast : nombre publié et appareils prévenus. Pas de programmation : publication immédiate.
+
+**Publiées** : correctifs du club.
+
+- Pour corriger 2 ou 3 réponses (faute non vue, nom mal écrit), avant ou après publication ; ce
+  n'est pas un outil de réécriture.
+- Onglets « Articles · Interviews » de
   `src/pages/ActusPage.tsx` (`?tab=interviews`) : liste paginée (20, « Voir plus »), badges
   « Membres seulement », « Version corrigée » (D1) et « Corrigée par le club », réponses dépliables,
   édition d'une réponse à la fois (1 000 caractères, Échap = Annuler).
-- `interview_admin_update_answer` : texte non vide, 1 000 caractères au plus, interview publiée ;
+- `interview_admin_update_answer` : texte non vide, 1 000 caractères au plus, interview envoyée ou publiée ;
   écrit `answers_published`, `answers_edited_at` et `answers_edited_by`. Ne touche ni `answers`
   ni `published_at` : la carte du fil ne remonte pas.
 - **Trace interne seulement** : aucune mention dans l'app, aucune notification au joueur. Le BO
@@ -368,6 +397,8 @@ live. Les lignes portent `members_only` pour la mention « Visible par les membr
 - **D2** : interviews des mineurs réservées aux membres du club.
 - **D4** : photo du joueur sur la page seulement si elle existe, pas d'initiales.
 - **D5** : correctif d'une réponse par les admins dans le BO, trace interne seule.
+- **D6** (08/12) : le joueur envoie, un admin publie la rencontre quand il le décide et choisit de
+  notifier les membres ; le joueur est toujours prévenu de la publication.
 
 ## Mise en service
 
@@ -384,7 +415,7 @@ live. Les lignes portent `members_only` pour la mention « Visible par les membr
 
 5. Fil, page publique et correctifs (08/12/2026) : migrations `2026120820_interview_feed.sql`,
    `2026120821_interview_live_lines.sql`, `2026120822_interview_admin_edit.sql`,
-   `2026120823_interview_spelling.sql` **avant** la PWA, puis redéployer `generate-interview`
+   `2026120823_interview_spelling.sql`, `2026120824_interview_club_publish.sql` **avant** la PWA, puis redéployer `generate-interview`
    (mode `correct`, importe `shared/interviewCorrection.ts`). Recette : un club sans interview ne
    voit aucun changement ; interview de mineur invisible en navigation privée ; correction d'un
    admin visible sur la page et dans le live ; étape « Relis avant de publier » avec un compte

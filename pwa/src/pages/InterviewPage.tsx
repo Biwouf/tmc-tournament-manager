@@ -127,6 +127,11 @@ function PlayerInterview() {
         )
       )}
       {data.status === 'ready' && <AnswerForm interview={data} />}
+      {data.status === 'submitted' && (
+        <Notice title="C’est envoyé">
+          Tes réponses sont entre les mains du club, qui les publiera bientôt dans l’app. Tu seras prévenu à la publication.
+        </Notice>
+      )}
       {data.status === 'published' && (
         <Notice title="Interview indisponible">Cette interview n’est pas lisible pour l’instant.</Notice>
       )}
@@ -197,8 +202,8 @@ function AnswerForm({ interview }: { interview: Interview }) {
       }}
     >
       <p className="interview-intro">
-        Réponds à chaud, comme un pro. Tu peux passer une question : seules tes réponses seront publiées dans le récap
-        du match.
+        Réponds à chaud, comme un pro. Tu peux passer une question : le club publiera tes réponses dans
+        l’app.
       </p>
       {interview.questions.map((q, index) => (
         <label key={q.id} className="interview-question">
@@ -222,11 +227,11 @@ function AnswerForm({ interview }: { interview: Interview }) {
         </p>
       )}
       <button type="submit" className="booking-button primary booking-wide" disabled={!answered || busy}>
-        {checking ? 'Relecture…' : publish.isPending ? 'Publication…' : 'Publier mes réponses'}
+        {checking ? 'Relecture…' : publish.isPending ? 'Envoi…' : 'Envoyer mes réponses'}
       </button>
       {confirmDecline ? (
         <div className="interview-decline" role="group" aria-label="Confirmer">
-          <p>Rien ne sera publié et tu ne pourras plus répondre.</p>
+          <p>Rien ne sera envoyé au club et tu ne pourras plus répondre.</p>
           <button type="button" className="booking-button secondary" onClick={() => decline.mutate()} disabled={busy}>
             Confirmer : pas de commentaire
           </button>

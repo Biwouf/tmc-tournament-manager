@@ -3,7 +3,8 @@
 import { supabase } from './supabase';
 import type { Actu } from '../types';
 
-export type InterviewStatus = 'pending' | 'ready' | 'published' | 'declined' | 'removed' | 'expired';
+/** `submitted` : réponses envoyées au club, qui publie quand il le décide (D6). */
+export type InterviewStatus = 'pending' | 'ready' | 'submitted' | 'published' | 'declined' | 'removed' | 'expired';
 export type InterviewQuestion = { id: string; texte: string };
 export type InterviewAnswer = { question_id: string; texte: string };
 export type InterviewSummary = {
@@ -87,12 +88,12 @@ export const readMyPendingInterviews = (club: string) =>
 
 /** Section « Mes interviews » de Mon compte : en attente, puis les 5 dernières publiées. */
 export const readMyInterviews = (club: string) =>
-  rpc<(InterviewSummary & { published_at: string | null })[]>('interview_my_list', { p_club: club });
+  rpc<(InterviewSummary & { published_at: string | null; submitted_at: string | null })[]>('interview_my_list', { p_club: club });
 
 export const readInterview = (id: string) => rpc<Interview>('interview_get', { p_id: id });
 
 export const answerInterview = (id: string, answers: InterviewAnswer[], version: PublishVersion = 'original') =>
-  rpc<{ status: 'published' }>('interview_answer', { p_id: id, p_answers: answers, p_version: version });
+  rpc<{ status: 'submitted' }>('interview_answer', { p_id: id, p_answers: answers, p_version: version });
 
 /**
  * Relecture orthographique avant publication (generate-interview, mode `correct`). `null` : rien à

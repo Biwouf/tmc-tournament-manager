@@ -197,7 +197,9 @@ export type AdminInterviewContext =
 export interface AdminInterview {
   id: string;
   player: string;
-  published_at: string;
+  status: 'submitted' | 'published'; // envoyée par le joueur, ou publiée par le club (D6)
+  submitted_at: string | null;
+  published_at: string | null;
   members_only: boolean;   // joueur mineur : visible des membres du club seulement
   published_version: 'original' | 'corrected'; // le joueur a publié la correction orthographique proposée
   result: 'win' | 'loss' | null;
@@ -208,6 +210,14 @@ export interface AdminInterview {
   edited_at: string | null;
   edited_by_name: string | null;
   items: AdminInterviewItem[];
+}
+
+/** Interviews envoyées d'une rencontre (ou d'un live hors rencontre), à publier par le club. */
+export interface AdminInterviewGroup {
+  key: string;             // identifiant du groupe pour interview_admin_publish
+  context: AdminInterviewContext;
+  published_count: number; // interviews de ce groupe déjà publiées
+  interviews: AdminInterview[];
 }
 
 export interface Profile {

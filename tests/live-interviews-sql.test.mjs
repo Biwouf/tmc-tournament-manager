@@ -464,7 +464,7 @@ async function setupPublishing() {
     ${between(avatars, 'CREATE FUNCTION public.avatar_readable', '$$;')}
     ${between(compo, 'CREATE FUNCTION public.initials_tone', 'END $$;')}`);
   for (const name of ['2026120820_interview_feed', '2026120821_interview_live_lines', '2026120822_interview_admin_edit',
-    '2026120823_interview_spelling'])
+    '2026120823_interview_spelling', '2026120824_interview_club_publish'])
     await db.exec(await migration(name));
   const year = new Date().getFullYear();
   await db.exec(`INSERT INTO profile_details(user_id,birth_year) VALUES('${id(103)}',${year - 30}),('${id(104)}',${year - 15});
@@ -491,6 +491,7 @@ test('interview admin edits: club admins only, published text changes everywhere
     const iAlex = await make(301, M1, 103), iLea = await make(302, M2, 104), draft = await make(303, M1, 104);
     await as(103, `SELECT interview_answer($1,'[{"question_id":"q1","texte":"J''ai étais focus."},{"question_id":"q2","texte":"Contre Alex Laurns, dur."}]'::jsonb)`, [iAlex]);
     await as(104, `SELECT interview_answer($1,'[{"question_id":"q1","texte":"Super."}]'::jsonb)`, [iLea]);
+    await db.exec(`UPDATE live_interviews SET status='published',published_at=now() WHERE status='submitted'`); // publiées par le club
     await db.exec(`UPDATE live_interviews SET published_at=now()-interval '1 day' WHERE id='${iAlex}'`);
     const publishedAt = (await db.query(`SELECT published_at FROM live_interviews WHERE id='${iAlex}'`)).rows[0].published_at;
 
@@ -588,9 +589,10 @@ test('interview spelling: proposal kept until the player chooses, chosen version
     await err(answer(103, iv, 'autre'), /VALIDATION_ERROR/);
 
     // Choix : version corrigée publiée, texte du joueur gardé, plus de proposition dans interview_get.
-    await answer(103, iv, 'corrected');
+    assert.deepEqual((await answer(103, iv, 'corrected'))[0].r, { status: 'submitted' });
     const done = await state(iv);
-    assert.deepEqual([done.status, done.v, done.p.map((a) => a.texte)], ['published', 'corrected', ['Je me suis reconcentré.', 'Contre Paul, dur.', '']]);
+    assert.deepEqual([done.status, done.v, done.p.map((a) => a.texte)], ['submitted', 'corrected', ['Je me suis reconcentré.', 'Contre Paul, dur.', '']]);
+    await as(101, 'SELECT interview_admin_publish($1,$2,false)', [C1, M1]);
     assert.equal((await db.query(`SELECT answers->0->>'texte' t FROM live_interviews WHERE id='${iv}'`)).rows[0].t, 'Je me suis re concentré');
     assert.equal((await as(null, 'SELECT interview_public_get($1) r', [iv]))[0].r.items[0].answer, 'Je me suis reconcentré.');
     assert.equal((await get(iv)).answers_corrected, null);
@@ -611,6 +613,84 @@ test('interview spelling: proposal kept until the player chooses, chosen version
     await err(save(capped, 103, [{ question_id: 'q1', texte: 'D.' }]), /Interview introuvable/);
     assert.equal((await get(capped)).status, 'expired');
     assert.equal((await state(capped)).status, 'ready', 'never published automatically');
+  } finally {
+    await db.close();
+  }
+});
+
+// Addendum D6 (2026120824) : le joueur envoie, un admin publie la rencontre et choisit de notifier.
+test('interview club publishing: submitted until an admin publishes the rencontre, player and members notified', async () => {
+  const { db, as, M1, M2, make } = await setupPublishing();
+  try {
+    await db.exec(`INSERT INTO team_competitions VALUES('${id(61)}','Interclubs','3S1D');
+      INSERT INTO team_equipes VALUES('${id(62)}','${id(61)}',1);
+      INSERT INTO team_etapes VALUES('${id(63)}','${id(62)}');
+      INSERT INTO team_rencontres VALUES('${id(60)}','${C1}','${id(63)}','TC Montauban',now(),0,0);
+      UPDATE live_matches SET team_rencontre_id='${id(60)}' WHERE id IN ('${M1}','${M2}');`);
+    // Appareils : 101 admin, 102 manager (actus), 103 joueur (actus + interviews), 104 joueuse
+    // (interviews coupées), 105 (actus coupées, interviews actives).
+    const sub = (user, news, interviews) => as(user, 'SELECT * FROM push_subscribe($1,$2,$3,$4,$5,$6,$7,$8)',
+      [C1, `https://fcm.googleapis.com/fcm/send/u${user}`, 'p'.repeat(40), 'a'.repeat(20), null, null, news, interviews]);
+    for (const [user, news, interviews] of [[101, true, true], [102, true, true], [103, true, true], [104, true, false], [105, false, true]])
+      await sub(user, news, interviews);
+    await db.exec('DELETE FROM content_push_deliveries');
+    const send = (user, key, texte) => as(user, 'SELECT interview_answer($1,$2::jsonb) r', [key, JSON.stringify([{ question_id: 'q1', texte }])]).then((r) => r[0].r);
+    const iAlex = await make(321, M1, 103), iLea = await make(322, M2, 104);
+    assert.deepEqual(await send(103, iAlex, 'Une belle bagarre.'), { status: 'submitted' });
+    await send(104, iLea, 'Super journée.');
+
+    // Envoyée : rien de public, rien dans le fil ni le live ; le joueur la voit dans « Mes interviews ».
+    assert.equal((await as(null, 'SELECT interview_public_get($1) r', [iAlex]))[0].r, null);
+    assert.equal((await as(103, 'SELECT club_feed($1) r', [C1]))[0].r.has_interviews, false);
+    assert.deepEqual((await as(null, 'SELECT live_match_interviews($1,$2) r', [M1, C1]))[0].r, []);
+    const mine = (await as(103, 'SELECT interview_my_list($1) r', [C1]))[0].r.find((x) => x.id === iAlex);
+    assert.equal(mine.status, 'submitted');
+    assert.ok(mine.submitted_at);
+
+    // À publier : admins seulement, une carte par rencontre ; correction possible avant publication.
+    for (const user of [102, 103, 106]) await err(as(user, 'SELECT interview_admin_pending($1)', [C1]), /Réservé aux administrateurs/);
+    const pending = (await as(101, 'SELECT interview_admin_pending($1) r', [C1]))[0].r;
+    assert.deepEqual(pending.map((g) => [g.key, g.context.kind, g.published_count, g.interviews.map((x) => [x.id, x.status])]),
+      [[id(60), 'rencontre', 0, [[iAlex, 'submitted'], [iLea, 'submitted']]]]);
+    const fixed = (await as(101, 'SELECT interview_admin_update_answer($1,$2,$3) r', [iAlex, 'q1', 'Une belle bagarre !']))[0].r;
+    assert.equal(fixed.items[0].answer, 'Une belle bagarre !');
+    assert.equal((await as(101, 'SELECT interview_admin_list($1) r', [C1]))[0].r.length, 0, 'published list stays empty');
+
+    // Publication : refusée hors admin ; puis la rencontre entière, avec notification aux membres.
+    const publish = (user, group, notify) => as(user, 'SELECT interview_admin_publish($1,$2,$3) r', [C1, group, notify]).then((r) => r[0].r);
+    for (const user of [102, 103]) await err(publish(user, id(60), true), /Seuls les administrateurs/);
+    assert.deepEqual(await publish(101, id(60), true), { published: 2, notified: 1 });
+    const jobs = (await db.query(`SELECT s.user_id,d.kind,d.title,d.body,d.url FROM content_push_deliveries d
+      JOIN course_push_subscriptions s ON s.id=d.subscription_id ORDER BY s.user_id`)).rows;
+    assert.deepEqual(jobs.map((j) => [j.user_id, j.kind, j.url]), [
+      [id(102), 'interview_group', `/interviews/${iAlex}`],
+      [id(103), 'interview_online', `/interviews/${iAlex}`],
+    ], 'admin, players and news-off devices excluded from the member push; 104 has interviews off');
+    assert.equal(jobs[0].body, 'Alex et Léa racontent la rencontre de l’équipe 1 contre TC Montauban');
+    assert.match(jobs[1].body, /^Le club a publié ton interview après ton match contre Paul/);
+    const row = (await db.query(`SELECT status,published_at FROM live_interviews WHERE id='${iLea}'`)).rows[0];
+    assert.equal(row.status, 'published');
+    assert.ok(row.published_at);
+    assert.equal((await as(103, 'SELECT club_feed($1) r', [C1]))[0].r.items[0].count, 2);
+    assert.equal((await as(null, 'SELECT interview_public_get($1) r', [iAlex]))[0].r.items[0].answer, 'Une belle bagarre !');
+    await err(publish(101, id(60), true), /Aucune interview à publier/);
+
+    // Interview arrivée plus tard : publiée seule, sans notification aux membres ; le joueur est prévenu.
+    const late = await make(323, M1, 105);
+    await send(105, late, 'En retard mais présent.');
+    const again = (await as(101, 'SELECT interview_admin_pending($1) r', [C1]))[0].r;
+    assert.deepEqual(again.map((g) => [g.published_count, g.interviews.length]), [[2, 1]]);
+    await db.exec('DELETE FROM content_push_deliveries');
+    assert.deepEqual(await publish(108, id(60), false), { published: 1, notified: 0 }, 'super-admin');
+    assert.deepEqual((await db.query(`SELECT s.user_id,d.kind FROM content_push_deliveries d
+      JOIN course_push_subscriptions s ON s.id=d.subscription_id`)).rows, [{ user_id: id(105), kind: 'interview_online' }]);
+
+    // Le joueur peut retirer une interview envoyée, avant publication.
+    const withdrawn = await make(324, M2, 103);
+    await send(103, withdrawn, 'Finalement non.');
+    await as(103, 'SELECT interview_delete($1)', [withdrawn]);
+    assert.equal((await db.query(`SELECT status FROM live_interviews WHERE id='${withdrawn}'`)).rows[0].status, 'removed');
+    assert.deepEqual((await as(101, 'SELECT interview_admin_pending($1) r', [C1]))[0].r, []);
   } finally {
     await db.close();
   }

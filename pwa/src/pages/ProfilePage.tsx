@@ -106,12 +106,14 @@ function InterviewsSection({ clubId, userId }: { clubId: string; userId: string 
     <ul className={cardClass}>
       {list.data.map((i) => {
         const published = i.status === 'published';
+        const answered = published || i.status === 'submitted';
         const hours = Math.max(1, Math.ceil((new Date(i.expires_at).getTime() - Date.now()) / 3_600_000));
         return <Row key={i.id}
           label={`${i.result === 'win' ? 'Victoire' : i.result === 'loss' ? 'Défaite' : 'Match'} contre ${i.opponent}`}
-          hint={published && i.published_at ? `Publiée le ${shortDay(i.published_at)}` : `À répondre · encore ${hours} h`}
-          leading={<span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 rounded-full ${published ? '' : 'bg-primary'}`} />}
-          value={published ? 'Voir' : 'Répondre'}
+          hint={published && i.published_at ? `Publiée le ${shortDay(i.published_at)}`
+            : answered ? 'Envoyée au club · en attente de publication' : `À répondre · encore ${hours} h`}
+          leading={<span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 rounded-full ${answered ? '' : 'bg-primary'}`} />}
+          value={answered ? 'Voir' : 'Répondre'}
           onClick={() => navigate(`/interviews/${i.id}`)} />;
       })}
     </ul>
