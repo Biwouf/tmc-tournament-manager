@@ -8,7 +8,7 @@ import { clipRect, font, measure, type Ctx2D, type FrameAssets } from '../_kit/d
 import type { RencontresTexts } from '../types';
 import { HOUSE, PLANE, crest, logoPlate, drawFit, ease, filmGrain, fitText, halftoneTile, icon, motionTrail, prog, spring, stagePill, text } from '../_kit/fx';
 import { partnerPlates } from '../_kit/partners';
-import { GOLD, SAFE_TOP, opponentLogo, dateHeadline } from '../_kit/rencontres';
+import { GOLD, SAFE_TOP, opponentLogo, dateHeadline, dayTag, type TplDay } from '../_kit/rencontres';
 import { drawPlayerPhoto, lineupRows, playerBig, playerPhoto, playerSmall } from '../_kit/lineup';
 import type { AfficheLineup, AfficheScreen, AfficheTimeline } from './timeline';
 
@@ -145,14 +145,29 @@ function intro(g: Ctx2D, c: Ctx) {
     drawFit(g, fd, { x: 60, w: 960, top: dTop + 20, weight: 900, family: BIG_SHOULDERS, color: pal.accentOnDark, align: 'center' });
     g.restore();
   }
-  const hrs = tl.days.map((d) => d.hours).join('  /  ');
+  // Plusieurs jours : chaque horaire est précédé de son jour (« SAM. 12 DÉC.  15H  /  DIM. 13 DÉC.  9H »).
+  const multi = tl.days.length > 1;
+  const hrs = tl.days.map((d) => (multi && d.hours ? `${dayTag(d)}  ${d.hours}` : d.hours)).filter(Boolean).join('  /  ');
   const ph = prog(T, 0.85, 0.3, ease.expoOut);
   if (ph > 0) {
     g.save();
     g.globalAlpha *= ph;
-    text(g, hrs.toUpperCase(), 540, dTop + 200 + (1 - ph) * 20, 54, 700, PLEX_MONO, tn.fg, 'center', 2);
+    const hs = multi ? fitText(g, hrs.toUpperCase(), { maxW: 960, maxH: 60, max: 54, weight: 700, family: PLEX_MONO, maxLines: 1, ls: 0.03 }) : null;
+    if (hs) drawFit(g, hs, { x: 60, w: 960, top: dTop + 200 + (1 - ph) * 20, weight: 700, family: PLEX_MONO, color: tn.fg, ls: 0.03, align: 'center' });
+    else text(g, hrs.toUpperCase(), 540, dTop + 200 + (1 - ph) * 20, 54, 700, PLEX_MONO, tn.fg, 'center', 2);
     g.restore();
   }
+}
+
+/** Étiquette du jour (« SAM. 12 DÉC. ») en cartouche papier, seulement quand le week-end compte plusieurs jours. */
+function dayPill(g: Ctx2D, d: TplDay, x: number, top: number, h: number, size: number, ink: string) {
+  const label = dayTag(d);
+  g.font = font(700, size, PLEX_MONO);
+  const w = measure(g, label, 2) + size * 1.1;
+  g.fillStyle = PAPER;
+  g.fillRect(x, top, w, h);
+  text(g, label, x + size * 0.55, top + (h - size) / 2, size, 700, PLEX_MONO, ink, 'left', 2);
+  return w;
 }
 
 /* ---------- Écran d'une rencontre ---------- */
@@ -207,11 +222,24 @@ function screen(g: Ctx2D, sc: AfficheScreen, c: Ctx) {
 
   header(g, c, 1, tn, `${String(sc.i + 1).padStart(2, '0')} / ${String(tl.n).padStart(2, '0')}`);
 
+  // Plusieurs jours : le jour de la rencontre, au-dessus de l'heure (seule l'heure descend : catégorie,
+  // compétition et tout le bas de l'écran gardent leur place, en deçà de la zone sûre basse).
+  const multi = tl.days.length > 1;
+  if (multi) {
+    const pj = prog(u, 0, 0.3, ease.expoOut);
+    g.save();
+    g.globalAlpha *= pj;
+    g.translate((1 - pj) * -600, 0);
+    dayPill(g, sc.day, 56, 352, 44, 26, INK);
+    g.restore();
+  }
+  const dyT = multi ? 30 : 0;
+
   // Heure géante + catégorie (une seule fois) + compétition
   const pt = prog(u, 0, 0.3, ease.expoOut);
   g.save();
   g.translate((1 - pt) * -600, 0);
-  const tw = text(g, m.time.toUpperCase(), 56, 370, 190, 900, BIG_SHOULDERS, tn.fg, 'left');
+  const tw = text(g, m.time.toUpperCase(), 56, 370 + dyT, 190, 900, BIG_SHOULDERS, tn.fg, 'left');
   g.restore();
   const pc = prog(u, 0.08, 0.3, ease.expoOut);
   if (pc > 0) {
@@ -342,7 +370,7 @@ function lineup(g: Ctx2D, sc: AfficheLineup, c: Ctx) {
     g.save();
     g.globalAlpha *= pr;
     g.translate((1 - pr) * 160, 0);
-    const line = `${m.team}  ·  VS ${m.opp.name}`;
+    const line = `${tl.days.length > 1 ? `${dayTag(sc.day)}  ·  ` : ''}${m.team}  ·  VS ${m.opp.name}`;
     const fl = fitText(g, line, { maxW: 968, maxH: 50, max: 44, weight: 700, family: INSTRUMENT, maxLines: 1, ls: 0.06 });
     drawFit(g, fl, { x: 56, w: 968, top: 548, weight: 700, family: INSTRUMENT, color: tn.fgA(0.88), ls: 0.06 });
     g.restore();
@@ -465,12 +493,43 @@ function recap(g: Ctx2D, c: Ctx) {
     g.restore();
   }
   const rows = tl.screens, top0 = 500 + ft.size, avail = 1500 - top0;
-  const rowH = Math.min(200, avail / rows.length), gap = 14;
-  rows.forEach((sc, i) => {
-    const m = sc.m, y = top0 + i * rowH;
+  // Plusieurs jours : un intertitre de jour (« SAM. 12 DÉC. » suivi d'un filet) ouvre chaque journée.
+  const multi = tl.days.length > 1;
+  type Item = { sc?: AfficheScreen; day?: TplDay; y: number; h: number };
+  const items: Item[] = [];
+  let rowH: number, gap: number;
+  if (!multi) {
+    rowH = Math.min(200, avail / rows.length); gap = 14;
+    rows.forEach((sc, i) => items.push({ sc, y: top0 + i * rowH, h: rowH - gap }));
+  } else {
+    const headH = 62, nd = tl.days.length;
+    rowH = Math.min(200, (avail - nd * headH) / rows.length); gap = 14;
+    let y = top0, prev: TplDay | null = null;
+    for (const sc of rows) {
+      if (sc.day !== prev) { items.push({ day: sc.day, y, h: headH }); y += headH; prev = sc.day; }
+      items.push({ sc, y, h: rowH - gap }); y += rowH;
+    }
+  }
+  items.forEach((it, k) => {
+    if (it.day) {
+      const p = prog(u, 0.3 + k * 0.12, 0.4, ease.expoOut);
+      if (p <= 0) return;
+      const label = dayTag(it.day);
+      g.save();
+      g.translate((1 - p) * -1100, 0);
+      g.font = font(700, 32, PLEX_MONO);
+      const lw = measure(g, label, 2);
+      text(g, label, 56, it.y + 10, 32, 700, PLEX_MONO, tn.accent, 'left', 2);
+      g.fillStyle = tn.fgA(0.35);
+      g.fillRect(56 + lw + 24, it.y + 25, Math.max(0, 1024 - 56 - lw - 24), 3);
+      g.restore();
+      return;
+    }
+    const sc = it.sc!, i = rows.indexOf(sc);
+    const m = sc.m, y = it.y;
     const p = prog(u, 0.3 + i * 0.12, 0.4, ease.expoOut);
     if (p <= 0) return;
-    const h = rowH - gap;
+    const h = it.h;
     g.save();
     g.translate((1 - p) * (i % 2 ? 1100 : -1100), 0);
     g.fillStyle = PAPER;

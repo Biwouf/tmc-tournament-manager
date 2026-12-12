@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { toTplRencontre, groupDays, dateHeadline, shortDate, clock, opponentLogoUrls, opponentLogo } from '../src/videoTemplates/_kit/rencontres.ts';
+import { toTplRencontre, groupDays, dateHeadline, shortDate, dayTag, clock, opponentLogoUrls, opponentLogo } from '../src/videoTemplates/_kit/rencontres.ts';
 import { buildAfficheTimeline, buildAfficheStoryParts } from '../src/videoTemplates/rencontres-affiche/timeline.ts';
 import { buildCourtTimeline, buildCourtStoryParts } from '../src/videoTemplates/rencontres-court/timeline.ts';
 import { buildBroadcastTimeline, buildBroadcastParts } from '../src/videoTemplates/rencontres-broadcast/timeline.ts';
@@ -123,4 +123,20 @@ test('Final-phase stage reaches the three templates in upper case; pool matches 
   assert.equal(toTplRencontre({ ...CASTEL[0], stage: '1/4 de finale' }).stage, '1/4 DE FINALE');
   assert.equal(toTplRencontre({ ...CASTEL[0], stage: null }).stage, null);
   assert.equal(toTplRencontre(CASTEL[0]).stage, null);
+});
+
+test('Affiche matchday: each screen and lineup knows its day; dayTag gives « SAM. 12 DÉC. »', () => {
+  const wk = [
+    r('15:00', 'TENNIS QUERCY CAUSSADAIS 1', 'away', 'hommes', 2, '2026-12-12'),
+    r('09:00', 'PORTET ETOILE PORTESIENNE TC 1', 'away', 'femmes', 1, '2026-12-12'),
+    r('09:00', 'MONTECH TENNIS CLUB 2', 'home', 'hommes', 3, '2026-12-13'),
+  ];
+  const tl = buildAfficheTimeline(wk, { compo: true });
+  assert.equal(tl.days.length, 2);
+  assert.deepEqual(tl.screens.map((s) => dayTag(s.day)), ['SAM. 12 DÉC.', 'SAM. 12 DÉC.', 'DIM. 13 DÉC.']);
+  assert.deepEqual(tl.lineups.map((s) => dayTag(s.day)), ['SAM. 12 DÉC.', 'SAM. 12 DÉC.', 'DIM. 13 DÉC.']);
+  assert.equal(dayTag(groupDays([r('09:00', 'X TC 1', 'home', 'hommes', 1, '2026-12-01')])[0]), 'MAR. 1ER DÉC.');
+  assert.equal(dayTag(groupDays([r('09:00', 'X TC 1', 'home', 'hommes', 1, '2027-05-08')])[0]), 'SAM. 8 MAI');
+  // Un seul jour : la timeline n'a qu'un jour, le gabarit garde donc son rendu d'origine.
+  assert.equal(buildAfficheTimeline(CASTEL).days.length, 1);
 });

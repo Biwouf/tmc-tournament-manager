@@ -678,6 +678,12 @@ effets communs `_kit/fx.ts`. Direction artistique validée le 28/11/2026 : ne pa
   pastille dans le récap). Sans logo, ou si le chargement échoue, composition typographique : nom du
   club adverse en grand, auto-ajusté sur 1 à 3 lignes, ligne secondaire (ville / numéro d'équipe) ; en
   Broadcast, nom répété en contour dégradé en écho. Jamais d'initiales pour l'adversaire.
+- **Affiche matchday sur plusieurs jours** (12/12/2026) : quand les rencontres tombent sur plusieurs
+  jours, le jour (`dayTag` : « SAM. 12 DÉC. », point seulement si le mois est abrégé) est écrit
+  partout : horaires de l'intro précédés de leur jour, cartouche papier au-dessus de l'heure de chaque
+  face-à-face (seule l'heure descend de 30 px, le bas de l'écran ne bouge pas), jour en tête de la
+  ligne de rappel de l'écran de compo, intertitre de jour suivi d'un filet dans le récap. Un seul jour :
+  rendu inchangé.
 
 
 #### Compo dans les trois modèles (03/12/2026)

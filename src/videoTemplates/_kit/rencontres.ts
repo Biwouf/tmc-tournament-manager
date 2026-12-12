@@ -157,3 +157,8 @@ export function clock(time: string): string {
   const m = /^(\d{1,2})h(\d{0,2})$/.exec(time);
   return m ? `${m[1].padStart(2, '0')}:${(m[2] || '00').padStart(2, '0')}` : time;
 }
+/** Jour court d'une rencontre : « SAM. 12 DÉC. », « DIM. 1ER DÉC. », « SAM. 9 MAI » (point seulement si abrégé). */
+export function dayTag(d: Pick<TplDay, 'day' | 'num' | 'month'>): string {
+  const ma = MOIS_COURTS[d.month] ?? d.month;
+  return `${d.day.slice(0, 3)}. ${d.num.toLocaleUpperCase('fr-FR')} ${ma}${ma === d.month ? '' : '.'}`;
+}
