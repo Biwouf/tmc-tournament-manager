@@ -39,6 +39,13 @@ test('genre, type and category from real Ten’Up championship names; never a gu
   assert.deepEqual(deduce('Raquettes FFT Mixte'), ['adultes', 'Seniors', 'mixte']);
   assert.deepEqual(deduce('Coupe de Printemps 13/14 ans Garçons'), ['jeunes', '13/14 ans', 'garcons']);
   assert.deepEqual(deduce('Championnat 15/16 ans Filles'), ['jeunes', '15/16 ans', 'filles']);
+  // Plus jeunes, tranches sur plusieurs années (8/10 ans Orange, Lacanau, décembre 2026).
+  assert.deepEqual(deduce('8/10 ans Orange G (+F) 2027'), ['jeunes', '8/10 ans', null]);
+  assert.deepEqual(io.deduceCompetition({ url: 'u', nom: 'Plateau Orange', format: '2S1D', singles_set3_format: 'super_tiebreak' }, { category: '7/10 ans', genre: 'Homme' }).categorie, '7/10 ans');
+  const orangeTeam = io.deduceCompetition({ url: 'u', nom: '8/10 ans Orange G (+F) 2027', format: '2S1D', singles_set3_format: 'super_tiebreak' }, { category: '7/10 ans', genre: 'Homme' });
+  assert.deepEqual([orangeTeam.type, orangeTeam.categorie, orangeTeam.genre], ['jeunes', '8/10 ans', 'garcons']);
+  assert.equal(labels.inferCategorie('Coupes de Gironde 3° série Dames 2027'), null);
+  assert.equal(labels.inferCategorie('Tournoi 2026/2027'), null, 'a season is not an age range');
   // Doute → null : le fondateur choisit.
   assert.deepEqual(deduce('Pyrénées Interclubs'), ['adultes', 'Seniors', null]);
   assert.deepEqual(deduce('Championnat Interclubs Seniors Plus 45'), ['adultes', '+45 ans', null]);
