@@ -25,8 +25,8 @@ export type AfficheTimeline = {
 };
 
 export const AFFICHE_BEAT = 0.5;
-/** Écran de compo : 2,5 s (5 temps) ; compo pas encore saisie : 1,5 s. */
-export const afficheLineupSeconds = (m: TplRencontre) => (m.players?.length ? 2.5 : 1.5);
+/** Écran de compo : 4 s (8 temps), le temps de lire les noms ; compo pas encore saisie : 2 s. */
+export const afficheLineupSeconds = (m: TplRencontre) => (m.players?.length ? 4 : 2);
 export type AfficheOptions = { compo?: boolean };
 
 export function buildAfficheTimeline(matches: TeamMatch[], { compo = false }: AfficheOptions = {}): AfficheTimeline {
@@ -36,9 +36,10 @@ export function buildAfficheTimeline(matches: TeamMatch[], { compo = false }: Af
   let t = 0;
   const intro = { s: t, e: (t += 1.5) };
   // Rythme varié : premier et dernier écrans plus longs (2,5 s), les autres 2 s ; seul : 3 s.
+  // Avec la compo, chaque écran de rencontre prend un temps de plus (0,5 s) pour rester lisible.
   const lineups: AfficheLineup[] = [];
   const screens: AfficheScreen[] = all.map(({ m, day }, i) => {
-    const d = n === 1 ? 3 : i === 0 || i === n - 1 ? 2.5 : 2;
+    const d = (n === 1 ? 3 : i === 0 || i === n - 1 ? 2.5 : 2) + (compo ? AFFICHE_BEAT : 0);
     const s = t;
     t += d;
     const scr = { m, day, i, s, e: t, dark: !m.home };
