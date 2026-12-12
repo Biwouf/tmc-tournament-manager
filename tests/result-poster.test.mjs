@@ -16,6 +16,16 @@ test('Finished results respect double weighting and ignore stale persisted total
   assert.deepEqual(finalResult(rencontre, lines, '3S1D'), { club: 3, adverse: 1 });
   assert.deepEqual(finalResult(rencontre, [line('simple', 'club'), line('simple', 'club'), line('double', 'adverse')], '2S1D2'), { club: 2, adverse: 2 });
 });
+test('A double left unplayed because the encounter was already decided does not block the poster', () => {
+  const singles = (...winners) => winners.map(winner => line('simple', winner));
+  assert.deepEqual(finalResult({ ...rencontre, score_club: 3, score_adverse: 0 }, singles('club', 'club', 'club'), '3S1D2'), { club: 3, adverse: 0 });
+  assert.deepEqual(finalResult(rencontre, singles('adverse', 'adverse', 'adverse'), '3S1D'), { club: 0, adverse: 3 });
+  // The double could still have changed the outcome: the result stays provisional.
+  assert.equal(finalResult(rencontre, singles('club', 'club', 'adverse'), '3S1D2'), null);
+  assert.equal(finalResult(rencontre, singles('club', 'club', 'adverse'), '3S1D'), null);
+  // Every single is required, whatever the lead.
+  assert.equal(finalResult(rencontre, [...singles('club', 'club'), line('double', 'club')], '3S1D2'), null);
+});
 test('Manual results, ties, zero scores and encounter WO remain available', () => {
   assert.deepEqual(finalResult({ ...rencontre, score_club: 0, score_adverse: 0 }, [], '3S1D'), { club: 0, adverse: 0 });
   assert.deepEqual(finalResult({ ...rencontre, wo: true }, [line('simple', null)], '3S1D'), { club: 3, adverse: 1 });

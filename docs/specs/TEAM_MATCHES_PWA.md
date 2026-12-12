@@ -150,7 +150,8 @@ rencontre depuis sa fiche ; comme au BO, la rencontre repasse alors à confirmer
 ### Visuels de fin de rencontre — 30 novembre 2026
 - Réservés aux **admins du club** (et super-admins, `course_is_admin`) ; les capitaines n'y ont
   pas accès. Même rendu que le BO (`shared/renderResultPoster.ts`), même règle de résultat
-  définitif (`finalResult`) : tous les matchs ont un vainqueur, ou score figé / WO.
+  définitif (`finalResult`) : tous les matchs ont un vainqueur, ou score figé / WO. Un double
+  sans enjeu non joué (ex. 3-0 en 3S1D) peut manquer, même règle que `team_rencontre_complete`.
 - Revue UX de la PR #297 (option A) : on **partage** un visuel déjà prêt, on ne le fabrique pas.
   Pas de mode sélection, pas de bouton « Générer ».
 - **Formats** : Story 1080×1920 (9:16, défaut ; zones sûres de 230 px en haut et 320 px en bas)

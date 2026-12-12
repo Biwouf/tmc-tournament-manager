@@ -14,7 +14,11 @@ export interface PosterLine {
 }
 export interface PosterFormatSpec { simples: number; doubles: number; doublePoints: number }
 
-/** Score final partageable, `null` tant qu'un résultat reste provisoire. */
+/**
+ * Score final partageable, `null` tant qu'un résultat reste provisoire. Tous les simples sont
+ * requis ; un double peut manquer s'il était sans enjeu (non joué, ex. 3-0 en 3S1D), même
+ * règle que `team_rencontre_complete` en base.
+ */
 export function finalResult(
   rencontre: { score_club: number | null; score_adverse: number | null; wo: boolean },
   lines: Pick<PosterLine, 'match_type' | 'gagnant'>[],
@@ -24,7 +28,9 @@ export function finalResult(
   if (rencontre.wo || lines.length === 0) {
     return saved ? { club: rencontre.score_club!, adverse: rencontre.score_adverse! } : null;
   }
-  if (lines.length !== spec.simples + spec.doubles || lines.some(line => !line.gagnant)) return null;
+  const simples = lines.filter(line => line.match_type === 'simple').length;
+  const doubles = lines.length - simples;
+  if (simples !== spec.simples || doubles > spec.doubles || lines.some(line => !line.gagnant)) return null;
   let club = 0;
   let adverse = 0;
   for (const line of lines) {
@@ -32,6 +38,7 @@ export function finalResult(
     if (line.gagnant === 'club') club += points;
     else adverse += points;
   }
+  if (doubles < spec.doubles && Math.abs(club - adverse) <= (spec.doubles - doubles) * spec.doublePoints) return null;
   return { club, adverse };
 }
 

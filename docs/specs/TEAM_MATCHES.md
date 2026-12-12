@@ -1108,4 +1108,6 @@ n'est souvent pas joué. Ten'Up ne le publie pas : la feuille ne contient que le
   porte un live, la synchro est refusée (« Vérifiez-le manuellement »).
 - PWA : le bouton « Vérifier et confirmer la rencontre » suit la même règle (`rencontreComplete`).
 - Visuels de fin de rencontre (BO et PWA) : une rencontre confirmée compte comme terminée, même si
-  tous les points du format ne sont pas attribués.
+  tous les points du format ne sont pas attribués. Le score du visuel (`finalResult`,
+  `shared/resultPoster.ts`) applique la même règle que `team_rencontre_complete` : sans elle, un
+  3-0 sans double restait bloqué (correctif du 09/12/2026).
