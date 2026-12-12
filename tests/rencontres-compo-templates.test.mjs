@@ -117,11 +117,14 @@ test('Timelines without the compo option are unchanged (no lineup screen)', () =
   assert.ok(buildCourtTimeline(four(SQUAD)).legs.every((l) => l.lineup === null));
 });
 
-test('Compo: 4 matches with a squad fit under the 30 s Facebook cap, one lineup per match right after its face-à-face', () => {
+test('Compo: 4 matches with a squad, one lineup per match right after its face-à-face', () => {
   for (const [name, build, parts] of BUILDERS) {
     const tl = build(four(SQUAD), { compo: true });
-    assert.ok(tl.total > build(four(SQUAD)).total && tl.total <= 30, `${name}: ${tl.total}`);
-    assert.equal(parts(four(SQUAD), 30, { compo: true }).length, 1, `${name} one part`);
+    assert.ok(tl.total > build(four(SQUAD)).total, `${name}: ${tl.total}`);
+    // Affiche laisse le temps de lire la compo (4 s) : 4 rencontres passent en 2 stories.
+    const expected = name === 'affiche' ? 2 : 1;
+    if (expected === 1) assert.ok(tl.total <= 30, `${name}: ${tl.total}`);
+    assert.equal(parts(four(SQUAD), 30, { compo: true }).length, expected, `${name} ${expected} part(s)`);
   }
   const a = buildAfficheTimeline(four(SQUAD), { compo: true });
   assert.equal(a.lineups.length, 4);

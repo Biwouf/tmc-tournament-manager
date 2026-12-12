@@ -691,7 +691,8 @@ compo » de `RencontresAnimationSection`, `true` par défaut) et `TeamMatch.comp
   compo pas encore saisie : écran bref « Compo à venir » (places vides en pointillés), jamais d'écran vide.
 - **Affiche** : titre « LA COMPO » qui claque, une rangée papier en biseau par joueur (portrait carré, nom
   géant auto-ajusté, prénom, classement en pastille d'accent), coupes sur le tempo de 0,5 s (écran de
-  compo : 2,5 s ; « à venir » : 1,5 s). **Court** : la balle roule vers un second spot et y fait atterrir
+  compo : 4 s ; « à venir » : 2 s ; chaque face-à-face gagne 0,5 s, et 4 rencontres passent donc en 2
+  stories). **Court** : la balle roule vers un second spot et y fait atterrir
   une carte de compo (portraits ronds en grille 1 × 3, 2 × 2 ou 2 × 3, anneau d'accent ; 2,7 s ; « à
   venir » 1,9 s). **Broadcast** : panneau de verre « composition d'équipe », une ligne par joueur
   (n°, portrait, nom, classement tabulaire), 2,7 s ; « à venir » 1,8 s.
