@@ -380,7 +380,7 @@ function LiveMatchScreen({
             clubId={clubId!}
             userId={userId!}
             matchId={match.id}
-            iconOnly
+            className="live-follow"
             onChange={(following) => setFollowToast(followToastText(following))}
           />
         )}

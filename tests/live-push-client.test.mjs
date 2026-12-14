@@ -86,42 +86,38 @@ async function mount(element) {
   return { close: () => act(async () => root.unmount()) };
 }
 
-test('follow bell subscribes the device first, then toggles the match alerts', async () => {
+test('follow button subscribes the device first, then toggles the match alerts', async () => {
   const { calls, live } = harness();
   const screen = await mount(h(live.LiveFollowButton, { clubId: 'club', userId: 'me', matchId: 'm1' }));
   try {
-    assert.equal(button('Alertes').getAttribute('aria-pressed'), 'false');
-    await click('Alertes');
+    assert.equal(button('Fins de set + fil').getAttribute('aria-pressed'), 'false');
+    await click('Fins de set + fil');
     assert.deepEqual(calls.filter(([n]) => n !== 'live_my_follows').map(([n]) => n), ['enablePush', 'live_follow']);
     assert.deepEqual(calls.find(([n]) => n === 'enablePush')[1], {}, 'following never changes the device preferences');
-    assert.match(document.body.textContent, /Alertes activées/);
-    await click('Alertes activées');
+    assert.equal(button('Activé').getAttribute('aria-pressed'), 'true');
+    await click('Activé');
     assert.equal(calls.filter(([n]) => n === 'enablePush').length, 1);
     assert.equal(calls.at(-1)[1].p_on, false);
-    assert.doesNotMatch(document.body.textContent, /Alertes activées/);
+    assert.ok(button('Fins de set + fil'));
   } finally { await screen.close(); }
 });
 
-test('list cards show the bell alone, with an accessible name and tooltip', async () => {
+test('follow button always shows its label, with an accessible name', async () => {
   const { live } = harness();
-  const screen = await mount(h(live.LiveFollowButton, { clubId: 'club', userId: 'me', matchId: 'm1', iconOnly: true }));
+  const screen = await mount(h(live.LiveFollowButton, { clubId: 'club', userId: 'me', matchId: 'm1' }));
   try {
     const bell = buttons()[0];
-    assert.equal(bell.textContent, '');
-    assert.equal(bell.getAttribute('aria-label'), 'Recevoir les alertes de ce match');
-    assert.equal(bell.getAttribute('title'), 'Alertes');
-    await act(async () => bell.click());
-    await flush();
-    assert.equal(buttons()[0].getAttribute('aria-pressed'), 'true');
-    assert.equal(buttons()[0].getAttribute('title'), 'Alertes activées');
+    assert.equal(bell.textContent, 'Fins de set + fil');
+    assert.equal(bell.getAttribute('aria-label'), 'Recevoir les fins de set et le fil de ce match');
+    assert.equal(bell.getAttribute('title'), null);
   } finally { await screen.close(); }
 });
 
-test('follow bell reports each successful change (live page toast)', async () => {
+test('follow button reports each successful change (live page toast)', async () => {
   const { live } = harness();
   const changes = [];
   const screen = await mount(h(live.LiveFollowButton, {
-    clubId: 'club', userId: 'me', matchId: 'm1', iconOnly: true, onChange: (on) => changes.push(on),
+    clubId: 'club', userId: 'me', matchId: 'm1', onChange: (on) => changes.push(on),
   }));
   try {
     await act(async () => buttons()[0].click()); await flush();
@@ -130,7 +126,7 @@ test('follow bell reports each successful change (live page toast)', async () =>
   } finally { await screen.close(); }
 });
 
-test('follow bell is hidden where push is unsupported', async () => {
+test('follow button is hidden where push is unsupported', async () => {
   const { live } = harness({ supported: false });
   const screen = await mount(h(live.LiveFollowButton, { clubId: 'club', userId: 'me', matchId: 'm1' }));
   try { assert.equal(buttons().length, 0); } finally { await screen.close(); }

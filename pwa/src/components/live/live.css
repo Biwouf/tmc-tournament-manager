@@ -50,6 +50,17 @@ body.has-install-banner .pwa-content.live-immersive {
 .info-button {
   margin-left: auto;
 }
+/* Bouton « Fins de set + fil » : sur un écran étroit, le titre s'efface (lu par les lecteurs d'écran). */
+@media (max-width: 400px) {
+  .live-header:has(.live-follow) h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
 .icon-button {
   min-width: 44px;
   min-height: 44px;

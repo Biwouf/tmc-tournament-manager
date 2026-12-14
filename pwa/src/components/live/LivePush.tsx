@@ -96,14 +96,13 @@ function Bell({ on, size = 'h-4 w-4' }: { on: boolean; size?: string }) {
   );
 }
 
-// Cloche « Alertes » d'un match : fins de set, fin du match et publications du fil.
-// iconOnly : cloche seule, la zone tactile reste de 44 px. onChange : après un changement réussi.
-export function LiveFollowButton({ clubId, userId, matchId, className = '', iconOnly = false, onChange }: {
+// Bouton « Fins de set + fil » d'un match : fins de set, fin du match et publications du fil.
+// onChange : après un changement réussi.
+export function LiveFollowButton({ clubId, userId, matchId, className = '', onChange }: {
   clubId: string;
   userId: string;
   matchId: string;
   className?: string;
-  iconOnly?: boolean;
   onChange?: (following: boolean) => void;
 }) {
   const queryClient = useQueryClient();
@@ -114,7 +113,6 @@ export function LiveFollowButton({ clubId, userId, matchId, className = '', icon
   if (!push.supported) return null;
   const on = !!follows.data?.includes(matchId);
   const busy = saving || push.busy || follows.isPending;
-  const label = on ? 'Alertes activées' : 'Alertes';
   async function toggle() {
     setSaving(true);
     setError('');
@@ -126,7 +124,7 @@ export function LiveFollowButton({ clubId, userId, matchId, className = '', icon
         next ? [...new Set([...ids, matchId])] : ids.filter((id) => id !== matchId));
       onChange?.(next);
     } catch (e) {
-      setError(uiMessage(e, 'Impossible de modifier les alertes.'));
+      setError(uiMessage(e, 'Impossible de modifier le suivi de ce match.'));
     } finally {
       setSaving(false);
     }
@@ -136,16 +134,13 @@ export function LiveFollowButton({ clubId, userId, matchId, className = '', icon
       <button
         type="button"
         aria-pressed={on}
-        aria-label={on ? 'Ne plus recevoir les alertes de ce match' : 'Recevoir les alertes de ce match'}
+        aria-label="Recevoir les fins de set et le fil de ce match"
         disabled={busy}
         onClick={() => void toggle()}
-        title={iconOnly ? label : undefined}
-        className={iconOnly
-          ? `inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg disabled:opacity-50 ${on ? 'text-primary-ink' : 'text-muted-foreground'}`
-          : `inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold disabled:opacity-50 ${on ? 'border-primary-ink bg-primary/10 text-primary-ink' : 'border-border text-muted-foreground'}`}
+        className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 text-xs font-semibold disabled:opacity-50 ${on ? 'border-primary-ink bg-primary/10 text-primary-ink' : 'border-border text-muted-foreground'}`}
       >
-        <Bell on={on} size={iconOnly ? 'h-5 w-5' : undefined} />
-        {!iconOnly && label}
+        <Bell on={on} />
+        {on ? 'Activé' : 'Fins de set + fil'}
       </button>
       {(error || push.error) && <span role="alert" className="mt-1 text-xs text-red-600">{error || push.error}</span>}
     </span>
