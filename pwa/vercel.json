@@ -1,5 +1,5 @@
 {
-  "ignoreCommand": "bash ../scripts/vercel-ignore-build.sh pwa shared",
+  "ignoreCommand": "bash ../scripts/vercel-ignore-build.sh pwa shared src/types.ts src/lib/theme.ts src/components/teamMatches/teamMatchLabels.ts",
   "routes": [
     {
       "src": "^/(.*)$",

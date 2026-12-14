@@ -4,12 +4,12 @@
 // option `compo` (29/11/2026) : un écran par rencontre avec sa compo à la place des cartes. Story
 // uniquement (1080 × 1920), comme la skill. Aucune dépendance au DOM ni à React — testé par
 // `npm run test:rencontres-animation`.
-import type { TeamMatch } from '../../types';
-import { GENRE_LABELS, formatCategorie } from '../../components/teamMatches/teamMatchLabels.ts';
+import type { TeamMatch } from '../../../src/types';
+import { GENRE_LABELS, formatCategorie } from '../../../src/components/teamMatches/teamMatchLabels.ts';
 import { formatHeure } from '../_kit/format.ts';
 import { dayParts, splitOpponent, type AnimOpponent } from '../_kit/rencontres.ts';
 import { STORY_MAX_SECONDS, splitStoryParts } from '../_kit/storyParts.ts';
-import { sortByRanking } from '../../../shared/tennisRankings.ts';
+import { sortByRanking } from '../../tennisRankings.ts';
 
 export type AnimRencontre = {
   time: string;

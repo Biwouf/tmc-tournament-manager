@@ -2,7 +2,7 @@
 // avec les données réelles du club (aucune image à maintenir), le nom et un badge « Aperçu » pour
 // un modèle `preview` (super-admin seul). Masqué par l'appelant quand le sujet n'a qu'un modèle.
 import { useLayoutEffect, useMemo, useRef } from 'react';
-import type { BaseTimeline, VideoDomain, VideoTemplate } from '../../videoTemplates/types';
+import type { BaseTimeline, VideoDomain, VideoTemplate } from '../../../shared/videoTemplates/types';
 
 /** Largeur d'une vignette par défaut ; l'écran Annonce en prend une plus étroite (4 sur une ligne). */
 const THUMB_W = 90;

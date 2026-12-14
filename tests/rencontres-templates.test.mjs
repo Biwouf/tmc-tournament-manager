@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { toTplRencontre, groupDays, dateHeadline, shortDate, dayTag, clock, opponentLogoUrls, opponentLogo } from '../src/videoTemplates/_kit/rencontres.ts';
-import { buildAfficheTimeline, buildAfficheStoryParts } from '../src/videoTemplates/rencontres-affiche/timeline.ts';
-import { buildCourtTimeline, buildCourtStoryParts } from '../src/videoTemplates/rencontres-court/timeline.ts';
-import { buildBroadcastTimeline, buildBroadcastParts } from '../src/videoTemplates/rencontres-broadcast/timeline.ts';
+import { toTplRencontre, groupDays, dateHeadline, shortDate, dayTag, clock, opponentLogoUrls, opponentLogo } from '../shared/videoTemplates/_kit/rencontres.ts';
+import { buildAfficheTimeline, buildAfficheStoryParts } from '../shared/videoTemplates/rencontres-affiche/timeline.ts';
+import { buildCourtTimeline, buildCourtStoryParts } from '../shared/videoTemplates/rencontres-court/timeline.ts';
+import { buildBroadcastTimeline, buildBroadcastParts } from '../shared/videoTemplates/rencontres-broadcast/timeline.ts';
 
 let id = 0;
 const r = (time, opponent, location, gender = 'hommes', teamNumber = 1, date = '2026-11-29') => ({

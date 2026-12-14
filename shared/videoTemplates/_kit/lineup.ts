@@ -2,9 +2,9 @@
 // (ImageBitmap décodés par URL dans `assets.images`), mise en page 2 à 9 joueurs et travelling lent
 // sur une photo (Ken Burns). Calcul pur, sans dessin ni DOM sauf `drawPlayerPhoto` (un appel
 // `drawImage`) : testé sous Node par `npm run test:rencontres-templates`.
-import type { TeamMatch, TeamMatchPlayer } from '../../types';
-import { photoCrop } from '../../../shared/resultPoster.ts';
-import { sortByRanking } from '../../../shared/tennisRankings.ts';
+import type { TeamMatch, TeamMatchPlayer } from '../../../src/types';
+import { photoCrop } from '../../resultPoster.ts';
+import { sortByRanking } from '../../tennisRankings.ts';
 import type { Ctx2D } from './draw';
 
 export type TplPlayer = {

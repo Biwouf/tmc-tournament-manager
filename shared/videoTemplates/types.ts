@@ -2,7 +2,7 @@
 // est un dossier de `src/videoTemplates/` dont l'`index.ts` exporte par défaut un `VideoTemplate`,
 // inscrit dans `registry.ts`. Les entrées dépendent du SUJET (tournoi, rencontres), pas du modèle :
 // tous les modèles d'un sujet lisent les mêmes données et les mêmes textes.
-import type { TeamMatch } from '../types';
+import type { TeamMatch } from '../../src/types';
 import type { Ctx2D, FrameAssets } from './_kit/draw';
 import type { AnimPalette } from './_kit/palette';
 import type { AnimOpponent } from './_kit/rencontres';

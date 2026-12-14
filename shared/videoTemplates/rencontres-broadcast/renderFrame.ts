@@ -6,7 +6,7 @@ import type { AnimPalette } from '../_kit/palette';
 import { BIG_SHOULDERS, INSTRUMENT, PLEX_MONO } from '../_kit/fonts';
 import { clamp } from '../_kit/motion';
 import { COURTS, font, measure, type Ctx2D, type FrameAssets } from '../_kit/draw';
-import { shade, withAlpha } from '../../../shared/clubPalette.ts';
+import { shade, withAlpha } from '../../clubPalette.ts';
 import { partnerPlates } from '../_kit/partners';
 import type { RencontresTexts } from '../types';
 import { HOUSE, PLANE, crest, drawFit, ease, filmGrain, fitText, icon, lerp, logoPlate, makeCanvas, prog, stagePill, text } from '../_kit/fx';

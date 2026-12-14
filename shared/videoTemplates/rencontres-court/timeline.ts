@@ -2,7 +2,7 @@
 // 3D WebGL) que la caméra survole ; une balle rebondit de spot en spot, chaque rebond fait
 // atterrir la carte d'une rencontre. Calcul pur : séquences, trajectoire de la balle (arcs
 // paraboliques), images clés de la caméra.
-import type { TeamMatch } from '../../types';
+import type { TeamMatch } from '../../../src/types';
 import { STORY_MAX_SECONDS } from '../_kit/storyParts.ts';
 import { H, W, groupDays, splitByDuration, type TplDay, type TplRencontre } from '../_kit/rencontres.ts';
 

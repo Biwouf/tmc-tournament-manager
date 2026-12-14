@@ -9,7 +9,12 @@ export default defineConfig(({ mode }) => {
     env.VERCEL_PROJECT_PRODUCTION_URL].filter(Boolean).join(',');
   return {
   define: { 'import.meta.env.VITE_ALLOWED_HOSTS': JSON.stringify(allowedHosts) },
-  resolve: { dedupe: ['react', 'react-dom'] },
+  // Les modèles vidéo de `shared/videoTemplates` importent leurs polices : résolues ici, depuis
+  // `pwa/node_modules` (le projet Vercel de la PWA n'installe pas celles de la racine).
+  resolve: {
+    dedupe: ['react', 'react-dom', '@fontsource/big-shoulders-display', '@fontsource/ibm-plex-mono',
+      '@fontsource/instrument-sans', '@fontsource/manrope', '@fontsource/prompt'],
+  },
   plugins: [
     react(),
     tailwindcss(),
@@ -40,7 +45,10 @@ export default defineConfig(({ mode }) => {
         clientsClaim: true,
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
         // Décodeur HEIC (3 Mo) chargé seulement pour lire une photo d'iPhone hors Safari, en ligne.
-        globIgnores: ['**/heic-to-*.js'],
+        // Annonce du week-end (admins et capitaines) : image et polices des modèles vidéo chargées à
+        // l'ouverture de la feuille, pas pré-cachées chez tous les membres (≈ 500 Ko).
+        globIgnores: ['**/heic-to-*.js', '**/announceStory-*.js',
+          '**/{big-shoulders-display,ibm-plex-mono,instrument-sans,manrope,prompt}-latin-*.woff2'],
         cleanupOutdatedCaches: true,
         // Hors ligne, toute route de l'app rouvre la coquille en cache. Un chemin de fichier
         // (extension) n'est jamais servi par index.html, comme sur Vercel (vercel.json).

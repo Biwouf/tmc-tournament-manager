@@ -28,6 +28,12 @@ rendu au moment de générer. L'équipe feelike ajoute de nouveaux modèles au f
 Les variantes d'un modèle (story ou carré, avec ou sans compo) sont des **options de ce modèle**, pas
 des modèles distincts.
 
+**Image fixe des rencontres = le programme (14/12/2026).** Le `posterTime` des 4 modèles de
+rencontres tombe sur le **récap** s'il y en a un, sinon sur l'écran de la rencontre unique (Classique :
+l'écran des cartes tenu, ou de la compo) ; l'écran de fin « Venez nous encourager ! » n'est plus
+l'image fixe, sauf sans rencontre. Elle sert de vignette du sélecteur, d'image story (BO et app) et
+d'image figée des premiers pas. Testé par `video-templates.test.mjs`.
+
 **Compo masquée par rencontre (14/12/2026).** Avec l'option `compo`, une rencontre marquée
 `TeamMatch.compoHidden` (équipe jeune sans accord) n'a **aucun écran de compo** : `players` vaut
 `null` (`toTplRencontre`), et Affiche, Court et Broadcast sautent son écran ou sa carte de compo
@@ -53,8 +59,14 @@ empêche d'avoir plusieurs modèles :
 
 ### 4.1 Arborescence (livrée en VT0)
 
+**Dans `shared/` depuis le 14/12/2026** (ex-`src/videoTemplates`, avec `stillImage.ts` et `bitmaps.ts`
+sortis de `src/components/videoExport`) : la PWA en tire l'image story de l'annonce
+(`pwa/src/lib/announceStory.ts`, chargé à la demande). Les modèles importent encore `src/types.ts`,
+`src/lib/theme.ts` et `teamMatchLabels.ts` du BO (suivis par l'`ignoreCommand` de la PWA) ; leurs
+polices `@fontsource` sont aussi des dépendances de `pwa/`, résolues par `resolve.dedupe`.
+
 ```
-src/videoTemplates/
+shared/videoTemplates/
   types.ts              contrat VideoTemplate, données et textes par sujet, BaseTimeline
   registry.ts           registre statique : templateById, getTemplate, listTemplates, DEFAULT_TEMPLATE
   _kit/                 primitives partagées (ex-exports de programmeAnimation)
@@ -115,7 +127,7 @@ interface VideoTemplate<D extends VideoDomain = VideoDomain, Tl extends BaseTime
   compo: boolean;                  // sait montrer la compo (sujet rencontres)
   buildTimeline(input: VideoInput[D], o: BuildOptions): Tl;
   buildStoryParts(input: VideoInput[D], maxSeconds: number, o: BuildOptions): Tl[];
-  posterTime(tl: Tl): number;      // image fixe (vignette, prefers-reduced-motion)
+  posterTime(tl: Tl): number;      // image fixe (vignette, prefers-reduced-motion, image story)
   warnings?(tl: Tl, o: BuildOptions): string[];
   render(g: Ctx2D, tl: Tl, T: number, pal: AnimPalette, texts: VideoTexts[D], assets: FrameAssets): void;
 }
@@ -223,7 +235,7 @@ back-office : `config.partners` n'est pas plafonné, le tirage en retient 10.
 
 ## 5. Ajouter un modèle (procédure)
 
-1. Créer `src/videoTemplates/<id>/` avec `index.ts`, qui exporte par défaut un `VideoTemplate`, ainsi
+1. Créer `shared/videoTemplates/<id>/` avec `index.ts`, qui exporte par défaut un `VideoTemplate`, ainsi
    que sa `timeline.ts` et son `renderFrame.ts`.
 2. Le passer en `status: 'preview'` : seul le super-admin le voit en production, ce qui permet de le
    tester avec les données réelles d'un club.
@@ -310,7 +322,7 @@ images **et** en motion, toujours avec plusieurs versions au choix.
   résultat V / N / D, WO, stade de phase finale. Ordre : date, puis numéro d'équipe.
 - **Bilan** : « 3 victoires · 1 nul · 2 défaites » (un compte nul est omis).
 
-**Catalogue** (`src/videoTemplates/recap-{affiche,court,broadcast,tableau}/`, statut `preview`) :
+**Catalogue** (`shared/videoTemplates/recap-{affiche,court,broadcast,tableau}/`, statut `preview`) :
 **Affiche** (aplat couleur du club, Big Shoulders, plaques papier), **Court** (court du club en
 perspective, carte blanche, Prompt), **Broadcast TV** (verre dépoli, IBM Plex Mono), **Tableau
 d'affichage** (palettes split-flap, nouveau). Les quatre partagent `_kit/recap.ts` :
@@ -329,7 +341,7 @@ d'affichage** (palettes split-flap, nouveau). Les quatre partagent `_kit/recap.t
   pages.
 - **Image fixe** = **dernière image de la vidéo**, dessinée par le même `render` : `buildStills` rend une
   timeline par page (bilan complet sur chacune), `posterTime` = fin de la timeline. Aucune image à
-  maintenir à part (`components/videoExport/stillImage.ts` pour le PNG).
+  maintenir à part (`shared/videoTemplates/stillImage.ts` pour le PNG).
 - Contrat : `VideoTemplate.buildStills?` (optionnel ; absent = vidéo seule), `VideoInput.recap`,
   `VideoTexts.recap` (`kicker` club, `title`, `dateLabel`). Fabrique commune `recapTemplate(meta, style)`.
 - **Couleurs** (§ 4.6) : victoire dans la couleur du club, nul en or, défaite neutre ; Affiche :

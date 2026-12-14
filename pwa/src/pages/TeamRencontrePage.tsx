@@ -28,6 +28,8 @@ import { COMPO_COPY, parisHour } from '../../../shared/teamCompoCopy.mjs';
 import { ResultChip } from '../components/matchesEquipes/ResultChip';
 import { scoreIssue, type ResultIssue } from '../components/matchesEquipes/result';
 import { LoadError, StaleNotice } from '../components/layout/LoadState';
+import { announceItems, canAnnounceEquipe, useCanAnnounce } from '../lib/announce';
+import { AnnounceButton } from '../components/matchesEquipes/AnnounceSheet';
 
 type Selection = { line: TeamLine; live?: LiveMatch; mode: 'actions' | 'result' };
 const toLocalInput = (iso: string) => {
@@ -41,6 +43,7 @@ export default function TeamRencontrePage() {
   const { user } = useAuth();
   const membership = useCourseContext();
   const posterAdmin = usePosterAdmin();
+  const announceRights = useCanAnnounce();
   const navigate = useNavigate();
   const location = useLocation();
   const [creating, setCreating] = useState(false);
@@ -147,6 +150,9 @@ export default function TeamRencontrePage() {
   };
   const manage = canEdit && !rencontre.wo;
   const sharing = posterAdmin && !!posterResult(detail);
+  // Annonce (admin ou capitaine de l'équipe) : rencontre ni jouée, ni confirmée, ni passée (J+1).
+  const announce = canAnnounceEquipe(announceRights, equipe.id) && !rencontre.wo && !rencontre.confirmed_at
+    && announceItems([detail], new Date(openedAt)).length > 0;
   const login = <Link to="/login" state={fromHere(location)} className="flex min-h-12 w-full items-center justify-center rounded-xl border border-border bg-card px-4 text-[15px] font-semibold">Se connecter pour suivre la rencontre</Link>;
   // Feuille de match du jour J (photo des deux feuilles) : « compo » désigne désormais la liste des joueurs.
   // Rencontre commencée (heure prévue passée) : prendre les feuilles en photo devient l'action principale.
@@ -188,6 +194,7 @@ export default function TeamRencontrePage() {
     {query.isError && <StaleNotice onRetry={() => void query.refetch()}>Actualisation impossible, les scores affichés peuvent avoir changé.</StaleNotice>}
     {/* Admins : partage du résultat, premier bloc utile une fois le résultat définitif. */}
     {sharing && <TeamResultPoster source={detail} />}
+    {announce && <AnnounceButton source={{ ...detail, comp: competition }} />}
     {!started && lineupSection}
     {!user && !lineupLocked && lines.length > 0 && login}
     {membership.isError && user && <button className="min-h-11 text-sm underline" onClick={() => void membership.refetch()}>Vérifier à nouveau mon accès membre</button>}

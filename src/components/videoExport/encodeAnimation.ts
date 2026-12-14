@@ -2,10 +2,10 @@
 // `VideoEncoder` (WebCodecs) encode en H.264 et `mp4-muxer` assemble le fichier. Sans DOM :
 // tourne dans le worker d'export (`exportWorker.ts`) comme sur le thread principal (repli).
 import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
-import type { Ctx2D, FrameAssets } from '../../videoTemplates/_kit/draw';
-import { animationPalette } from '../../videoTemplates/_kit/palette';
-import { templateById } from '../../videoTemplates/registry';
-import type { BaseTimeline, VideoTexts } from '../../videoTemplates/types';
+import type { Ctx2D, FrameAssets } from '../../../shared/videoTemplates/_kit/draw';
+import { animationPalette } from '../../../shared/videoTemplates/_kit/palette';
+import { templateById } from '../../../shared/videoTemplates/registry';
+import type { BaseTimeline, VideoTexts } from '../../../shared/videoTemplates/types';
 
 export const FPS = 30;
 /** Débit de /medias (téléchargement, story Facebook). */

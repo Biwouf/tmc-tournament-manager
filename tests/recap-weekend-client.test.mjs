@@ -24,7 +24,7 @@ const mocks = {
   '/hooks/useClubConfig.ts': { useClubConfig: () => ({ config, loading: false }) },
   '/lib/clubConfigWrite.ts': { updateClubConfigKey: () => Promise.resolve({ success: true }) },
   '/videoExport/exportMp4.ts': { ExportCancelled: class extends Error {} },
-  '/videoExport/stillImage.ts': {
+  '/videoTemplates/stillImage.ts': {
     drawStill: () => {},
     stillPng: (t, tl) => Promise.resolve(`${t.id}:${tl.pages[0].index}`),
     downloadBlobs: (files) => { pngs.push(...files.map((f) => f.name)); return Promise.resolve(); },

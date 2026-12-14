@@ -7,9 +7,9 @@ import { useClub } from '../../contexts/ClubContext';
 import { signMemberAvatars } from '../../lib/memberAccount';
 import { fetchLineup, type LineupPlayer } from '../../lib/teamLineup';
 import type { TeamMatch, TeamMatchPlayer } from '../../types';
-import { opponentLogoUrls } from '../../videoTemplates/_kit/rencontres';
-import { getTemplate } from '../../videoTemplates/registry';
-import type { BaseTimeline } from '../../videoTemplates/types';
+import { opponentLogoUrls } from '../../../shared/videoTemplates/_kit/rencontres';
+import { getTemplate } from '../../../shared/videoTemplates/registry';
+import type { BaseTimeline } from '../../../shared/videoTemplates/types';
 import { ExportCancelled, useVideoExport } from '../videoExport/useVideoExport';
 import { lineupAvatarPaths, playerPhotoUrls, toStoryPlayers } from './storyCompo';
 

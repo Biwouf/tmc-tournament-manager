@@ -28,7 +28,7 @@ function load(file) {
 }
 
 const { toStoryPlayers, lineupAvatarPaths, playerPhotoUrls } = load(resolve(project, 'src/components/rencontresAnimation/storyCompo.ts'));
-const { buildRencontresTimeline } = load(resolve(project, 'src/videoTemplates/rencontres-classique/timeline.ts'));
+const { buildRencontresTimeline } = load(resolve(project, 'shared/videoTemplates/rencontres-classique/timeline.ts'));
 
 const lp = (prenom, nom, classement, avatar_path = null, extra = {}) => ({
   id: `p-${prenom}`, user_id: avatar_path ? `u-${prenom}` : null, is_guest: false, prenom, nom, initials: '', classement,
@@ -113,8 +113,8 @@ globalThis.OffscreenCanvas = class {
   getContext() { return (this.ctx ??= recorder(this.__tag, this)); }
 };
 
-const { renderRencontresFrame } = load(resolve(project, 'src/videoTemplates/rencontres-classique/renderFrame.ts'));
-const { animationPalette } = load(resolve(project, 'src/videoTemplates/_kit/palette.ts'));
+const { renderRencontresFrame } = load(resolve(project, 'shared/videoTemplates/rencontres-classique/renderFrame.ts'));
+const { animationPalette } = load(resolve(project, 'shared/videoTemplates/_kit/palette.ts'));
 const pal = animationPalette('#e51828');
 const texts = { kicker: 'TENNIS CLUB', title: 'Prochaines rencontres', homeName: 'CASTEL' };
 const bitmap = (name) => ({ width: 512, height: 512, __tag: `bitmap(${name})` });

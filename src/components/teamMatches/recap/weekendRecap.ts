@@ -2,11 +2,11 @@
 // week-end par défaut, bornes de `weekend.ts`), en lignes prêtes pour les modèles du sujet `recap`.
 // Calcul pur, sans DOM ni client Supabase (`publicUrl` injecté) : testé sous Node par
 // `npm run test:recap-weekend`. Spec : docs/specs/VIDEO_TEMPLATES.md §9.
-import type { RecapRow } from '../../../videoTemplates/types';
+import type { RecapRow } from '../../../../shared/videoTemplates/types';
 import type { RencontreEntry } from '../gridTypes';
 import { totalPointsFormat } from '../teamMatchLabels.ts';
 import { rencontreToTeamMatch } from '../poster/posterHelpers.ts';
-import { toTplRencontre } from '../../../videoTemplates/_kit/rencontres.ts';
+import { toTplRencontre } from '../../../../shared/videoTemplates/_kit/rencontres.ts';
 import { currentWeekendRange, isInRange, lastWeekendRange, type WeekendRange } from '../weekend.ts';
 
 type Entry = Pick<RencontreEntry, 'rencontre' | 'etape' | 'equipe' | 'competition'>;

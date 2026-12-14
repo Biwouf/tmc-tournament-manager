@@ -5,7 +5,7 @@ import type { AnimPalette } from '../_kit/palette';
 import { BIG_SHOULDERS, INSTRUMENT, PLEX_MONO } from '../_kit/fonts';
 import { clamp } from '../_kit/motion';
 import { COURTS, type Ctx2D, type FrameAssets } from '../_kit/draw';
-import { shade, withAlpha } from '../../../shared/clubPalette.ts';
+import { shade, withAlpha } from '../../clubPalette.ts';
 import type { RecapResult, RecapTexts } from '../types';
 import { HOUSE, PLANE, crest, drawFit, ease, filmGrain, fitText, icon, logoPlate, makeCanvas, prog, stagePill, text } from '../_kit/fx';
 import { GOLD, opponentLogo } from '../_kit/rencontres';

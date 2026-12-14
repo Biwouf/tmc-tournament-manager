@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import type { AnimPalette } from '../../videoTemplates/_kit/palette';
-import type { FrameAssets } from '../../videoTemplates/_kit/draw';
-import type { BaseTimeline, RencontresTexts, VideoTemplate } from '../../videoTemplates/types';
+import type { AnimPalette } from '../../../shared/videoTemplates/_kit/palette';
+import type { FrameAssets } from '../../../shared/videoTemplates/_kit/draw';
+import type { BaseTimeline, RencontresTexts, VideoTemplate } from '../../../shared/videoTemplates/types';
 
 // W1 — aperçu animé de la story dans « Vos affiches » : la fonction de rendu de l'export
 // (`template.render`) dessinée en temps réel dans un canvas, comme le lecteur de /medias.

@@ -1,10 +1,10 @@
 // Données communes aux modèles de la story « Prochaines rencontres » : rencontres tirées de
 // `TeamMatch[]`, regroupement par jour, libellés, nom d'adversaire découpé, logos adverses. Calcul
 // pur, sans dessin ni DOM (testé sous Node par `npm run test:rencontres-templates`).
-import type { TeamMatch } from '../../types';
-import { formatCategorie } from '../../components/teamMatches/teamMatchLabels.ts';
+import type { TeamMatch } from '../../../src/types';
+import { formatCategorie } from '../../../src/components/teamMatches/teamMatchLabels.ts';
 import { formatHeure } from './format.ts';
-import { FINALE_GOLD } from '../../../shared/resultPoster.ts';
+import { FINALE_GOLD } from '../../resultPoster.ts';
 import { toTplPlayers, type TplPlayer } from './lineup.ts';
 
 /** Or de la phase finale (liserés et pastilles), lu avec un texte encre. */

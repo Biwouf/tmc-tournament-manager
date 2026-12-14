@@ -14,8 +14,12 @@ const rencontresClassique: VideoTemplate<'rencontres', RencontresTimeline> = {
   compo: true,
   buildTimeline: ({ matches }, { compo, partners }) => buildRencontresTimeline(matches, { compo, partners }),
   buildStoryParts: ({ matches }, maxSeconds, { compo, partners }) => buildRencontresStoryParts(matches, maxSeconds, { compo, partners }),
-  // Écran final (logo, « Venez nous encourager ! »), avant le fondu de sortie.
-  posterTime: (tl) => tl.end + 2.5,
+  // Le programme (14/12/2026) : récap s'il y a plusieurs écrans, sinon l'écran des cartes tenu
+  // (ou de la compo) ; l'écran final « Venez nous encourager ! » ne sert qu'à défaut de rencontre.
+  posterTime: (tl) => tl.recap ? tl.recap.end - 1
+    : tl.cards.length ? Math.min(...tl.cards.map((c) => c.out)) - 0.3
+    : tl.lineups.length ? tl.lineups[tl.lineups.length - 1].end - 0.4
+    : tl.end + 2.5,
   render: renderRencontresFrame,
 };
 

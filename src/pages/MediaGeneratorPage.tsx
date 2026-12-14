@@ -3,7 +3,7 @@ import TeamPosterGenerator from '../components/teamMatches/poster/TeamPosterGene
 import MediaTournoiSection from '../components/tournois/MediaTournoiSection';
 import PageHeader from '../components/layout/PageHeader';
 import { useClubRole } from '../contexts/ClubRoleContext';
-import { listTemplates } from '../videoTemplates/registry';
+import { listTemplates } from '../../shared/videoTemplates/registry';
 
 type MediaType = 'tournoi' | 'equipes' | 'resultats' | 'recap';
 
