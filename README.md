@@ -14,7 +14,7 @@ Application web pour organiser des tournois de tennis multi-chances (TMCs) et g�
 
 ### Tournois
 - Entrée **Tournois** de la barre latérale (administrateurs et gestionnaires) : le tournoi homologué du club, avec ses dates, son numéro d'homologation et son lien Ten'Up
-- Création de l'événement du tournoi d'un clic, ou lien vers un événement existant
+- Le tournoi a automatiquement son événement dans l'app du club : il est créé à l'enregistrement, son titre et ses dates suivent le tournoi, et il est supprimé avec lui (description et image se complètent dans Événements)
 - Onglet **Programme** : un bouton par jour du tournoi ; on importe la feuille de pointage exportée de Moja (PDF ou CSV), le programme est enregistré pour ce jour et on retrouve l'affiche du programme et des résultats, la vidéo et l'envoi des matchs vers le Live Score
 - Onglet **Live** : les matchs du tournoi en live, en attente et terminés, avec leur score
 - Pas de synchronisation automatique avec la FFT : Moja n'est accessible qu'avec un compte et bloque les robots

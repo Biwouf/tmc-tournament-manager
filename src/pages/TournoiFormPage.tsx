@@ -3,15 +3,13 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useClub } from '../contexts/ClubContext';
 import PageHeader from '../components/layout/PageHeader';
-import type { ClubEvent, Tournoi } from '../types';
-
-/** Valeur du sélecteur d'événement qui crée l'événement à l'enregistrement. */
-const NEW_EVENT = '__new__';
+import { STORAGE_BUCKETS, extractStoragePath } from '../lib/storage';
+import type { Tournoi } from '../types';
 
 const inputClass =
   'mt-1 block w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring';
 
-/** Jour `YYYY-MM-DD` à une heure locale → ISO, pour l'événement créé depuis le tournoi. */
+/** Jour `YYYY-MM-DD` à une heure locale → ISO, pour l'événement du tournoi. */
 function dayAt(day: string, hour: number): string {
   const [y, m, d] = day.split('-').map(Number);
   return new Date(y, m - 1, d, hour).toISOString();
@@ -29,21 +27,11 @@ export default function TournoiFormPage() {
   const [dateFin, setDateFin] = useState('');
   const [homologation, setHomologation] = useState('');
   const [tenupUrl, setTenupUrl] = useState('');
-  const [eventChoice, setEventChoice] = useState('');
-  const [events, setEvents] = useState<Pick<ClubEvent, 'id' | 'titre' | 'date_debut'>[]>([]);
+  // L'événement du tournoi : créé au premier enregistrement, puis titre et dates suivent le tournoi.
+  const [eventId, setEventId] = useState<string | null>(null);
   const [loading, setLoading] = useState(editing);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    supabase
-      .from('events')
-      .select('id, titre, date_debut')
-      .eq('club_id', clubId)
-      .order('date_debut', { ascending: false })
-      .limit(50)
-      .then(({ data }) => setEvents(data ?? []));
-  }, [clubId]);
 
   useEffect(() => {
     if (!id) return;
@@ -63,7 +51,7 @@ export default function TournoiFormPage() {
           setDateFin(t.date_fin);
           setHomologation(t.homologation ?? '');
           setTenupUrl(t.tenup_url ?? '');
-          setEventChoice(t.event_id ?? '');
+          setEventId(t.event_id);
         }
         setLoading(false);
       });
@@ -87,18 +75,24 @@ export default function TournoiFormPage() {
     setSaving(true);
     setError(null);
 
-    let eventId: string | null = eventChoice && eventChoice !== NEW_EVENT ? eventChoice : null;
-    if (eventChoice === NEW_EVENT) {
+    const eventFields = {
+      titre: nom.trim(),
+      date_debut: dayAt(dateDebut, 9),
+      date_fin: dayAt(dateFin, 20),
+    };
+    let linkedEventId = eventId;
+    let createdEventId: string | null = null;
+    if (linkedEventId) {
+      const { error: err } = await supabase.from('events').update(eventFields).eq('id', linkedEventId).eq('club_id', clubId);
+      if (err) {
+        setSaving(false);
+        setError(`Événement non mis à jour : ${err.message}`);
+        return;
+      }
+    } else {
       const { data, error: err } = await supabase
         .from('events')
-        .insert({
-          type: 'Tournoi',
-          titre: nom.trim(),
-          description: '',
-          date_debut: dayAt(dateDebut, 9),
-          date_fin: dayAt(dateFin, 20),
-          club_id: clubId,
-        })
+        .insert({ ...eventFields, type: 'Tournoi', description: '', club_id: clubId })
         .select('id')
         .single();
       if (err || !data) {
@@ -106,7 +100,7 @@ export default function TournoiFormPage() {
         setError(`Événement non créé : ${err?.message ?? 'erreur inconnue'}`);
         return;
       }
-      eventId = data.id;
+      linkedEventId = createdEventId = data.id;
     }
 
     const payload = {
@@ -115,7 +109,7 @@ export default function TournoiFormPage() {
       date_fin: dateFin,
       homologation: homologation.trim() || null,
       tenup_url: tenupUrl.trim() || null,
-      event_id: eventId,
+      event_id: linkedEventId,
     };
     const result = editing
       ? await supabase.from('tournois').update(payload).eq('id', id!).eq('club_id', clubId).select('id').single()
@@ -124,8 +118,8 @@ export default function TournoiFormPage() {
     setSaving(false);
     if (result.error || !result.data) {
       setError(result.error?.message ?? 'Enregistrement impossible.');
-      // L'événement créé reste : il est visible dans Événements et peut être choisi au prochain essai.
-      if (eventChoice === NEW_EVENT && eventId) setEventChoice(eventId);
+      // Pas d'événement orphelin : celui qu'on vient de créer repart avec l'échec.
+      if (createdEventId) await supabase.from('events').delete().eq('id', createdEventId).eq('club_id', clubId);
       return;
     }
     navigate(`/tournois/${result.data.id}`);
@@ -133,11 +127,21 @@ export default function TournoiFormPage() {
 
   async function handleDelete() {
     if (!id) return;
-    if (!window.confirm(`Supprimer le tournoi « ${nom} » et ses programmes enregistrés ? Les matchs du Live Score et l’événement lié sont conservés.`)) return;
+    if (!window.confirm(`Supprimer le tournoi « ${nom} », son événement et ses programmes enregistrés ? Les matchs du Live Score sont conservés.`)) return;
     const { error: err } = await supabase.from('tournois').delete().eq('id', id).eq('club_id', clubId);
     if (err) {
       setError(err.message);
       return;
+    }
+    if (eventId) {
+      const { data: ev } = await supabase.from('events').select('image_url').eq('id', eventId).eq('club_id', clubId).maybeSingle();
+      const path = ev?.image_url ? extractStoragePath(STORAGE_BUCKETS.eventImages, ev.image_url) : null;
+      if (path) await supabase.storage.from(STORAGE_BUCKETS.eventImages).remove([path]);
+      const { error: evErr } = await supabase.from('events').delete().eq('id', eventId).eq('club_id', clubId);
+      if (evErr) {
+        setError(`Tournoi supprimé, mais pas son événement : ${evErr.message}`);
+        return;
+      }
     }
     navigate('/tournois');
   }
@@ -187,22 +191,10 @@ export default function TournoiFormPage() {
               <input id="tournoi-tenup" type="url" className={inputClass} value={tenupUrl}
                 placeholder="https://tenup.fft.fr/tournoi/…" onChange={(e) => setTenupUrl(e.target.value)} />
             </div>
-            <div>
-              <label htmlFor="tournoi-event" className="block text-sm font-medium text-foreground">
-                Événement lié <span className="text-muted-foreground">(facultatif)</span>
-              </label>
-              <select id="tournoi-event" className={inputClass} value={eventChoice}
-                onChange={(e) => setEventChoice(e.target.value)}>
-                <option value="">Aucun événement</option>
-                <option value={NEW_EVENT}>Créer l’événement de ce tournoi</option>
-                {events.map((ev) => (
-                  <option key={ev.id} value={ev.id}>{ev.titre}</option>
-                ))}
-              </select>
-              <p className="mt-1 text-xs text-muted-foreground">
-                L’événement fait apparaître le tournoi dans l’app du club. Les matchs basculés vers le Live Score y sont rattachés.
-              </p>
-            </div>
+            <p className="text-xs text-muted-foreground">
+              Le tournoi a son événement dans l’app du club : il est créé à l’enregistrement, et son titre et ses dates suivent le tournoi.
+              Description et image se complètent dans Événements. Les matchs basculés vers le Live Score y sont rattachés.
+            </p>
 
             {error && <p className="text-sm text-destructive">{error}</p>}
 
