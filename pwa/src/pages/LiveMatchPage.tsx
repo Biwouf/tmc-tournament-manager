@@ -246,6 +246,16 @@ function LiveMatchScreen({
       el.scrollTop +=
         card.getBoundingClientRect().top - el.getBoundingClientRect().top - 12;
   }, [recapData]);
+  // Une photo n'a pas de taille connue avant d'être chargée : elle grandit après coup et
+  // repousserait le fil (iOS n'ancre pas le défilement). On garde le bas si on le suivait,
+  // sinon on compense une photo chargée au-dessus de ce qu'on lit.
+  const photoLoaded = (img: HTMLImageElement) => {
+    const el = feed.current;
+    if (!el) return;
+    if (follow.current) el.scrollTop = el.scrollHeight;
+    else if (img.getBoundingClientRect().bottom <= el.getBoundingClientRect().top)
+      el.scrollTop += img.offsetHeight;
+  };
   const jumpToLatest = () => {
     const el = feed.current;
     if (el) el.scrollTop = el.scrollHeight;
@@ -687,6 +697,7 @@ function LiveMatchScreen({
                       src={livePhotoUrl(post.image_path)}
                       alt={post.body || `Photo de ${post.author_name}`}
                       loading="lazy"
+                      onLoad={(e) => photoLoaded(e.currentTarget)}
                     />
                   </a>
                 )}

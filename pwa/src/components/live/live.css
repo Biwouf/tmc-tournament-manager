@@ -12,7 +12,9 @@ body.has-install-banner .pwa-content.live-immersive {
   position: relative;
   margin: auto;
   max-width: 680px;
-  height: var(--live-viewport-height, 100dvh);
+  /* Jamais plus haute que l'écran : une hauteur de viewport erronée (iOS) poussait la barre
+     de saisie hors de l'écran et le fil, aussi haut que son contenu, ne défilait plus. */
+  height: min(var(--live-viewport-height, 100dvh), 100dvh);
   color: var(--ink);
   background: white;
   display: flex;

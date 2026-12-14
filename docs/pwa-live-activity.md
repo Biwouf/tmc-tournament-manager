@@ -19,6 +19,12 @@ texte, sondage, clôture et suppression des publications. `scored_by` attribue
 la dernière saisie et ne confère aucune exclusivité. Ce changement vaut aussi
 pour la confirmation d’un résultat d’équipe depuis la PWA.
 
+Le fil s’ouvre sur la dernière publication et la suit tant qu’on est en bas. Une
+photo, dont la taille n’est connue qu’une fois chargée, garde ce bas en grandissant ;
+chargée au-dessus de ce qu’on lit, elle ne décale pas la lecture (14/12/2026). La vue
+ne dépasse jamais la hauteur de l’écran, pour que la barre de saisie reste visible
+et que le fil défile.
+
 Récap du match (22-23/10/2026) : un live terminé se clôt sur une accroche
 « Revivre le match » qui ouvre une story plein écran publique : intro, match en
 accéléré avec breaks et publications les plus réagies à leur heure, moment fort,
