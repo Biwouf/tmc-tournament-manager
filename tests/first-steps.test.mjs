@@ -1141,8 +1141,36 @@ test('poster selection is shared with PosterPanel: current week preselected, sor
   assert.deepEqual(initialPosterSelection(entries, now), ['r9', 'r8', 'r7', 'r6', 'r5', 'r4', 'r3', 'r2']);
   assert.deepEqual(groupByWeek(entries, now).map(g => g.key), ['courant', 'plus-tard']);
   const panel = readFileSync(resolve(base, 'src/components/teamMatches/poster/PosterPanel.tsx'), 'utf8');
-  assert.match(panel, /usePosterSelection\(entries\)/);
+  assert.match(panel, /usePosterSelection\(entries\b/);
   assert.doesNotMatch(panel, /function groupByWeek|toJpeg\(/, 'not copied');
+});
+
+// Annonce du week-end (12/12/2026) : une rencontre est passée à J+1 de sa date, ou dès qu'elle est jouée.
+test('announce preselection: played or past (J+1) matches are skipped, the next weekend follows', () => {
+  const { initialPosterSelection, groupByWeek, isAnnounceable } = load('src/components/teamMatches/poster/posterSelection.ts');
+  const at = (d, h) => new Date(2026, 11, d, h).toISOString();
+  const e = (id, d, h, state = 'next') => ({ state, rencontre: { id, date_heure: at(d, h) } });
+  const sunday22h = new Date(2026, 11, 13, 22);
+  const monday8h = new Date(2026, 11, 14, 8);
+  // Dimanche 22 h : le samedi est joué, le dimanche n'a pas de score (todo) → on annonce encore ce week-end.
+  let entries = [e('sat', 12, 14, 'win'), e('sun', 13, 15, 'todo'), e('next', 19, 14)];
+  assert.equal(isAnnounceable(entries[1], sunday22h), true);
+  assert.deepEqual(initialPosterSelection(entries, sunday22h), ['sun']);
+  assert.deepEqual(groupByWeek(entries, sunday22h).map((g) => g.label), ['Week-end du 12 – 13 décembre', 'Semaine suivante · 14 – 20 décembre']);
+  // Dimanche 22 h, tout est joué → week-end suivant.
+  entries = [e('sat', 12, 14, 'win'), e('sun', 13, 15, 'loss'), e('next', 19, 14)];
+  assert.deepEqual(initialPosterSelection(entries, sunday22h), ['next']);
+  // Lundi : la rencontre du dimanche sans score est passée (J+1) → week-end suivant.
+  entries = [e('sun', 13, 15, 'todo'), e('next', 19, 14), e('next2', 20, 9)];
+  assert.equal(isAnnounceable(entries[0], monday8h), false);
+  assert.deepEqual(initialPosterSelection(entries, monday8h), ['next', 'next2']);
+  assert.deepEqual(groupByWeek(entries, monday8h).map((g) => g.key), ['courant']);
+  // « Générer une affiche » depuis une rencontre : sa semaine est présélectionnée.
+  entries = [e('sun', 13, 15), e('later', 27, 14)];
+  assert.deepEqual(initialPosterSelection(entries, sunday22h, 'later'), ['later']);
+  // Une rencontre en semaine fait passer le libellé en « Semaine du … ».
+  entries = [e('wed', 16, 20), e('sat', 19, 14)];
+  assert.equal(groupByWeek(entries, monday8h)[0].label, 'Semaine du 14 – 20 décembre');
 });
 
 // Contraste WCAG d'après les chaînes `hsl(h s% l%)` des tokens.

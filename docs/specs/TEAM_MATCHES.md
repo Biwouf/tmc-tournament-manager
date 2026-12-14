@@ -572,11 +572,15 @@ que `new Date(iso)` ramène en local). `currentWeekendRange` / `nextWeekendRange
 trois définitions divergentes feraient trois bugs. Le décalage ±1 semaine se fait en jours
 calendaires : en millisecondes, le vendredi dérive d'une heure au passage à l'heure d'été.
 
-L'affiche des rencontres (`PosterPanel`) groupe **par semaine** (lundi → dimanche, `weekRange`) :
-**Cette semaine** = le week-end courant en entier + les rencontres à venir de la semaine qui le
-précèdent (11 novembre…), présélectionnées · **Semaine suivante** · **Plus tard**. Avant le
-09/11/2026 elle groupait par week-end : une rencontre en semaine tombait dans « Plus tard » et
-n'était pas présélectionnée.
+L'annonce du week-end (`PosterPanel`) groupe **par semaine** (lundi → dimanche, `weekRange`) les
+seules rencontres **annonçables** (`isAnnounceable`, 12/12/2026) : ni jouées (score saisi ou WO),
+ni **passées** — une rencontre est passée à **J+1**, à 0 h le lendemain de sa date. Groupes :
+la **semaine à annoncer** (`announceWeek` : celle de la première rencontre annonçable, ou de la
+rencontre d'où l'on vient), libellée « Week-end du 12 – 13 décembre » ou « Semaine du … » si une
+rencontre tombe hors du week-end, présélectionnée · **Semaine suivante** · **Plus tard** (« Autres
+rencontres » s'il contient des rencontres antérieures). Le dimanche soir, le week-end en cours
+reste présélectionné tant qu'une rencontre du dimanche n'a pas de score ; le lundi, on passe au
+suivant. Avant le 12/12/2026, la présélection prenait la semaine courante, week-end joué compris.
 
 #### Championnats terminés
 
@@ -631,31 +635,33 @@ WO, actu, live).
 Au chargement, la **première rencontre `todo`** est présélectionnée, sinon la prochaine à
 venir. La sélection porte sa saison : changer de saison l'invalide.
 
-#### Panneau latéral — mode « affiche » (`PosterPanel`)
+#### Annonce du week-end (`PosterPanel`, `/medias?type=equipes`)
 
-Remplace l'ancienne `GeneratePosterModal`. L'affiche est téléchargée localement en JPEG —
-**pas d'upload Supabase**.
+Écran unique depuis le 12/12/2026 (brief « visuels d'annonce », PR BO) : il remplace le panneau
+latéral de `/team-matches` et l'ancienne `GeneratePosterModal`. Trois colonnes : **sélection** à
+gauche, **aperçu A4** au milieu (échelle 0,22, 311 × 440 px), **export** à droite — visibles sans
+défiler à 1440 px. Rien n'est téléchargé localement sans clic, **pas d'upload Supabase**.
 
-Le même composant est monté en pleine page dans `/medias?type=equipes` (`TeamPosterGenerator`,
-cf. `GEN_PROG.md`) : sans prop `onClose`, ni bouton de fermeture ni retour à la rencontre, et un
-aperçu complet à l'échelle 0,4. L'accès par le menu « ⋮ » et le panneau latéral est conservé.
-En pleine page seulement, le panneau propose aussi la **story animée** des rencontres
-(`RencontresAnimationSection`, case « Générer aussi la vidéo dans la foulée », versions « Sans la
-compo » / « Avec la compo ») — cf. `GEN_PROG.md`
-§ « Story animée des rencontres par équipes ». Depuis S7b, son moteur (polices, logos, encodeur,
-export) est le hook `useRencontresVideo`, que l'étape « Vos affiches » des premiers pas réutilise
-pour son bouton « Télécharger la vidéo (story) ».
+- **Une seule porte** : « Générer une affiche » (menu « ⋮ » de `/team-matches` et panneau vide)
+  ouvre `/medias?type=equipes&rencontre=<id>` avec la rencontre sélectionnée ; sa semaine est
+  présélectionnée (`focusId`). « Annonce du week-end » est la 1ʳᵉ carte de `/medias` et la carte
+  par défaut.
+- **Export** : « Télécharger l'affiche JPEG » (calculé au clic, plus de bouton « Générer ») ·
+  « Image story 1080 × 1920 » (la vignette du modèle au `posterTime`, `stillPng`, sans affiche
+  préalable) · « Préparer la vidéo (MP4) » (monte `RencontresAnimationSection` : lecteur, MP4,
+  publication en story Facebook). La case « Générer aussi la vidéo dans la foulée » n'existe plus
+  ici. Modèle (`useTemplateChoice`) et case « Avec la compo » sont dans la colonne d'export et
+  valent pour l'image comme pour la vidéo ; le moteur `useRencontresVideo` est tenu par
+  `PosterPanel`. Depuis S7b, l'étape « Vos affiches » des premiers pas réutilise ce hook.
 
 - **Source** : les rencontres à venir déjà chargées par le hook de grille (plus de requête
-  dédiée), groupées par week-end (`Ce week-end` / `Week-end suivant` / `Plus tard`) avec un
-  bouton « Tout prendre » par groupe. « Ce week-end » liste **tout** le week-end courant, rencontres
-  déjà commencées comprises (elles sont présélectionnées : le dimanche, elles restaient cochées
-  sans apparaître) ; les autres groupes ne gardent que les rencontres à venir.
-- **Présélection** : toutes les rencontres du week-end courant, triées par `date_heure`,
-  tronquées à `MAX_POSTER_MATCHES = 8`.
+  dédiée), annonçables seulement, groupées par semaine (cf. plus haut) avec un bouton « Tout
+  prendre » par groupe.
+- **Présélection** : les rencontres annonçables de la semaine à annoncer, triées par
+  `date_heure`, tronquées à `MAX_POSTER_MATCHES = 8`.
   Regroupement, présélection, coches et export vivent dans `poster/posterSelection.ts` depuis
-  S7 : l'étape « Vos affiches » des premiers pas les réutilise. Au-delà de 8, le clic est ignoré ; le compteur
-  affiche `n / 8 sélectionnées`.
+  S7 : l'étape « Vos affiches » des premiers pas les réutilise. Au-delà de 8, le clic est ignoré et un message
+  le dit ; le compteur affiche `n sur 8 max.`
 - **Conversion** : `rencontreToTeamMatch()` (dans `components/teamMatches/poster/posterHelpers.ts`)
   mappe chaque rencontre en `TeamMatch` — genre déduit de `competition.genre`, type de
   `competition.categorie` (affichée via `formatCategorie`), `teamNumber = numero` (sans plafond),
@@ -702,10 +708,9 @@ pour son bouton « Télécharger la vidéo (story) ».
   **liste** des fonds uploadés par le club depuis *Admin › Configuration du site › Affiches* —
   plus de `/template_event.png` figé aux couleurs de CAC. Chaque fond porte un **nom** et une
   **image** ; un sélecteur de vignettes (`PosterBackgroundPicker`) s'affiche dans le panneau, le
-  choix vaut pour la génération en cours et retombe sur le premier fond. En changer **invalide
-  le JPEG déjà généré**, comme une nouvelle sélection de rencontres — sans quoi « Télécharger »
-  servirait l'affiche de l'ancien fond. ⚠️ **Sans aucun fond, « Générer l'affiche » est
-  désactivé** et un message renvoie vers `/admin/site`. C'est **`PosterPanel`** qui lit la
+  choix vaut pour la génération en cours et retombe sur le premier fond. Le JPEG est calculé au
+  clic, donc toujours avec le fond affiché. ⚠️ **Sans aucun fond, « Télécharger l'affiche » est
+  désactivé** (l'image story et la vidéo restent possibles) et un message renvoie vers `/admin/site`. C'est **`PosterPanel`** qui lit la
   config et passe l'URL en **prop** : `TeamMatchImagePreview` est monté **deux fois** sur cet
   écran (aperçu + nœud d'export), et il reste un composant de présentation. Gabarit contrôlé avant
   l'upload : **proportions A4 (ratio ≈ 0,707) à 2 % près** et **1414 × 2000 px au minimum** —
@@ -742,9 +747,7 @@ pour son bouton « Télécharger la vidéo (story) ».
   limite de 1760 px laissée libre par les cartes (qui s'arrêtent à 1720).
 - **Téléchargement** : `<a download="affiche-rencontres-YYYY-MM-DD.jpg">`, où la date est
   celle du **samedi** du week-end concerné.
-- **États du bouton** : `idle` → « Générer l'affiche » / `loading` → « Génération… » +
-  spinner / `done` → « Régénérer ». Toute modification de la sélection repasse à `idle` et
-  purge le `dataUrl`.
+- **Bouton** : « Télécharger l'affiche JPEG » → « Génération de l'affiche… » pendant `toJpeg`.
 
 #### États de chargement et d'erreur
 
@@ -996,7 +999,7 @@ src/
       TeamPhotosSection.tsx      # Section upload de photos
       poster/
         posterHelpers.ts         # rencontreToTeamMatch, MAX_POSTER_MATCHES, formatage date
-        PosterPanel.tsx          # Affiche : panneau latéral ou pleine page (/medias)
+        PosterPanel.tsx          # Annonce du week-end (/medias) : sélection, aperçu A4, export
         TeamPosterGenerator.tsx  # /medias?type=equipes : choix de la saison + PosterPanel
 ```
 
@@ -1037,7 +1040,7 @@ src/
 
 ### Synchronisation Ten’Up groupée (`/team-matches`)
 
-L’entrée **« Synchroniser Ten’Up »** du menu d’actions « ⋮ » de l’en-tête (avec « Exporter le calendrier » et « Générer une affiche ») (`components/teamMatches/TenupBatchSync.tsx`) importe en une fois les résultats des rencontres récentes de la saison affichée. Sont retenues (`tenupBatchCandidates`, `tenupBatch.ts`) les rencontres **créées depuis une poule Ten’Up** (`tenup_url` et `tenup_side` renseignés), hors WO, **jamais synchronisées** (`tenup_synced_at` nul) et dont la date tombe dans les **N derniers jours** (7 par défaut, réglable de 1 à 60 ; mémorisé dans le navigateur par club). Les rencontres sans lien ou sans côté (créées à la main) ne peuvent pas passer dans le lot : celles qui remplissent les autres critères sont listées à part (`tenupBatchWithoutSource`), avec un lien vers leur page où coller le lien Ten’Up. Cette liste est masquée pendant le lot, car quitter la page l’interromprait.
+L’entrée **« Synchroniser Ten’Up »** du menu d’actions « ⋮ » de l’en-tête (avec « Exporter le calendrier » et « Générer une affiche », qui ouvre l'annonce de `/medias`) (`components/teamMatches/TenupBatchSync.tsx`) importe en une fois les résultats des rencontres récentes de la saison affichée. Sont retenues (`tenupBatchCandidates`, `tenupBatch.ts`) les rencontres **créées depuis une poule Ten’Up** (`tenup_url` et `tenup_side` renseignés), hors WO, **jamais synchronisées** (`tenup_synced_at` nul) et dont la date tombe dans les **N derniers jours** (7 par défaut, réglable de 1 à 60 ; mémorisé dans le navigateur par club). Les rencontres sans lien ou sans côté (créées à la main) ne peuvent pas passer dans le lot : celles qui remplissent les autres critères sont listées à part (`tenupBatchWithoutSource`), avec un lien vers leur page où coller le lien Ten’Up. Cette liste est masquée pendant le lot, car quitter la page l’interromprait.
 
 À la fin du lot (s’il n’a pas été annulé), le BO rafraîchit aussi, en arrière-plan, les **logos des clubs adverses** de toutes les équipes Ten’Up de la saison affichée, pour les modèles vidéo « Prochaines rencontres » (cf. `GEN_PROG.md`) ; le serveur ne relit Ten’Up que s’il manque un club adverse ou qu’un logo a plus de 30 jours.
 

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { toJpeg } from 'html-to-image';
 import type { TeamMatch } from '../../../types';
 import type { RencontreEntry } from '../gridTypes';
-import { currentWeekendRange, formatWeekLabel, isInRange, weekRange, weekendFileDate } from '../weekend';
+import { currentWeekendRange, formatWeekLabel, formatWeekendLabel, isInRange, weekRange, weekendFileDate, type WeekendRange } from '../weekend';
 import { MAX_POSTER_MATCHES, rencontreToTeamMatch } from './posterHelpers';
 import { supabase } from '../../../lib/supabase';
 import { STORAGE_BUCKETS } from '../../../lib/storage';
@@ -19,64 +19,83 @@ export interface PosterGroupe {
   entries: RencontreEntry[];
 }
 
+/** États d'une rencontre JOUÉE : score saisi ou WO. `todo` (date passée, score manquant) n'en est pas. */
+const PLAYED: ReadonlySet<RencontreEntry['state']> = new Set(['win', 'loss', 'draw', 'wo']);
+
 /**
- * Rencontres de la semaine en cours : le week-end courant EN ENTIER (les rencontres déjà
- * commencées comprises : elles sont présélectionnées, et le dimanche elles disparaissaient de la
- * liste tout en restant cochées) plus les rencontres à venir de la semaine qui le précèdent
- * (11 novembre…), qui tombaient sinon dans « Plus tard ».
+ * Rencontre encore annonçable : ni jouée, ni passée. Elle est **passée à J+1**, à partir de 0 h
+ * (heure locale) le lendemain de sa date : le dimanche soir, une rencontre du dimanche sans score
+ * reste annonçable ; le lundi, elle ne l'est plus.
  */
-export function isCurrentWeek(iso: string, now: Date): boolean {
-  if (isInRange(iso, currentWeekendRange(now))) return true;
-  return new Date(iso) >= now && isInRange(iso, weekRange(now));
+export function isAnnounceable(e: RencontreEntry, now: Date): boolean {
+  if (PLAYED.has(e.state)) return false;
+  const d = new Date(e.rencontre.date_heure);
+  return now < new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
 }
 
 /**
- * Rencontres groupées par semaine (lundi → dimanche) : la semaine courante (cf. `isCurrentWeek`),
- * puis les rencontres à venir de la semaine suivante et au-delà.
+ * Semaine (lundi → dimanche) à annoncer : celle de `focusId` s'il est annonçable, sinon celle de la
+ * première rencontre annonçable. Sans aucune, la semaine en cours.
  */
-export function groupByWeek(entries: RencontreEntry[], now: Date): PosterGroupe[] {
-  const courante = weekRange(now);
-  const suivante = weekRange(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7));
-  const aVenir = entries.filter((e) => new Date(e.rencontre.date_heure) >= now);
+export function announceWeek(entries: RencontreEntry[], now: Date, focusId?: string | null): WeekendRange {
+  const upcoming = entries.filter((e) => isAnnounceable(e, now));
+  const focus = focusId ? upcoming.find((e) => e.rencontre.id === focusId) : undefined;
+  const first = focus ?? [...upcoming].sort((a, b) => a.rencontre.date_heure.localeCompare(b.rencontre.date_heure))[0];
+  return weekRange(first ? new Date(first.rencontre.date_heure) : now);
+}
+
+/** « Week-end du 12 – 13 décembre », ou « Semaine du … » si une rencontre tombe hors du week-end. */
+function announceLabel(week: WeekendRange, entries: RencontreEntry[]): string {
+  const weekend = currentWeekendRange(week.start);
+  return entries.every((e) => isInRange(e.rencontre.date_heure, weekend))
+    ? `Week-end du ${formatWeekendLabel(weekend)}`
+    : `Semaine du ${formatWeekLabel(week)}`;
+}
+
+/**
+ * Rencontres annonçables groupées par semaine : la semaine à annoncer (`announceWeek`), la
+ * suivante, puis le reste. Les rencontres jouées ou passées n'apparaissent pas.
+ */
+export function groupByWeek(entries: RencontreEntry[], now: Date, focusId?: string | null): PosterGroupe[] {
+  const courante = announceWeek(entries, now, focusId);
+  const suivante = weekRange(new Date(courante.start.getFullYear(), courante.start.getMonth(), courante.start.getDate() + 7));
+  const aVenir = entries.filter((e) => isAnnounceable(e, now));
+  const dans = (range: WeekendRange) => aVenir.filter((e) => isInRange(e.rencontre.date_heure, range));
+  const enCours = dans(courante);
+  const reste = aVenir.filter(
+    (e) => !isInRange(e.rencontre.date_heure, courante) && !isInRange(e.rencontre.date_heure, suivante)
+  );
+  // Ouvert depuis une rencontre lointaine (`focusId`), le reste compte aussi des rencontres plus proches.
+  const avant = reste.some((e) => new Date(e.rencontre.date_heure) < courante.start);
 
   const groupes: PosterGroupe[] = [
-    {
-      key: 'courant',
-      label: `Cette semaine · ${formatWeekLabel(courante)}`,
-      entries: entries.filter((e) => isCurrentWeek(e.rencontre.date_heure, now)),
-    },
-    {
-      key: 'suivant',
-      label: `Semaine suivante · ${formatWeekLabel(suivante)}`,
-      entries: aVenir.filter((e) => isInRange(e.rencontre.date_heure, suivante)),
-    },
-    {
-      key: 'plus-tard',
-      label: 'Plus tard',
-      entries: aVenir.filter(
-        (e) =>
-          !isCurrentWeek(e.rencontre.date_heure, now) && !isInRange(e.rencontre.date_heure, suivante)
-      ),
-    },
+    { key: 'courant', label: announceLabel(courante, enCours), entries: enCours },
+    { key: 'suivant', label: `Semaine suivante · ${formatWeekLabel(suivante)}`, entries: dans(suivante) },
+    { key: 'plus-tard', label: avant ? 'Autres rencontres' : 'Plus tard', entries: reste },
   ];
   return groupes.filter((g) => g.entries.length > 0);
 }
 
-/** Présélection : la semaine courante (week-end compris), tronquée à 8, par date croissante. */
-export function initialPosterSelection(entries: RencontreEntry[], now: Date): string[] {
+/** Présélection : les rencontres annonçables de la semaine à annoncer, par date, 8 au plus. */
+export function initialPosterSelection(entries: RencontreEntry[], now: Date, focusId?: string | null): string[] {
+  const week = announceWeek(entries, now, focusId);
   return entries
-    .filter((e) => isCurrentWeek(e.rencontre.date_heure, now))
+    .filter((e) => isAnnounceable(e, now) && isInRange(e.rencontre.date_heure, week))
     .sort((a, b) => a.rencontre.date_heure.localeCompare(b.rencontre.date_heure))
     .slice(0, MAX_POSTER_MATCHES)
     .map((e) => e.rencontre.id);
 }
 
-/** Groupes, présélection, coches (8 au plus) et rencontres converties pour le rendu. */
-export function usePosterSelection(entries: RencontreEntry[]) {
+/**
+ * Groupes, présélection, coches (8 au plus) et rencontres converties pour le rendu. `focusId` : la
+ * rencontre d'où l'on vient (« Générer une affiche » de Rencontres), présélectionnée avec sa semaine.
+ */
+export function usePosterSelection(entries: RencontreEntry[], focusId?: string | null) {
   const now = useMemo(() => new Date(), []);
-  const groupes = useMemo(() => groupByWeek(entries, now), [entries, now]);
-  const weekend = useMemo(() => currentWeekendRange(now), [now]);
-  const [selectedIds, setSelectedIds] = useState<string[]>(() => initialPosterSelection(entries, now));
+  const groupes = useMemo(() => groupByWeek(entries, now, focusId), [entries, now, focusId]);
+  // Week-end de la semaine à annoncer : nom des fichiers.
+  const weekend = useMemo(() => currentWeekendRange(announceWeek(entries, now, focusId).start), [entries, now, focusId]);
+  const [selectedIds, setSelectedIds] = useState<string[]>(() => initialPosterSelection(entries, now, focusId));
 
   const selected = useMemo(() => new Set(selectedIds), [selectedIds]);
   const atMax = selectedIds.length >= MAX_POSTER_MATCHES;
