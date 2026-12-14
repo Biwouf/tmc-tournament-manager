@@ -139,7 +139,9 @@ Application web pour organiser des tournois de tennis multi-chances (TMCs) et g�
 ### PWA — bannière d'incitation à l'installation
 - Carte compacte d'une ligne, fixée en bas (au-dessus de la barre de navigation), qui invite à installer l'app sur l'écran d'accueil sans masquer la liste
 - Variante Android Chrome/Edge : bouton « Installer » qui déclenche le prompt natif (`beforeinstallprompt`)
-- Variante iOS Safari : consigne « Touchez [Partager] puis « Sur l'écran d'accueil » »
+- Variante iOS Safari : consigne « Touchez Partager (ou ⋯ puis Partager), puis « Sur l'écran d'accueil » » (iOS 26 range Partager sous « ⋯ »)
+- Jamais à la première visite : elle apparaît à partir de la deuxième visite (après 30 minutes sans utiliser l'app), ou juste après l'activation des alertes
+- **Une seule sollicitation à la fois** dans l'app : invitation d'interview, alertes, installation (et bientôt bienvenue, missions du club, profil) ne s'affichent jamais ensemble ; une seule par visite, la plus importante d'abord
 - Textes au vouvoiement, aide Samsung Internet comprise
 - Masquée si l'app est déjà installée (mode standalone)
 - Fermeture (croix) : reproposée 7 jours plus tard

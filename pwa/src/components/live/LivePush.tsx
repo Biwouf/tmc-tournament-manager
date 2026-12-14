@@ -6,6 +6,7 @@ import { useLiveFollows } from '../../hooks/useLiveFollows';
 import { setLiveFollow } from '../../lib/liveFollows';
 import PushSwitchRow from '../PushSwitchRow';
 import { uiMessage } from '../../lib/uiMessage';
+import { releaseSolicitationSlot, useSolicitationSlot } from '../../hooks/useSolicitationSlot';
 
 const LIVE_TEXT = 'Soyez prévenu quand un match du club commence.';
 
@@ -39,7 +40,8 @@ function MemberBanner({ clubId, userId }: { clubId: string; userId: string }) {
   const [hidden, setHidden] = useState(() => askedLater(userId)
     || (typeof Notification !== 'undefined' && Notification.permission === 'denied'));
   const [done, setDone] = useState(false);
-  if (!supported || hidden || !ready || (prefs?.live && !done)) return null;
+  const shown = useSolicitationSlot('alerts', !(!supported || hidden || !ready || (prefs?.live && !done)));
+  if (!shown) return null;
   if (done) {
     return (
       <div className={bannerClass} role="status">
@@ -56,7 +58,7 @@ function MemberBanner({ clubId, userId }: { clubId: string; userId: string }) {
           onClick={() => { rememberLater(userId); setHidden(true); }}>Plus tard</button>
         {/* Called directly from the click: iOS only grants permission inside a user gesture. */}
         <button type="button" className={primaryClass} disabled={busy}
-          onClick={() => void set('live', true).then((ok) => { if (ok) setDone(true); })}>
+          onClick={() => void set('live', true).then((ok) => { if (ok) { setDone(true); releaseSolicitationSlot(); } })}>
           {busy ? 'En cours…' : 'Activer'}
         </button>
       </div>
@@ -72,9 +74,10 @@ export function LivePushBanner({ clubId, userId, isMember }: {
   isMember: boolean;
 }) {
   const [hidden, setHidden] = useState(() => !userId && askedLater(null));
+  const shown = useSolicitationSlot('alerts', !!clubId && !userId && !hidden);
   if (!clubId) return null;
   if (userId) return isMember ? <MemberBanner clubId={clubId} userId={userId} /> : null;
-  if (hidden) return null;
+  if (!shown) return null;
   return (
     <div className={bannerClass}>
       <p><strong className="block text-foreground">Être prévenu des matchs en direct ?</strong>

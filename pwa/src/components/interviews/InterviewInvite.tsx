@@ -1,6 +1,7 @@
 import { Link, useLocation } from 'react-router-dom';
 import { fromHere } from '../layout/useGoBack';
 import { usePendingInterviews } from '../../hooks/usePendingInterviews';
+import { useSolicitationSlot } from '../../hooks/useSolicitationSlot';
 import './interviews.css';
 
 /**
@@ -11,7 +12,9 @@ export default function InterviewInvite({ clubId, userId, matchId }: { clubId: s
   const location = useLocation();
   const pending = usePendingInterviews(clubId, userId);
   const list = (pending.data ?? []).filter((i) => !matchId || i.live_match_id === matchId);
-  if (!list.length) return null;
+  // Passe avant les autres sollicitations, sauf une action en cours (brief accueil §2.5 C).
+  const shown = useSolicitationSlot('interview', list.length > 0);
+  if (!shown) return null;
   return (
     <>
       {list.map((i) => (
