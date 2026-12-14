@@ -1,7 +1,13 @@
 // Onboarding « Ten'Up d'abord », P2 (brief SAAS_11 §3.4, §6.1) — code à 6 chiffres reçu par e-mail,
-// saisi dans l'onglet : tunnel d'inscription et page de connexion. Sans React, testé sous Node.
-// Le code et l'adresse ne sont jamais journalisés.
-import type { SupabaseClient } from '@supabase/supabase-js';
+// saisi dans l'onglet : tunnel d'inscription et connexion du BO, connexion et inscription de la PWA
+// (brief accueil, §1). Sans React, testé sous Node. Le code et l'adresse ne sont jamais journalisés.
+
+/** Le seul appel utilisé : type structurel, indépendant de la version de Supabase JS de chaque app. */
+export type EmailCodeClient = {
+  auth: {
+    verifyOtp(params: { email: string; token: string; type: 'email' }): Promise<{ error: { status?: number; code?: string } | null }>;
+  };
+};
 
 /** Durée de vie du code (réglage Auth « Email OTP Expiration » = 600 s). */
 export const CODE_TTL_MS = 10 * 60 * 1000;
@@ -59,7 +65,7 @@ export function resendAnnouncement(wait: number): string | null {
  * Vérifie le code dans l'onglet : `verifyOtp({ type: 'email' })` ouvre la session (claim `amr`
  * = `otp`, accepté par `club_self_serve_activate`). `sentAt` sépare un code faux d'un code expiré.
  */
-export async function verifyEmailCode(client: SupabaseClient, email: string, code: string, sentAt: number | null): Promise<CodeResult> {
+export async function verifyEmailCode(client: EmailCodeClient, email: string, code: string, sentAt: number | null): Promise<CodeResult> {
   try {
     const { error } = await client.auth.verifyOtp({ email: email.trim().toLowerCase(), token: code, type: 'email' });
     if (error) console.warn('[email-code] Verification refused', { status: error.status, code: error.code });

@@ -544,7 +544,7 @@ test('mot de passe : autres appareils, oubli, reconnexion demandée', async () =
 });
 
 test('connexion : retour sur Mon compte accepté, adresses externes refusées', () => {
-  const login = readFileSync(resolve(src, 'pages/LoginPage.tsx'), 'utf8');
+  const login = readFileSync(resolve(src, 'lib/emailLogin.ts'), 'utf8');
   const pattern = new RegExp(login.match(/requested && \/(.+?)\/\.test\(requested\)/)[1]);
   for (const ok of ['/profil', '/profil?returnTo=%2Fcours']) assert.ok(pattern.test(ok), ok);
   for (const bad of ['//profil', 'https://evil.test/profil', '/profilx', '/profil/../x']) assert.ok(!pattern.test(bad), bad);

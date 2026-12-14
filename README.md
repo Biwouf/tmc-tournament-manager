@@ -125,7 +125,7 @@ Application web pour organiser des tournois de tennis multi-chances (TMCs) et g�
 - **Retour** : en revenant d'une fiche, la liste (actus, événements, matchs équipes, live, cours) reprend là où on l'avait laissée
 - **Réseau coupé ou serveur indisponible** : un message clair en français avec « Réessayer » (ou un bandeau discret si la liste est déjà affichée), jamais d'écran blanc ni de liste vide trompeuse
 - **Live** : suivi du live score. Sans aucun match, l'écran explique où s'ouvriront les lives et montre les rencontres par équipes du week-end
-- **Connexion / inscription** : logo et nom du club sur la connexion, messages d'erreur en français, bouton « Créer mon compte » toujours visible en bas de l'inscription (au-dessus du clavier sur iPhone), un seul champ mot de passe avec bouton pour l'afficher
+- **Connexion / inscription** : on se connecte à l'app avec un **code à 6 chiffres reçu par e-mail**, sans mot de passe à retenir (collage « 481 902 » et remplissage automatique du téléphone acceptés, renvoi après 60 s, messages clairs pour un code faux ou expiré) ; « Utiliser mon mot de passe » reste possible. Logo et nom du club sur la connexion, messages d'erreur en français, bouton « Créer mon compte » toujours visible en bas de l'inscription (au-dessus du clavier sur iPhone), un seul champ mot de passe avec bouton pour l'afficher
 - Les noms de clubs reçus tout en capitales (Ten'Up) s'affichent en casse normale (« Association Tennis Montauban A.T.M 2 »), sigles et numéros conservés
 - Thème : fond légèrement chaud et textes secondaires plus contrastés (PWA)
 

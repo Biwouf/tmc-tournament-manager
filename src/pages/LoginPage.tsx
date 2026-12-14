@@ -3,8 +3,8 @@ import { Link } from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { initialLinkError, inscriptionSlug, magicLinkRedirect, MAGIC_LINK_MESSAGES, requestMagicLink } from '../lib/magicLink';
-import { CODE_MESSAGES, MAX_CODE_TRIES, resendWait, sentNow, verifyEmailCode } from '../lib/emailCode';
-import OtpCodeInput from '../components/OtpCodeInput';
+import { CODE_MESSAGES, MAX_CODE_TRIES, resendWait, sentNow, verifyEmailCode } from '../../shared/emailCode';
+import OtpCodeInput from '../../shared/OtpCodeInput';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');

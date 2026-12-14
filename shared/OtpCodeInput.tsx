@@ -1,5 +1,5 @@
 import { forwardRef, useState, type ClipboardEvent } from 'react';
-import { cleanCode } from '../lib/emailCode';
+import { cleanCode } from './emailCode';
 
 // Onboarding P2 (brief SAAS_11 §3.4) — champ « Code à 6 chiffres » : UN SEUL `<input>` (saisie
 // automatique iOS / Android depuis Mail avec `autocomplete="one-time-code"`, lecteurs d'écran),

@@ -1324,7 +1324,7 @@ test('arrivée depuis la landing (?ville=) : ville choisie → recherche des clu
 });
 
 // ── Onboarding « Ten'Up d'abord », PR P2 : code à 6 chiffres dans l'onglet, ligne « équipes » ──
-const code = await import('../src/lib/emailCode.ts');
+const code = await import('../shared/emailCode.ts');
 
 test('P2 : code — collage nettoyé, faux / expiré (par l’heure de l’envoi), 429, réseau', () => {
   assert.equal(code.cleanCode('481 902'), '481902');
