@@ -28,6 +28,12 @@ rendu au moment de générer. L'équipe feelike ajoute de nouveaux modèles au f
 Les variantes d'un modèle (story ou carré, avec ou sans compo) sont des **options de ce modèle**, pas
 des modèles distincts.
 
+**Image fixe des rencontres = le programme (14/12/2026).** Le `posterTime` des 4 modèles de
+rencontres tombe sur le **récap** s'il y en a un, sinon sur l'écran de la rencontre unique (Classique :
+l'écran des cartes tenu, ou de la compo) ; l'écran de fin « Venez nous encourager ! » n'est plus
+l'image fixe, sauf sans rencontre. Elle sert de vignette du sélecteur, d'image story (BO et app) et
+d'image figée des premiers pas. Testé par `video-templates.test.mjs`.
+
 **Compo masquée par rencontre (14/12/2026).** Avec l'option `compo`, une rencontre marquée
 `TeamMatch.compoHidden` (équipe jeune sans accord) n'a **aucun écran de compo** : `players` vaut
 `null` (`toTplRencontre`), et Affiche, Court et Broadcast sautent son écran ou sa carte de compo
@@ -121,7 +127,7 @@ interface VideoTemplate<D extends VideoDomain = VideoDomain, Tl extends BaseTime
   compo: boolean;                  // sait montrer la compo (sujet rencontres)
   buildTimeline(input: VideoInput[D], o: BuildOptions): Tl;
   buildStoryParts(input: VideoInput[D], maxSeconds: number, o: BuildOptions): Tl[];
-  posterTime(tl: Tl): number;      // image fixe (vignette, prefers-reduced-motion)
+  posterTime(tl: Tl): number;      // image fixe (vignette, prefers-reduced-motion, image story)
   warnings?(tl: Tl, o: BuildOptions): string[];
   render(g: Ctx2D, tl: Tl, T: number, pal: AnimPalette, texts: VideoTexts[D], assets: FrameAssets): void;
 }

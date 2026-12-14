@@ -14,8 +14,8 @@ const rencontresAffiche: VideoTemplate<'rencontres', AfficheTimeline> = {
   compo: true,
   buildTimeline: ({ matches }, { compo }) => buildAfficheTimeline(matches, { compo }),
   buildStoryParts: ({ matches }, maxSeconds, { compo }) => buildAfficheStoryParts(matches, maxSeconds, { compo }),
-  // Récap de toutes les rencontres ; une seule rencontre : l'écran de fin.
-  posterTime: (tl) => (tl.recap ? tl.recap.e - 0.4 : (tl.outro.s + tl.outro.e) / 2),
+  // Le programme : récap de toutes les rencontres ; une seule rencontre : son écran (14/12/2026).
+  posterTime: (tl) => (tl.recap ? tl.recap.e - 0.4 : tl.screens.length ? tl.screens[0].e - 0.4 : (tl.outro.s + tl.outro.e) / 2),
   render: renderAfficheFrame,
 };
 

@@ -1,7 +1,7 @@
 // Image story 1080 × 1920 de l'annonce, chargée à la demande (`import()`) : modèles vidéo, polices
 // et décodage restent hors du bundle initial. C'est la vignette du modèle vidéo du club dans le BO
-// (`stillPng` au `posterTime`) : même code que la vidéo, rien à maintenir en double. Sans compo :
-// l'image fixe (écran récap ou de fin) n'en montre aucune.
+// (`stillPng` au `posterTime` : le programme, récap ou écran de la rencontre unique) : même code
+// que la vidéo, rien à maintenir en double. Sans compo : l'image story ne la montre pas.
 import type { TeamMatch } from '../../../src/types';
 import { defaultTemplateFor, getTemplate } from '../../../shared/videoTemplates/registry';
 import { loadAnimationFonts } from '../../../shared/videoTemplates/_kit/fonts';

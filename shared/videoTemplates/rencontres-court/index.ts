@@ -14,8 +14,8 @@ const rencontresCourt: VideoTemplate<'rencontres', CourtTimeline> = {
   compo: true,
   buildTimeline: ({ matches }, { compo }) => buildCourtTimeline(matches, { compo }),
   buildStoryParts: ({ matches }, maxSeconds, { compo }) => buildCourtStoryParts(matches, maxSeconds, { compo }),
-  // Récap de toutes les rencontres ; une seule rencontre : l'écran de fin.
-  posterTime: (tl) => (tl.recap ? tl.recap.e - 0.4 : (tl.outro.s + tl.outro.e) / 2),
+  // Le programme : récap de toutes les rencontres ; une seule rencontre : son écran (14/12/2026).
+  posterTime: (tl) => (tl.recap ? tl.recap.e - 0.4 : tl.legs.length ? tl.legs[0].e - 0.4 : (tl.outro.s + tl.outro.e) / 2),
   render: renderCourtFrame,
 };
 

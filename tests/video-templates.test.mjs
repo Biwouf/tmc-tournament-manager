@@ -113,3 +113,21 @@ test('Every template honours the contract on real data: size, duration, poster f
     }
   }
 });
+
+// Brief « visuels d'annonce » (14/12/2026) : l'image fixe d'une story de rencontres (vignette, image
+// story du BO et de l'app) montre le programme, jamais le seul écran de fin.
+test('Rencontres still frame shows the programme: the recap, or the only rencontre screen', () => {
+  const one = [RENCONTRES[0]];
+  for (const t of registry.listTemplates('rencontres', { superAdmin: true })) {
+    for (const [label, matches] of [['one', one], ['all', RENCONTRES]]) {
+      for (const compo of [false, true]) {
+        const tl = t.buildTimeline({ matches: compo ? matches.map((m) => ({ ...m, compo: [] })) : matches }, { format: 'story', compo, partners: 3 });
+        const p = t.posterTime(tl);
+        const recap = tl.recap ? [tl.recap.s ?? tl.recap.start, tl.recap.e ?? tl.recap.end] : null;
+        const outroStart = tl.outro?.s ?? tl.end;
+        assert.ok(p < outroStart, `${t.id} ${label} compo=${compo}: ${p} is on the end screen (${outroStart})`);
+        if (recap) assert.ok(p > recap[0] && p < recap[1], `${t.id} ${label}: ${p} outside the recap ${recap}`);
+      }
+    }
+  }
+});
