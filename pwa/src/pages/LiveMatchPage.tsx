@@ -35,6 +35,7 @@ import LiveScoreboard from '../components/live/LiveScoreboard';
 import LiveSheet from '../components/live/LiveSheet';
 import PostReactions from '../components/live/PostReactions';
 import SwipeReply from '../components/live/SwipeReply';
+import GifPicker from '../components/live/GifPicker';
 import FirstServerPicker from '../components/live/FirstServerPicker';
 import LiveRecap from '../components/live/LiveRecap';
 import LiveInterviews from '../components/live/LiveInterviews';
@@ -50,6 +51,7 @@ import {
   removeLivePhoto,
   replyExcerpt,
   uploadLivePhoto,
+  type LiveGif,
 } from '../lib/liveActivity';
 import { countLiveView, readRecap } from '../lib/liveRecap';
 import '../components/live/live.css';
@@ -100,7 +102,7 @@ function LiveMatchScreen({
   const { match, saving, savingError, save } = live;
   const canAnimate = !authLoading && activity.canAnimate;
   const [sheet, setSheet] = useState<
-    'score' | 'set3' | 'info' | 'poll' | 'retire' | null
+    'score' | 'set3' | 'info' | 'poll' | 'retire' | 'gif' | null
   >(null);
   const [pollId, setPollId] = useState<string | null>(null);
   const [startNotice, setStartNotice] = useState('');
@@ -128,6 +130,7 @@ function LiveMatchScreen({
     preview: string;
     sent: boolean;
   } | null>(null);
+  const [gif, setGif] = useState<LiveGif | null>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoError, setPhotoError] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
@@ -288,6 +291,7 @@ function LiveMatchScreen({
     try {
       const blob = await compressPhoto(file);
       discardPhoto();
+      setGif(null);
       setPhoto({
         id: crypto.randomUUID(),
         blob,
@@ -336,6 +340,27 @@ function LiveMatchScreen({
     });
     if (success) {
       setPhoto(null);
+      setReplyId(null);
+      jumpToLatest();
+    } else forceFollow.current = false;
+    return success;
+  }
+  function pickGif(choice: LiveGif) {
+    discardPhoto();
+    setGif(choice);
+    setSheet(null);
+    input.current?.focus();
+  }
+  async function publishGif(body: string) {
+    if (!canWrite || !gif) return false;
+    forceFollow.current = true;
+    const success = await activity.run('gif', {
+      body,
+      gif: { url: gif.url, width: gif.width, height: gif.height },
+      ...(replyTarget ? { reply_to: replyTarget.id } : {}),
+    });
+    if (success) {
+      setGif(null);
       setReplyId(null);
       jumpToLatest();
     } else forceFollow.current = false;
@@ -598,7 +623,9 @@ function LiveMatchScreen({
                       aria-label={
                         post.kind === 'photo'
                           ? 'Supprimer cette photo'
-                          : 'Supprimer ce commentaire'
+                          : post.kind === 'gif'
+                            ? 'Supprimer ce GIF'
+                            : 'Supprimer ce commentaire'
                       }
                       disabled={activity.busy}
                       onClick={async () => {
@@ -606,7 +633,9 @@ function LiveMatchScreen({
                           window.confirm(
                             post.kind === 'photo'
                               ? 'Supprimer cette photo ?'
-                              : 'Supprimer ce commentaire ?',
+                              : post.kind === 'gif'
+                                ? 'Supprimer ce GIF ?'
+                                : 'Supprimer ce commentaire ?',
                           ) &&
                           (await activity.run('delete', { id: post.id })) &&
                           post.image_path
@@ -660,6 +689,16 @@ function LiveMatchScreen({
                       loading="lazy"
                     />
                   </a>
+                )}
+                {post.gif && (
+                  <img
+                    className="post-gif"
+                    src={post.gif.url}
+                    alt={post.body || `GIF de ${post.author_name}`}
+                    width={post.gif.width}
+                    height={post.gif.height}
+                    loading="lazy"
+                  />
                 )}
                 {post.body && <p>{post.body}</p>}
                 <div className="post-score">
@@ -721,6 +760,18 @@ function LiveMatchScreen({
               >
                 <LiveIcon kind="photo" /> Ajouter une photo
               </button>
+              <button
+                disabled={photoBusy || activity.busy}
+                onClick={() => {
+                  setMenu(false);
+                  setSheet('gif');
+                }}
+              >
+                <span className="gif-badge" aria-hidden="true">
+                  GIF
+                </span>
+                Ajouter un GIF
+              </button>
             </div>
           )}
           {replyTarget && (
@@ -733,6 +784,19 @@ function LiveMatchScreen({
                 type="button"
                 aria-label="Annuler la réponse"
                 onClick={() => setReplyId(null)}
+              >
+                ×
+              </button>
+            </div>
+          )}
+          {gif && (
+            <div className="dock-photo">
+              <img src={gif.preview.url} alt="GIF à publier" />
+              <button
+                type="button"
+                aria-label="Retirer le GIF"
+                disabled={activity.busy}
+                onClick={() => setGif(null)}
               >
                 ×
               </button>
@@ -756,9 +820,11 @@ function LiveMatchScreen({
             onSubmit={async (e) => {
               e.preventDefault();
               if (
-                photo
-                  ? await publishPhoto(draft.trim())
-                  : draft.trim() && (await publish(draft.trim()))
+                gif
+                  ? await publishGif(draft.trim())
+                  : photo
+                    ? await publishPhoto(draft.trim())
+                    : draft.trim() && (await publish(draft.trim()))
               )
                 setDraft('');
             }}
@@ -788,7 +854,7 @@ function LiveMatchScreen({
               ref={input}
               aria-label="Commentaire du live"
               placeholder={
-                photo
+                photo || gif
                   ? 'Une légende (facultatif)…'
                   : match.status === 'finished'
                     ? 'Un mot sur le match…'
@@ -807,7 +873,7 @@ function LiveMatchScreen({
                 !canWrite ||
                 activity.busy ||
                 photoBusy ||
-                (!draft.trim() && !photo)
+                (!draft.trim() && !photo && !gif)
               }
             >
               ↑
@@ -823,6 +889,11 @@ function LiveMatchScreen({
         <p className="live-error action-error" role="alert">
           {photoError || activity.actionError}
         </p>
+      )}
+      {sheet === 'gif' && canWrite && clubId && (
+        <LiveSheet title="Ajouter un GIF" onClose={() => setSheet(null)}>
+          <GifPicker clubId={clubId} onPick={pickGif} />
+        </LiveSheet>
       )}
       {sheet === 'info' && (
         <LiveSheet title="Le match" onClose={() => setSheet(null)}>

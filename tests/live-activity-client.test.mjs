@@ -617,7 +617,7 @@ test('Member photo: system picker, compressed upload, retry without re-upload, o
       [...document.querySelectorAll('.dock-options button')].map((b) =>
         b.textContent.trim(),
       ),
-      ['Lancer un sondage', 'Ajouter une photo'],
+      ['Lancer un sondage', 'Ajouter une photo', 'GIFAjouter un GIF'],
       'no quick replies in the menu',
     );
     await screen.click('Ajouter une photo');
@@ -778,7 +778,7 @@ test('Double: decisive super tie-break, automatic finish and undo of the winning
       [...document.querySelectorAll('.dock-options button')].map((b) =>
         b.textContent.trim(),
       ),
-      ['Ajouter une photo'],
+      ['Ajouter une photo', 'GIFAjouter un GIF'],
       'no poll once the match is over',
     );
     await screen.click('Options de publication');

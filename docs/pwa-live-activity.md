@@ -61,6 +61,14 @@ au-dessus de son contenu une citation : auteur et extrait de l’origine (« �
 légende, « Message supprimé » une fois retirée). Toucher la citation fait défiler jusqu’à
 l’origine et la surligne brièvement, si elle est chargée ; sinon la citation n’est pas
 interactive. Les spectateurs voient les citations.
+GIF (14/12/2026) : « Ajouter un GIF » dans le menu « + » ouvre une feuille de recherche
+(API KLIPY via l’Edge Function `gif-search`) : GIF tendance tant que le champ est vide,
+résultats 350 ms après la frappe, « Plus de GIF » pour la page suivante. Le champ affiche
+« Search KLIPY » (texte imposé par KLIPY) et la feuille « Propulsé par KLIPY ». Le GIF choisi
+s’affiche au-dessus du champ comme une photo, avec une légende facultative ; choisir une photo
+le retire, et inversement. Mêmes droits et mêmes statuts que les photos (aussi après la fin du
+match), réactions et réponses comme pour un commentaire. Filtre de contenu au plus strict, pas
+de publicité. Le récap du match ne compte pas les GIF.
 Les spectateurs n’ont pas de champ de texte. Les membres disposent du champ
 d’animation. Le texte et les photos des spectateurs restent différés.
 
@@ -110,6 +118,26 @@ du sondage/match. Les identités des votants ne sont jamais publiques.
   l’empreinte inclut `reply_to`. `live_activity_page` renvoie `reply_to`
   (`{id, sequence, kind, author_name, deleted, body}`, extrait de 140 caractères, `body`
   à `null` si l’origine est retirée), même si l’origine n’est pas dans la page.
+- Notification de réponse (`2026121430_live_reply_push.sql`) : `live_push_on_post`
+  prévient l’auteur de la publication citée (« Paul Martin vous a répondu : … »),
+  sans qu’il suive le match, sur ses appareils du club où `notify_live` est vrai ;
+  ni réponse à soi-même, ni origine retirée, ni ancien membre. Clé `reply:<id>`, jamais
+  regroupée avec `post:%` ; l’appareil prévenu ne reçoit pas en plus l’alerte de fil
+  pour cette réponse. Détail : `docs/LIVE_PUSH.md`.
+- GIF (`2026121420_live_gifs.sql`) : `kind='gif'`, colonnes `gif_url`, `gif_width`,
+  `gif_height` (aucune copie du média) ; `live_is_gif_url` n’accepte que
+  `https://static[12]?.klipy.com/…` (500 caractères au plus, sans espace ni guillemet),
+  dimensions de 1 à 2 000 px, en contrainte et dans la commande `gif`
+  `{id, body, gif: {url, width, height}, reply_to?}`. `live_activity_page` renvoie `gif`
+  (`{url, width, height}` ou `null`). `live_push_on_post` annonce « X a publié un GIF ».
+- Edge Function `gif-search` (`{club_id, q, page}`, JWT requis) : réservée aux membres
+  (`live_can_animate`), appelle KLIPY `gifs/search` ou `gifs/trending` (24 par page,
+  `content_filter=high`, `locale=fr`, `customer_id` = empreinte SHA-256 du compte), écarte
+  les publicités (éléments sans `file`) et les médias d’un autre hôte, renvoie
+  `{gifs: [{slug, title, preview, url, width, height}], has_next}` (aperçu `sm`, publication
+  `md`, WebP de préférence). Secret `KLIPY_API_KEY` ; sans lui, 503 « Les GIF ne sont pas
+  encore disponibles. » Clé de test KLIPY limitée à 100 appels par heure : demander la clé
+  de production dans le Partner Panel et y désactiver les publicités.
 - `live_activity_page` : 50 éléments par page, agrégats et capacités de l’utilisateur,
   validation du couple match/club et du statut actif du club.
 - `live_activity_command` : validation serveur, verrou transactionnel du match,
@@ -211,6 +239,20 @@ le client lit `reply_to` et l’envoie dans les commandes. Elle redéfinit enti�
 doit repartir de cette version. Recette : glisser sur iOS et Android (défilement
 vertical intact, photo non ouverte après un glissement), répondre à une photo, réponse
 avec photo, origine supprimée pendant la saisie, citation hors de la page chargée.
+`2026121430_live_reply_push.sql` (notification de réponse) redéfinit entièrement
+`live_push_on_post`, cas `gif` compris ; `2026121420_live_gifs.sql` (PR #346, fusionnée) la
+redéfinit aussi, sans la réponse : en production, appliquer 2026121420 **avant**
+2026121430, sinon reprendre cette version dans une nouvelle migration. Recette :
+répondre au commentaire d’un membre qui ne suit pas le match (alerte reçue), puis
+d’un membre qui le suit (une seule alerte), Live désactivé (rien).
+
+### Lot GIF (14/12/2026)
+
+Dépend du lot réponses. Créer la clé KLIPY, poser le secret `KLIPY_API_KEY`, appliquer
+`2026121420_live_gifs.sql` et déployer `gif-search` en production **avant** de fusionner la
+PR. La migration redéfinit entièrement `live_activity_command`, `live_activity_page` et
+`live_push_on_post`. Recette : recherche en français, tendances, GIF en réponse, légende,
+notification, iOS 16.4+ (WebP animé).
 
 ### Lot récap du match (22/10/2026)
 
@@ -232,7 +274,8 @@ téléphone 320/390 px (encoche, retour arrière Android), réglage « réduire 
   réactions sur les publications (une par compte, retrait, noms masqués aux
   visiteurs, après la fin du match, sélecteur complet et sa recherche, chaque
   emoji du sélecteur accepté par `live_is_emoji`), réponses (même match, ni sondage,
-  rejeu, origine retirée, extrait), score rapide, annulations et conflits,
+  rejeu, origine retirée, extrait, notification à l’auteur cité), GIF (hôtes KLIPY seuls, légende, rejeu, réaction,
+  réponse, après la fin ; conversion des réponses KLIPY dans `gif-search`), score rapide, annulations et conflits,
   ainsi que l’intégration des lives d’équipes, les liens indépendants des cartes
   et les scores provisoires pondérés accessibles aux spectateurs.
 - Régressions : `test:live-score`, `test:team-matches`, `test:pwa-network`,
