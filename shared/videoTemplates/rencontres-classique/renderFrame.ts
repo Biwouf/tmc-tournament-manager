@@ -12,7 +12,7 @@ import {
   type Ctx2D, type FrameAssets,
 } from '../_kit/draw';
 import type { RencontresTexts } from '../types';
-import { FINALE_GOLD } from '../../../shared/resultPoster.ts';
+import { FINALE_GOLD } from '../../resultPoster.ts';
 import { drawPlayerPhoto } from '../_kit/lineup';
 import { partnerCells } from '../_kit/partners';
 import { BEAT, partnersPanelH, partnersPanelTop, type AnimDay, type AnimPlayer, type LineupScreen, type RencontreCard, type RencontresTimeline } from './timeline';

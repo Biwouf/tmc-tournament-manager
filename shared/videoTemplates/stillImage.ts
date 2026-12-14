@@ -1,9 +1,9 @@
 // Images fixes du catalogue (sujet `recap`) : la même fonction `render` que la vidéo, figée sur le
 // `posterTime` de chaque timeline de `buildStills`, en PNG pleine définition. Rien à maintenir à
 // part : l'image téléchargée est exactement la dernière image de la vidéo (spec VIDEO_TEMPLATES.md §9).
-import type { FrameAssets } from '../../videoTemplates/_kit/draw';
-import type { AnimPalette } from '../../videoTemplates/_kit/palette';
-import type { BaseTimeline, VideoDomain, VideoTemplate, VideoTexts } from '../../videoTemplates/types';
+import type { FrameAssets } from './_kit/draw';
+import type { AnimPalette } from './_kit/palette';
+import type { BaseTimeline, VideoDomain, VideoTemplate, VideoTexts } from './types';
 
 /** Dessine l'image fixe d'une timeline dans `canvas` (redimensionné à W × H). */
 export function drawStill<D extends VideoDomain>(canvas: HTMLCanvasElement, template: VideoTemplate<D>, tl: BaseTimeline, pal: AnimPalette, texts: VideoTexts[D], assets: FrameAssets) {

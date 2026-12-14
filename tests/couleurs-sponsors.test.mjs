@@ -66,14 +66,14 @@ globalThis.OffscreenCanvas = class {
   getContext() { return (this.ctx ??= recorder()); }
 };
 
-const registry = load(resolve(project, 'src/videoTemplates/registry.ts'));
-const { animationPalette } = load(resolve(project, 'src/videoTemplates/_kit/palette.ts'));
+const registry = load(resolve(project, 'shared/videoTemplates/registry.ts'));
+const { animationPalette } = load(resolve(project, 'shared/videoTemplates/_kit/palette.ts'));
 const cp = load(resolve(project, 'shared/clubPalette.ts'));
-const { partnerRows, partnerCells, MAX_VIDEO_PARTNERS } = load(resolve(project, 'src/videoTemplates/_kit/partners.ts'));
-const { SAFE_BOTTOM } = load(resolve(project, 'src/videoTemplates/_kit/rencontres.ts'));
-const { GOLD } = load(resolve(project, 'src/videoTemplates/_kit/rencontres.ts'));
-const { RECAP_SIZE } = load(resolve(project, 'src/videoTemplates/_kit/recap.ts'));
-const { PARTNERS_BOTTOM: TOURNOI_BOTTOM } = load(resolve(project, 'src/videoTemplates/tournoi-classique/timeline.ts'));
+const { partnerRows, partnerCells, MAX_VIDEO_PARTNERS } = load(resolve(project, 'shared/videoTemplates/_kit/partners.ts'));
+const { SAFE_BOTTOM } = load(resolve(project, 'shared/videoTemplates/_kit/rencontres.ts'));
+const { GOLD } = load(resolve(project, 'shared/videoTemplates/_kit/rencontres.ts'));
+const { RECAP_SIZE } = load(resolve(project, 'shared/videoTemplates/_kit/recap.ts'));
+const { PARTNERS_BOTTOM: TOURNOI_BOTTOM } = load(resolve(project, 'shared/videoTemplates/tournoi-classique/timeline.ts'));
 
 /** Les trois palettes des rendus de contrôle : sombre + or, vive + blanc, claire + sombre. */
 const PALETTES = {
@@ -287,7 +287,7 @@ test('clubPalette: text on the primary ≥ 4.5:1, brand-as-text ≥ 4.5:1 on whi
 });
 
 test('Recap: with 0 to 10 partners, the list never runs into the partner band (1 to 12 rencontres)', () => {
-  const { rowTop } = load(resolve(project, 'src/videoTemplates/_kit/recap.ts'));
+  const { rowTop } = load(resolve(project, 'shared/videoTemplates/_kit/recap.ts'));
   for (const t of registry.listTemplates('recap', { superAdmin: true })) {
     for (const format of t.formats) for (const k of [0, 3, 6, 10]) for (let n = 1; n <= 12; n++) {
       const rows = Array.from({ length: n }, (_, i) => recapRow(i + 1, i % 3 === 0 ? 'D' : 'V', i % 2 === 0));

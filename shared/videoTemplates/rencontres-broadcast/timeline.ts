@@ -1,6 +1,6 @@
 // Gabarit « Broadcast TV » : habillage de retransmission (face-à-face par rencontre, bandeaux,
 // tableau des matchs). Calcul pur des séquences à partir de `TeamMatch[]`.
-import type { TeamMatch } from '../../types';
+import type { TeamMatch } from '../../../src/types';
 import { STORY_MAX_SECONDS } from '../_kit/storyParts.ts';
 import { H, W, groupDays, splitByDuration, type TplDay, type TplRencontre } from '../_kit/rencontres.ts';
 

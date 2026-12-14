@@ -4,9 +4,9 @@
 // rend disponible qu'une fois l'affiche téléchargée avec les réglages courants (`ready`).
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useClub } from '../../contexts/ClubContext';
-import { formatDateLabel } from '../../videoTemplates/_kit/format';
-import { DEFAULT_TEMPLATE } from '../../videoTemplates/registry';
-import type { ProgrammeMatch, VideoFormat } from '../../videoTemplates/types';
+import { formatDateLabel } from '../../../shared/videoTemplates/_kit/format';
+import { DEFAULT_TEMPLATE } from '../../../shared/videoTemplates/registry';
+import type { ProgrammeMatch, VideoFormat } from '../../../shared/videoTemplates/types';
 import { confirmStories, describeParts, partSuffix, publishLabel, sendStories, useCanPublishStory, type StoryResult } from '../videoExport/storyPublish';
 import { useTemplateChoice } from '../videoExport/useTemplateChoice';
 import { ExportCancelled, useVideoExport } from '../videoExport/useVideoExport';

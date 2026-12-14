@@ -27,7 +27,7 @@ function load(file) {
   return module.exports;
 }
 
-const registry = load(resolve(project, 'src/videoTemplates/registry.ts'));
+const registry = load(resolve(project, 'shared/videoTemplates/registry.ts'));
 const { parseClubConfig } = load(resolve(project, 'src/lib/clubConfig.ts'));
 
 let id = 0;

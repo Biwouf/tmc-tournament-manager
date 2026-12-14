@@ -9,7 +9,7 @@ import { lastWeekendRange } from '../src/components/teamMatches/weekend.ts';
 import {
   ROWS_PER_PAGE, paginate, countResults, summaryLabel, recapLayout, rowTop, buildRecapTimeline, buildRecapStills, buildRecapStoryParts,
   recapPosterTime, countsAt, rowState, pageAt,
-} from '../src/videoTemplates/_kit/recap.ts';
+} from '../shared/videoTemplates/_kit/recap.ts';
 
 let k = 0;
 /** Rencontre au jour local (y, m, d, h), format 4S2D (6 points) sauf mention. */

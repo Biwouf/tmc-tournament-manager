@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import vm from 'node:vm';
-import { shareableStory as shareParts } from '../src/videoTemplates/_kit/storyParts.ts';
-import { buildRencontresTimeline, buildRencontresStoryParts, toAnimRencontre, lineupSeconds } from '../src/videoTemplates/rencontres-classique/timeline.ts';
-import { splitOpponent, dayParts } from '../src/videoTemplates/_kit/rencontres.ts';
+import { shareableStory as shareParts } from '../shared/videoTemplates/_kit/storyParts.ts';
+import { buildRencontresTimeline, buildRencontresStoryParts, toAnimRencontre, lineupSeconds } from '../shared/videoTemplates/rencontres-classique/timeline.ts';
+import { splitOpponent, dayParts } from '../shared/videoTemplates/_kit/rencontres.ts';
 import { sortByRanking } from '../shared/tennisRankings.ts';
 
 // Story partagée des premiers pas, telle que l'étape la calcule avec le modèle des rencontres.
@@ -246,8 +246,8 @@ function loadEncoder() {
   const mod = { exports: {} };
   const stubs = {
     'mp4-muxer': { ArrayBufferTarget: class { buffer = new ArrayBuffer(8); }, Muxer: class { constructor(o) { this.target = o.target; } addVideoChunk() {} finalize() {} } },
-    '../../videoTemplates/_kit/palette': { animationPalette: () => ({}) },
-    '../../videoTemplates/registry': { templateById: (id) => (id === 'rencontres-classique' ? { render() {} } : undefined) },
+    '../../../shared/videoTemplates/_kit/palette': { animationPalette: () => ({}) },
+    '../../../shared/videoTemplates/registry': { templateById: (id) => (id === 'rencontres-classique' ? { render() {} } : undefined) },
   };
   vm.runInThisContext(`(function(require,module,exports){${code}\n})`)((name) => stubs[name] ?? {}, mod, mod.exports);
   return mod.exports;

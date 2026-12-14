@@ -9,7 +9,12 @@ export default defineConfig(({ mode }) => {
     env.VERCEL_PROJECT_PRODUCTION_URL].filter(Boolean).join(',');
   return {
   define: { 'import.meta.env.VITE_ALLOWED_HOSTS': JSON.stringify(allowedHosts) },
-  resolve: { dedupe: ['react', 'react-dom'] },
+  // Les modèles vidéo de `shared/videoTemplates` importent leurs polices : résolues ici, depuis
+  // `pwa/node_modules` (le projet Vercel de la PWA n'installe pas celles de la racine).
+  resolve: {
+    dedupe: ['react', 'react-dom', '@fontsource/big-shoulders-display', '@fontsource/ibm-plex-mono',
+      '@fontsource/instrument-sans', '@fontsource/manrope', '@fontsource/prompt'],
+  },
   plugins: [
     react(),
     tailwindcss(),

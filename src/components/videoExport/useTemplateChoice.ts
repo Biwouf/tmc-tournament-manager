@@ -6,8 +6,8 @@ import { useRef, useState } from 'react';
 import { useClub } from '../../contexts/ClubContext';
 import { useClubRole } from '../../contexts/ClubRoleContext';
 import { updateClubConfigKey } from '../../lib/clubConfigWrite';
-import { defaultTemplateFor, getTemplate, listTemplates } from '../../videoTemplates/registry';
-import type { VideoDomain } from '../../videoTemplates/types';
+import { defaultTemplateFor, getTemplate, listTemplates } from '../../../shared/videoTemplates/registry';
+import type { VideoDomain } from '../../../shared/videoTemplates/types';
 
 export function useTemplateChoice<D extends VideoDomain>(domain: D, saved: string | null | undefined) {
   const { clubId } = useClub();

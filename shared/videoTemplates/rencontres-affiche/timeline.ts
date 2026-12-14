@@ -1,6 +1,6 @@
 // Gabarit « Affiche matchday » : une rencontre par écran, coupes franches calées sur un tempo
 // (0,5 s), typo condensée géante. Calcul pur des séquences à partir de `TeamMatch[]`.
-import type { TeamMatch } from '../../types';
+import type { TeamMatch } from '../../../src/types';
 import { STORY_MAX_SECONDS } from '../_kit/storyParts.ts';
 import { H, W, groupDays, splitByDuration, type TplDay, type TplRencontre } from '../_kit/rencontres.ts';
 

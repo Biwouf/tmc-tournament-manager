@@ -2,8 +2,8 @@
 // `brand.color_secondary`, à défaut `brand.color_accent`) par `shared/clubPalette.ts`. Avec
 // #c8102e seul, `red`, `dark`, `glow`… redonnent les teintes codées en dur dans la skill.
 // Règles de contraste et rôles : docs/specs/VIDEO_TEMPLATES.md § Couleurs.
-import { clubTint, hexToHsl } from '../../lib/theme';
-import { MAX_TONE_SHIFT, PALETTE_FALLBACK, PALETTE_INK, clubPalette, contrast, darkOf, deltaE, shade, textOn, toneOn, withAlpha, type ClubPalette } from '../../../shared/clubPalette.ts';
+import { clubTint, hexToHsl } from '../../../src/lib/theme';
+import { MAX_TONE_SHIFT, PALETTE_FALLBACK, PALETTE_INK, clubPalette, contrast, darkOf, deltaE, shade, textOn, toneOn, withAlpha, type ClubPalette } from '../../clubPalette.ts';
 
 export type AnimPalette = ClubPalette & {
   /** La principale (nom historique : le rouge du premier club). */

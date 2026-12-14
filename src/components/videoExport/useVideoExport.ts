@@ -3,12 +3,12 @@
 // progression et annulation. Le sujet (données, textes, compo) est préparé par l'appelant :
 // `ProgrammeAnimationSection` pour le tournoi, `useRencontresVideo` pour les rencontres.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { FrameAssets } from '../../videoTemplates/_kit/draw';
-import { loadAnimationFonts } from '../../videoTemplates/_kit/fonts';
-import { animationPalette } from '../../videoTemplates/_kit/palette';
-import { STORY_MAX_SECONDS } from '../../videoTemplates/_kit/storyParts';
-import type { BaseTimeline, BuildOptions, VideoDomain, VideoInput, VideoTemplate, VideoTexts } from '../../videoTemplates/types';
-import { toBitmap } from './bitmaps';
+import type { FrameAssets } from '../../../shared/videoTemplates/_kit/draw';
+import { loadAnimationFonts } from '../../../shared/videoTemplates/_kit/fonts';
+import { animationPalette } from '../../../shared/videoTemplates/_kit/palette';
+import { STORY_MAX_SECONDS } from '../../../shared/videoTemplates/_kit/storyParts';
+import type { BaseTimeline, BuildOptions, VideoDomain, VideoInput, VideoTemplate, VideoTexts } from '../../../shared/videoTemplates/types';
+import { toBitmap } from '../../../shared/videoTemplates/bitmaps';
 import { ExportCancelled, exportMp4, pickEncoderConfig } from './exportMp4';
 
 export { ExportCancelled };

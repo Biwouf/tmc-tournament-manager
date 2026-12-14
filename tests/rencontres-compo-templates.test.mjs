@@ -2,13 +2,13 @@
 // modèle Classique : données, mises en page de 2 à 6 joueurs, durées, bornes du travelling.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { toTplRencontre, groupDays } from '../src/videoTemplates/_kit/rencontres.ts';
-import { toTplPlayers, playerPhotoUrls, playerPhoto, playerBig, playerSmall, lineupRows, lineupGrid, lineupCols, kenBurnsRect, FACE_CROP } from '../src/videoTemplates/_kit/lineup.ts';
-import { buildAfficheTimeline, buildAfficheStoryParts } from '../src/videoTemplates/rencontres-affiche/timeline.ts';
-import { buildCourtTimeline, buildCourtStoryParts } from '../src/videoTemplates/rencontres-court/timeline.ts';
-import { lineupCardHeight, portraitD } from '../src/videoTemplates/rencontres-court/lineupLayout.ts';
-import { buildBroadcastTimeline, buildBroadcastParts } from '../src/videoTemplates/rencontres-broadcast/timeline.ts';
-import { buildRencontresTimeline, toAnimPlayers } from '../src/videoTemplates/rencontres-classique/timeline.ts';
+import { toTplRencontre, groupDays } from '../shared/videoTemplates/_kit/rencontres.ts';
+import { toTplPlayers, playerPhotoUrls, playerPhoto, playerBig, playerSmall, lineupRows, lineupGrid, lineupCols, kenBurnsRect, FACE_CROP } from '../shared/videoTemplates/_kit/lineup.ts';
+import { buildAfficheTimeline, buildAfficheStoryParts } from '../shared/videoTemplates/rencontres-affiche/timeline.ts';
+import { buildCourtTimeline, buildCourtStoryParts } from '../shared/videoTemplates/rencontres-court/timeline.ts';
+import { lineupCardHeight, portraitD } from '../shared/videoTemplates/rencontres-court/lineupLayout.ts';
+import { buildBroadcastTimeline, buildBroadcastParts } from '../shared/videoTemplates/rencontres-broadcast/timeline.ts';
+import { buildRencontresTimeline, toAnimPlayers } from '../shared/videoTemplates/rencontres-classique/timeline.ts';
 
 const P = (firstName, lastName, ranking, isCaptain = false, photoUrl) => ({ firstName, lastName, ranking, isCaptain, ...(photoUrl ? { photoUrl } : {}) });
 const SQUAD = [
