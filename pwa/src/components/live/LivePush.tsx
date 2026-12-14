@@ -14,7 +14,8 @@ export function LivePushSettings({ clubId, userId }: { clubId: string; userId: s
   const { supported, prefs, busy, error, set } = usePush(clubId, userId);
   const enabled = Boolean(prefs?.live);
   return (
-    <PushSwitchRow title="Live" description="Début des matchs du club."
+    <PushSwitchRow title="Live"
+      description="Début des matchs du club. Pour les fins de set et le fil, touchez « Fins de set + fil » sur le match."
       checked={enabled} disabled={!supported || busy} onToggle={() => void set('live', !enabled)} error={error} />
   );
 }

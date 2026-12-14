@@ -164,7 +164,10 @@ test('live home banner: a member turns Live alerts on; nothing shows once they a
 test('profile switch is disabled where push is unsupported', async () => {
   const { live } = harness({ supported: false });
   const screen = await mount(h(live.LivePushSettings, { clubId: 'club', userId: 'me' }));
-  try { assert.equal(document.querySelector('[role="switch"]').disabled, true); } finally { await screen.close(); }
+  try {
+    assert.equal(document.querySelector('[role="switch"]').disabled, true);
+    assert.match(document.body.textContent, /Fins de set \+ fil/, 'the per-match follow is explained even when Live is off');
+  } finally { await screen.close(); }
 });
 
 test('profile switch turns Live alerts on and off without unsubscribing the device', async () => {
@@ -179,6 +182,7 @@ test('profile switch turns Live alerts on and off without unsubscribing the devi
     };
     assert.equal(document.querySelector('[role="switch"]').getAttribute('aria-label'), 'Live');
     assert.match(document.body.textContent, /Début des matchs du club\./);
+    assert.match(document.body.textContent, /touchez « Fins de set \+ fil » sur le match\./);
     assert.equal(await toggle(), 'true');
     assert.equal(await toggle(), 'false');
     assert.deepEqual(calls.map(([n, a]) => [n, a]), [['enablePush', { live: true }], ['disablePushCategory', { live: false }]]);
