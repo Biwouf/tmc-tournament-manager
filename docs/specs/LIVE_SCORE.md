@@ -793,6 +793,10 @@ diffuse le message aux canaux du topic, sans polling du WAL ni RLS par abonné.
   (`mergeActivityHead`) ; les pages plus anciennes ne sont relues que si le post concerné s'y
   trouve. Avec une seule page chargée, c'est une invalidation ordinaire (une lecture). L'écho
   d'une publication déjà affichée est ignoré.
+- Auteur d'une publication : `live_activity_page` renvoie `author_avatar` (`{user}/{version}`,
+  2026121440) seulement si le lecteur peut voir la photo (`avatar_readable` : connecté, même club
+  actif, auteur majeur) ; la PWA la signe par `useAvatarUrls` (fichier 128 px) et la pose sur
+  l'initiale, qui reste affichée sinon (visiteur, mineur, sans photo).
 - Listes : `MatchesPage` (PWA) et `LiveScorePage` (BO) écoutent `live:club:<id>` / `live` ;
   `MatchesEquipesPage` écoute `team` et les `live` dont le statut change l'état « en direct » d'une
   rencontre affichée ; `TeamRencontrePage` (PWA) les `team` / `live` de sa rencontre.

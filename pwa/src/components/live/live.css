@@ -311,6 +311,8 @@ button.live-note {
   color: var(--quiet);
 }
 .avatar {
+  position: relative;
+  overflow: hidden;
   flex-shrink: 0;
   width: 26px;
   height: 26px;

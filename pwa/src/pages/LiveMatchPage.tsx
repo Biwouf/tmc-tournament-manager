@@ -35,6 +35,8 @@ import LiveScoreboard from '../components/live/LiveScoreboard';
 import LiveSheet from '../components/live/LiveSheet';
 import PostReactions from '../components/live/PostReactions';
 import SwipeReply from '../components/live/SwipeReply';
+import { AvatarPhoto } from '../components/Avatar';
+import { useAvatarUrls } from '../hooks/useAvatarUrls';
 import GifPicker from '../components/live/GifPicker';
 import FirstServerPicker from '../components/live/FirstServerPicker';
 import LiveRecap from '../components/live/LiveRecap';
@@ -214,6 +216,10 @@ function LiveMatchScreen({
   const feedVersion = activity.items
     .map((p) => `${p.id}:${p.reactions.reduce((n, r) => n + r.count, 0)}`)
     .join(',');
+  const avatarUrls = useAvatarUrls(
+    activity.items.map((p) => p.author_avatar),
+    26,
+  );
   const recap = useQuery({
     queryKey: ['live-recap', clubId, id, feedVersion],
     enabled: !!id && !!clubId && match?.status === 'finished',
@@ -610,6 +616,12 @@ function LiveMatchScreen({
                 <div className="post-heading">
                   <span className="avatar" aria-hidden="true">
                     {post.author_name.slice(0, 1)}
+                    {post.author_avatar && avatarUrls.get(post.author_avatar) && (
+                      <AvatarPhoto
+                        key={post.author_avatar}
+                        src={avatarUrls.get(post.author_avatar)!}
+                      />
+                    )}
                   </span>
                   <strong>{post.author_name}</strong>
                   <time dateTime={post.created_at}>
