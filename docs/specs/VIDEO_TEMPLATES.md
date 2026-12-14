@@ -53,8 +53,14 @@ empêche d'avoir plusieurs modèles :
 
 ### 4.1 Arborescence (livrée en VT0)
 
+**Dans `shared/` depuis le 14/12/2026** (ex-`src/videoTemplates`, avec `stillImage.ts` et `bitmaps.ts`
+sortis de `src/components/videoExport`) : la PWA en tire l'image story de l'annonce
+(`pwa/src/lib/announceStory.ts`, chargé à la demande). Les modèles importent encore `src/types.ts`,
+`src/lib/theme.ts` et `teamMatchLabels.ts` du BO (suivis par l'`ignoreCommand` de la PWA) ; leurs
+polices `@fontsource` sont aussi des dépendances de `pwa/`, résolues par `resolve.dedupe`.
+
 ```
-src/videoTemplates/
+shared/videoTemplates/
   types.ts              contrat VideoTemplate, données et textes par sujet, BaseTimeline
   registry.ts           registre statique : templateById, getTemplate, listTemplates, DEFAULT_TEMPLATE
   _kit/                 primitives partagées (ex-exports de programmeAnimation)
@@ -223,7 +229,7 @@ back-office : `config.partners` n'est pas plafonné, le tirage en retient 10.
 
 ## 5. Ajouter un modèle (procédure)
 
-1. Créer `src/videoTemplates/<id>/` avec `index.ts`, qui exporte par défaut un `VideoTemplate`, ainsi
+1. Créer `shared/videoTemplates/<id>/` avec `index.ts`, qui exporte par défaut un `VideoTemplate`, ainsi
    que sa `timeline.ts` et son `renderFrame.ts`.
 2. Le passer en `status: 'preview'` : seul le super-admin le voit en production, ce qui permet de le
    tester avec les données réelles d'un club.
@@ -310,7 +316,7 @@ images **et** en motion, toujours avec plusieurs versions au choix.
   résultat V / N / D, WO, stade de phase finale. Ordre : date, puis numéro d'équipe.
 - **Bilan** : « 3 victoires · 1 nul · 2 défaites » (un compte nul est omis).
 
-**Catalogue** (`src/videoTemplates/recap-{affiche,court,broadcast,tableau}/`, statut `preview`) :
+**Catalogue** (`shared/videoTemplates/recap-{affiche,court,broadcast,tableau}/`, statut `preview`) :
 **Affiche** (aplat couleur du club, Big Shoulders, plaques papier), **Court** (court du club en
 perspective, carte blanche, Prompt), **Broadcast TV** (verre dépoli, IBM Plex Mono), **Tableau
 d'affichage** (palettes split-flap, nouveau). Les quatre partagent `_kit/recap.ts` :
@@ -329,7 +335,7 @@ d'affichage** (palettes split-flap, nouveau). Les quatre partagent `_kit/recap.t
   pages.
 - **Image fixe** = **dernière image de la vidéo**, dessinée par le même `render` : `buildStills` rend une
   timeline par page (bilan complet sur chacune), `posterTime` = fin de la timeline. Aucune image à
-  maintenir à part (`components/videoExport/stillImage.ts` pour le PNG).
+  maintenir à part (`shared/videoTemplates/stillImage.ts` pour le PNG).
 - Contrat : `VideoTemplate.buildStills?` (optionnel ; absent = vidéo seule), `VideoInput.recap`,
   `VideoTexts.recap` (`kicker` club, `title`, `dateLabel`). Fabrique commune `recapTemplate(meta, style)`.
 - **Couleurs** (§ 4.6) : victoire dans la couleur du club, nul en or, défaite neutre ; Affiche :

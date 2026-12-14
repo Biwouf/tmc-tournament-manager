@@ -194,7 +194,7 @@ test('Fiche : avant la rencontre la compo prime, après son heure la photo des f
   Object.assign(mocks, {
     '/lib/teamMatches.ts': { ...real, fetchTeamDetail: async () => current },
     '/hooks/useAuth.ts': { useAuth: () => ({ user: { id: 'u1' }, loading: false }) },
-    '/hooks/useCourses.ts': { useCourseContext: () => ({ data: { is_member: true, can_manage: false }, isError: false }) },
+    '/hooks/useCourses.ts': { useCourseContext: () => ({ data: { is_member: true, can_manage: false }, isError: false }), useCourseAdminRole: () => ({ data: false }) },
     '/hooks/useLiveTopic.ts': { LIVE_SAFETY_POLL: 120000, useLiveTopic: () => false },
     '/hooks/useTeamAction.ts': { useTeamAction: () => ({ busy: false, error: '', clearError() {}, run: async () => null }) },
     '/lib/resultPosters.ts': { usePosterAdmin: () => false, posterResult: () => null },

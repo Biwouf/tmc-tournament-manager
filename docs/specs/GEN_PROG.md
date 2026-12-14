@@ -404,7 +404,7 @@ Les téléchargements sont déclenchés séquentiellement.
 
 Portage dans le BO de la skill Claude `tournoi-animation-facebook` (v2 du 11/10/2026, avec l'extension
 `tournoi-animation-facebook-multi-matchs`) : mêmes séquences, mêmes durées, rendu fonction pure du temps `T`.
-Code : modèle `src/videoTemplates/tournoi-classique/` (timeline, rendu), section
+Code : modèle `shared/videoTemplates/tournoi-classique/` (timeline, rendu), section
 `src/components/programmeAnimation/`, moteur `src/components/videoExport/` — cf. `VIDEO_TEMPLATES.md`
 (bibliothèque de modèles, VT0 du 01/12/2026).
 
@@ -524,7 +524,7 @@ d'Instagram), vidéo seulement (pas l'affiche en story photo).
 Portage dans le BO de la skill Claude `rencontres-equipes-animation` (v1 du 07/11/2026) : mêmes
 séquences et mêmes durées que son gabarit, rendu Canvas fonction pure du temps `T`, export par le
 **même pipeline** que l'animation du programme (worker, `VideoEncoder`, `mp4-muxer`, repli thread
-principal). Code : modèle `src/videoTemplates/rencontres-classique/` (timeline, rendu), section et
+principal). Code : modèle `shared/videoTemplates/rencontres-classique/` (timeline, rendu), section et
 hook dans `src/components/rencontresAnimation/` ; les primitives de dessin (calques d'opacité,
 texte, ombres, court, grain) viennent de `videoTemplates/_kit/draw.ts`, et `ExportJob` porte le
 `templateId` du modèle (cf. `VIDEO_TEMPLATES.md`).
@@ -657,7 +657,7 @@ modèles » plus bas). Les trois derniers sont en statut
 compris). Le choix d'un admin devient le défaut du club (`config.videos.defaults.rencontres`) ; cf.
 `VIDEO_TEMPLATES.md`. Mêmes données (`TeamMatch[]`, palette, textes, logos, partenaires), même export
 et même découpe en stories de 30 s (coupure entre deux rencontres). Code :
-`src/videoTemplates/rencontres-{affiche,court,broadcast}/`, données communes `_kit/rencontres.ts`,
+`shared/videoTemplates/rencontres-{affiche,court,broadcast}/`, données communes `_kit/rencontres.ts`,
 effets communs `_kit/fx.ts`. Direction artistique validée le 28/11/2026 : ne pas la retoucher.
 
 - Catégorie affichée une seule fois, en court (« Seniors H », « +35 ans F »).

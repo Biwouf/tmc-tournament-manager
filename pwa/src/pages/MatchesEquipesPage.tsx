@@ -25,6 +25,8 @@ import { competitionLabel, competitionShortLabel } from '../components/matchesEq
 import CalendarExport from '../components/matchesEquipes/CalendarExport';
 import DayResultsShare from '../components/matchesEquipes/DayResultsShare';
 import { posterReady, usePosterAdmin } from '../lib/resultPosters';
+import { announceItems, canAnnounceEquipe, useCanAnnounce } from '../lib/announce';
+import { AnnounceCard } from '../components/matchesEquipes/AnnounceSheet';
 import { useAuth } from '../hooks/useAuth';
 import '../components/matchesEquipes/matchesEquipes.css';
 import { LoadError, StaleNotice } from '../components/layout/LoadState';
@@ -52,6 +54,8 @@ export default function MatchesEquipesPage() {
   const [openSheet, setOpenSheet] = useState<'saison' | 'equipe' | null>(null);
   // Partage des résultats d'un jour (admins, onglet « Passés »).
   const posterAdmin = usePosterAdmin();
+  // Annonce des rencontres à venir (admin : toutes les équipes ; capitaine : les siennes).
+  const announceRights = useCanAnnounce();
 
   // 1) Saisons (rare, cache long)
   const saisonsQuery = useQuery({
@@ -216,6 +220,11 @@ export default function MatchesEquipesPage() {
   }, [openSheet, saisons, equipesCtx]);
 
   const items = upcomingTab === 'upcoming' ? upcoming : past;
+  // Semaine présélectionnée, limitée aux rencontres que cet utilisateur peut annoncer.
+  const toAnnounce = useMemo(
+    () => announceItems(upcoming.filter((x) => canAnnounceEquipe(announceRights, x.equipe.id)), new Date(dataUpdatedAt || mountedAt)),
+    [upcoming, announceRights, dataUpdatedAt, mountedAt],
+  );
   const dayAction = posterAdmin && upcomingTab === 'past' ? (dayItems: EnrichedRencontre[], label: string) => {
     const ready = dayItems.filter((x) => posterReady(x.rencontre, x.comp));
     return ready.length ? <DayResultsShare items={ready} dayLabel={label} /> : null;
@@ -288,6 +297,7 @@ export default function MatchesEquipesPage() {
                 <Link to="/login" state={fromHere(location)} className="flex min-h-11 shrink-0 items-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground">{COMPO_COPY.login}</Link>
               </div>
             )}
+            {upcomingTab === 'upcoming' && <AnnounceCard items={toAnnounce} />}
             <MatchEquipeList items={items} state={upcomingTab} compoFor={compoFor} dayAction={dayAction} />
           </>
         )}

@@ -45,7 +45,10 @@ export default defineConfig(({ mode }) => {
         clientsClaim: true,
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
         // Décodeur HEIC (3 Mo) chargé seulement pour lire une photo d'iPhone hors Safari, en ligne.
-        globIgnores: ['**/heic-to-*.js'],
+        // Annonce du week-end (admins et capitaines) : image et polices des modèles vidéo chargées à
+        // l'ouverture de la feuille, pas pré-cachées chez tous les membres (≈ 500 Ko).
+        globIgnores: ['**/heic-to-*.js', '**/announceStory-*.js',
+          '**/{big-shoulders-display,ibm-plex-mono,instrument-sans,manrope,prompt}-latin-*.woff2'],
         cleanupOutdatedCaches: true,
         // Hors ligne, toute route de l'app rouvre la coquille en cache. Un chemin de fichier
         // (extension) n'est jamais servi par index.html, comme sur Vercel (vercel.json).
