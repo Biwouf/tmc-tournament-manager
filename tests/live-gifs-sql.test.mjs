@@ -38,6 +38,7 @@ test('Live GIFs: KLIPY media only, optional caption, replay, reactions, replies,
     await db.exec(await migration('2026102001_live_post_after_finish'));
     await db.exec(await migration('2026121410_live_replies'));
     await db.exec(await migration('2026121420_live_gifs'));
+    await db.exec(await migration('2026121421_live_emoji_repair'));
     await db.exec(`INSERT INTO live_matches(id,club_id,match_date,j1_prenom,j1_nom,j2_prenom,j2_nom,status,scored_by,set1_j1,set1_j2)
    VALUES('${id(20)}','${id(1)}','2026-09-30','Alex','A','Sam','B','live','${id(103)}',4,3),
    ('${id(21)}','${id(2)}','2026-09-30','Autre','Club','Autre','Club','live','${id(106)}',0,0),
