@@ -7,6 +7,8 @@ export type LivePost = {
   kind: 'message' | 'poll' | 'photo';
   body: string;
   image_path: string | null;
+  /** Publication citée (réponse) ; `body` null si elle a été retirée. */
+  reply_to: LiveReplyTo | null;
   author_name: string;
   created_at: string;
   score: Partial<LiveMatch>;
@@ -19,6 +21,23 @@ export type LivePost = {
   /** Une entrée par emoji ; `names` est null pour un visiteur non connecté. */
   reactions: { emoji: string; count: number; names: string[] | null }[];
 };
+export type LiveReplyTo = {
+  id: string;
+  sequence: number;
+  kind: 'message' | 'photo';
+  author_name: string;
+  deleted: boolean;
+  body: string | null;
+};
+/** Texte court d'une publication citée (bandeau de réponse et citation du fil). */
+export function replyExcerpt(post: {
+  kind: string;
+  body: string | null;
+  deleted?: boolean;
+}) {
+  if (post.deleted) return 'Message supprimé';
+  return post.body?.trim() || (post.kind === 'photo' ? '📷 Photo' : '');
+}
 export type LiveActivityPage = {
   items: LivePost[];
   before: number | null;
