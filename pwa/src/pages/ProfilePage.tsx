@@ -230,7 +230,7 @@ export default function ProfilePage() {
 
   /** Classement : la ligne change tout de suite, et revient en arrière si l'enregistrement échoue. */
   async function writeRank(rank: string | null, from: Profile, done: (revision: number) => Toast) {
-    if (saving.current || !from.prenom || !from.nom || !from.sex) return;
+    if (saving.current || !from.prenom || !from.nom) return;
     saving.current = true;
     setToast(null);
     try {
