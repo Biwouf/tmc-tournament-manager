@@ -183,7 +183,7 @@ function GuardedRoutes({ user }: { user: User | null }) {
           <Route path="/tournois/:id/live" element={auth(<TournoiPage key="live" tab="live" />)} />
           <Route path="/tournois/:id/edit" element={auth(<TournoiFormPage />)} />
           <Route path="/medias" element={auth(<MediaGeneratorPage />)} />
-          <Route path="/programmation-image" element={<Navigate to="/medias" replace />} />
+          <Route path="/programmation-image" element={<Navigate to="/medias?type=tournoi" replace />} />
           <Route path="/events" element={auth(<EventsPage />)} />
           <Route path="/events/new" element={auth(<EventForm />)} />
           <Route path="/events/:id/edit" element={auth(<EventForm />)} />
