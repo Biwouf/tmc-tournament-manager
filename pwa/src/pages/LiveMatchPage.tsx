@@ -114,6 +114,8 @@ function LiveMatchScreen({
   const canFollow =
     canAnimate && !!userId && !!clubId && !!match && match.status !== 'finished';
   const followPrompt = useLiveFollowPrompt(clubId, userId, id, canFollow);
+  // Après « Activer » ou « Non merci », le focus passe au bouton de l'en-tête qui remplace la carte.
+  const [focusFollow, setFocusFollow] = useState(false);
   const [draft, setDraft] = useState('');
   // Publication à laquelle on répond ; disparaît d'elle-même si elle est retirée du fil.
   const [replyId, setReplyId] = useState<string | null>(null);
@@ -415,6 +417,8 @@ function LiveMatchScreen({
             userId={userId!}
             matchId={match.id}
             className="live-follow"
+            short
+            autoFocus={focusFollow}
             onChange={(following) => setFollowToast(followToastText(following))}
           />
         )}
@@ -476,9 +480,14 @@ function LiveMatchScreen({
           clubId={clubId!}
           userId={userId!}
           matchId={match.id}
-          started={match.status === 'live'}
-          onDecline={followPrompt.decline}
-          onChange={(following) => setFollowToast(followToastText(following))}
+          onDecline={() => {
+            setFocusFollow(true);
+            followPrompt.decline();
+          }}
+          onChange={(following) => {
+            setFocusFollow(true);
+            setFollowToast(followToastText(following));
+          }}
         />
       )}
       {startNotice && <p role="status" className="live-note">{startNotice}</p>}
