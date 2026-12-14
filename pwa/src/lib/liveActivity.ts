@@ -4,9 +4,10 @@ import type { LiveMatch } from '../types';
 export type LivePost = {
   id: string;
   sequence: number;
-  kind: 'message' | 'poll' | 'photo';
+  kind: 'message' | 'poll' | 'photo' | 'gif';
   body: string;
   image_path: string | null;
+  gif: LiveGifMedia | null;
   /** Publication citée (réponse) ; `body` null si elle a été retirée. */
   reply_to: LiveReplyTo | null;
   author_name: string;
@@ -24,7 +25,7 @@ export type LivePost = {
 export type LiveReplyTo = {
   id: string;
   sequence: number;
-  kind: 'message' | 'photo';
+  kind: 'message' | 'photo' | 'gif';
   author_name: string;
   deleted: boolean;
   body: string | null;
@@ -36,7 +37,31 @@ export function replyExcerpt(post: {
   deleted?: boolean;
 }) {
   if (post.deleted) return 'Message supprimé';
-  return post.body?.trim() || (post.kind === 'photo' ? '📷 Photo' : '');
+  return (
+    post.body?.trim() ||
+    (post.kind === 'photo' ? '📷 Photo' : post.kind === 'gif' ? 'GIF' : '')
+  );
+}
+export type LiveGifMedia = { url: string; width: number; height: number };
+/** GIF proposé par la recherche (`gif-search`, API KLIPY). */
+export type LiveGif = LiveGifMedia & {
+  slug: string;
+  title: string;
+  preview: LiveGifMedia;
+};
+export async function searchGifs(club: string, q: string, page: number) {
+  const { data, error } = await supabase.functions.invoke('gif-search', {
+    body: { club_id: club, q, page },
+  });
+  if (error) {
+    const context = (error as { context?: Response }).context;
+    const body =
+      context instanceof Response
+        ? await context.json().catch(() => null)
+        : null;
+    throw new Error(body?.error ?? 'Recherche de GIF indisponible.');
+  }
+  return data as { gifs: LiveGif[]; has_next: boolean };
 }
 export type LiveActivityPage = {
   items: LivePost[];
