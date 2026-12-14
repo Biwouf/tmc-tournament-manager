@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 
 /** Distance (px) à partir de laquelle relâcher déclenche la réponse. */
 export const SWIPE_REPLY_THRESHOLD = 56;
@@ -7,6 +7,11 @@ const MAX_OFFSET = 84;
 /**
  * Publication du fil qu'on glisse vers la droite pour y répondre (doigt ou stylet ; la souris
  * passe par le bouton « Répondre »). Le défilement vertical reste au navigateur (`pan-y`).
+ *
+ * iOS ne respecte pas `pan-y` à lui seul : dès que le doigt dérive vers le bas, Safari fait
+ * défiler la page et envoie `pointercancel`, ce qui annule le glissement. Un `touchmove` non
+ * passif bloque donc le défilement dès que le geste part vers la droite (même méthode que le
+ * tirer-pour-actualiser).
  */
 export default function SwipeReply({
   enabled,
@@ -27,6 +32,22 @@ export default function SwipeReply({
   const armed = useRef(false);
   // Un glissement ne doit pas ouvrir la photo ni toucher une réaction au relâcher.
   const swiped = useRef(false);
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const onTouchMove = (e: TouchEvent) => {
+      const from = start.current;
+      const touch = e.touches[0];
+      if (!from || !touch || !e.cancelable) return;
+      const dx = touch.clientX - from.x;
+      const dy = touch.clientY - from.y;
+      // Seuil 2:1 avant verrouillage : un défilement vertical qui part de travers reste libre.
+      if (horizontal.current || (dx > 0 && dx > Math.abs(dy) * 2)) e.preventDefault();
+    };
+    el.addEventListener('touchmove', onTouchMove, { passive: false });
+    return () => el.removeEventListener('touchmove', onTouchMove);
+  }, []);
   function reset() {
     start.current = null;
     horizontal.current = false;
@@ -35,6 +56,7 @@ export default function SwipeReply({
   }
   return (
     <article
+      ref={ref}
       id={id}
       className={`${className}${enabled ? ' swipe-reply' : ''}`}
       onPointerDown={(e) => {
