@@ -146,7 +146,7 @@ export function useLiveActivity(
         match,
         club,
         action,
-        action === 'message' || action === 'poll'
+        action === 'message' || action === 'poll' || action === 'gif'
           ? { ...input, id: request.current.id }
           : input,
       );
