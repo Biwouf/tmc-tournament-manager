@@ -50,6 +50,17 @@ n’importe quelle puce) ouvre la liste des noms par emoji, visible des seuls co
 connectés ; pour réagir avec ce même emoji, on passe par la palette.
 Le bouton flottant et les réactions éphémères (bulles, combos ×4, plafond de
 6 réactions en 2 s) ont été retirés.
+Réponses (14/12/2026) : un membre qui peut écrire répond à un commentaire ou une photo
+(pas à un sondage) en le glissant vers la droite au doigt — la publication suit le doigt,
+une flèche ↩ se remplit et se colore à 56 px, le téléphone vibre brièvement, relâcher
+ouvre la réponse ; un geste vertical ou plus court ne fait rien — ou avec le bouton ↩ de
+l’en-tête (souris, clavier, lecteur d’écran). Le champ affiche un bandeau « Réponse à
+… » avec l’extrait et une croix pour annuler ; il disparaît de lui-même si l’origine est
+retirée. Publiée (commentaire ou photo), la réponse reste à sa place dans le fil et porte
+au-dessus de son contenu une citation : auteur et extrait de l’origine (« 📷 Photo » sans
+légende, « Message supprimé » une fois retirée). Toucher la citation fait défiler jusqu’à
+l’origine et la surligne brièvement, si elle est chargée ; sinon la citation n’est pas
+interactive. Les spectateurs voient les citations.
 Les spectateurs n’ont pas de champ de texte. Les membres disposent du champ
 d’animation. Le texte et les photos des spectateurs restent différés.
 
@@ -92,6 +103,13 @@ du sondage/match. Les identités des votants ne sont jamais publiques.
   `live_posts.updated_at` pour prévenir les autres lecteurs via le temps réel.
   `live_activity_page` renvoie `my_reaction` et `reactions`
   (`{emoji, count, names}`, `names` à `null` pour un visiteur).
+- Réponses (`2026121410_live_replies.sql`) : `live_posts.reply_to` (publication citée,
+  jamais un sondage ni elle-même). Les commandes `message` et `photo` acceptent
+  `reply_to` facultatif : origine du même match, visible, commentaire ou photo, sinon
+  « Ce commentaire n’est plus disponible. » ; vérifié après le contrôle de rejeu, dont
+  l’empreinte inclut `reply_to`. `live_activity_page` renvoie `reply_to`
+  (`{id, sequence, kind, author_name, deleted, body}`, extrait de 140 caractères, `body`
+  à `null` si l’origine est retirée), même si l’origine n’est pas dans la page.
 - `live_activity_page` : 50 éléments par page, agrégats et capacités de l’utilisateur,
   validation du couple match/club et du statut actif du club.
 - `live_activity_command` : validation serveur, verrou transactionnel du match,
@@ -185,6 +203,15 @@ la table supprimée quitte d’elle-même la publication `supabase_realtime`.
 Recette : réagir, changer, retirer depuis deux comptes ; appui long sur iOS
 et Android ; visiteur non connecté ; réaction après la fin du match.
 
+### Lot réponses (14/12/2026)
+
+Appliquer `2026121410_live_replies.sql` en production **avant** de fusionner la PR :
+le client lit `reply_to` et l’envoie dans les commandes. Elle redéfinit entièrement
+`live_activity_command` et `live_activity_page` : toute autre branche qui les modifie
+doit repartir de cette version. Recette : glisser sur iOS et Android (défilement
+vertical intact, photo non ouverte après un glissement), répondre à une photo, réponse
+avec photo, origine supprimée pendant la saisie, citation hors de la page chargée.
+
 ### Lot récap du match (22/10/2026)
 
 Appliquer `2026102203_live_recap.sql` puis `2026102301_live_recap_replay.sql` en
@@ -204,7 +231,8 @@ téléphone 320/390 px (encoche, retour arrière Android), réglage « réduire 
   sondages simultanés, vote unique/modifiable et privé, idempotence, pagination,
   réactions sur les publications (une par compte, retrait, noms masqués aux
   visiteurs, après la fin du match, sélecteur complet et sa recherche, chaque
-  emoji du sélecteur accepté par `live_is_emoji`), score rapide, annulations et conflits,
+  emoji du sélecteur accepté par `live_is_emoji`), réponses (même match, ni sondage,
+  rejeu, origine retirée, extrait), score rapide, annulations et conflits,
   ainsi que l’intégration des lives d’équipes, les liens indépendants des cartes
   et les scores provisoires pondérés accessibles aux spectateurs.
 - Régressions : `test:live-score`, `test:team-matches`, `test:pwa-network`,

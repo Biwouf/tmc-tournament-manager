@@ -25,7 +25,7 @@ planificateur des tournois multi-chances, renommé ce jour-là pour éviter la c
 
 | Table / colonne | Contenu |
 |---|---|
-| `tournois` | `club_id`, `nom` (1 à 120 car.), `date_debut`, `date_fin` (jours, fin ≥ début), `homologation` et `tenup_url` (informatifs, `https://` exigé), `event_id` facultatif (FK `events`, `SET NULL`). `UNIQUE (id, club_id)` sert de cible aux clés composées. |
+| `tournois` | `club_id`, `nom` (1 à 120 car.), `date_debut`, `date_fin` (jours, fin ≥ début), `homologation` et `tenup_url` (informatifs, `https://` exigé), `event_id` (FK `events`, `SET NULL`) : l'événement du tournoi, géré par le formulaire (nullable en base : un tournoi dont l'événement a été supprimé depuis Événements en reçoit un nouveau au prochain enregistrement). `UNIQUE (id, club_id)` sert de cible aux clés composées. |
 | `tournoi_jours` | Un programme par `(tournoi_id, jour)` : `matches` (tableau JSON des matchs tels que la page de programmation les manipule, type `FeuilleMatch`), `source` (`pdf` / `csv`). FK composée `(tournoi_id, club_id)` → `tournois`, `CASCADE`. Le PDF d'origine n'est pas conservé. |
 | `live_matches.tournoi_id` | Tournoi d'un match basculé depuis son programme. FK composée `(tournoi_id, club_id)` → `tournois`, `ON DELETE SET NULL (tournoi_id)` : un live ne peut viser que le tournoi de son club, et supprimer le tournoi garde le live. |
 
@@ -44,11 +44,14 @@ matchs en live. Bouton « Créer un tournoi ». État vide expliquant la section
 ### Formulaire `/tournois/new`, `/tournois/:id/edit`
 
 Nom, premier et dernier jour (le dernier suit le premier s'il le précède), homologation, lien
-Ten'Up, événement lié : « Aucun événement », « Créer l'événement de ce tournoi » (type `Tournoi`,
-titre = nom, de 9 h le premier jour à 20 h le dernier, heure locale) ou un des 50 derniers
-événements. Si le tournoi n'est pas enregistré après la création de l'événement, l'événement
-reste et est présélectionné. « Supprimer le tournoi » efface ses programmes, garde l'événement et
-les lives.
+Ten'Up. **Le tournoi et son événement sont une seule chose** (14/12/2026) : plus de champ
+« Événement lié ». À chaque enregistrement, l'événement du tournoi (type `Tournoi`) prend le nom
+comme titre et va de 9 h le premier jour à 20 h le dernier (heure locale) : créé s'il n'existe pas,
+mis à jour sinon. Une modification du titre ou des dates faite dans Événements est donc écrasée au
+prochain enregistrement du tournoi ; description, image, prix et inscriptions restent gérés dans
+Événements. Si le tournoi n'est pas enregistré après la création de l'événement, l'événement est
+supprimé (pas d'orphelin). « Supprimer le tournoi » efface ses programmes **et son événement**
+(image comprise) ; les lives sont gardés (`event_id` et `tournoi_id` remis à `NULL`).
 
 ### Page d'un tournoi `/tournois/:id` (Programme) et `/tournois/:id/live` (Live)
 
