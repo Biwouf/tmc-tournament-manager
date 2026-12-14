@@ -249,6 +249,7 @@ button.live-note {
   margin-left: auto;
   flex-shrink: 0;
 }
+.reply-post,
 .delete-post {
   margin-left: -8px;
   font-size: 20px;
@@ -266,7 +267,7 @@ button.live-note {
   font-size: 11px;
   font-weight: 800;
 }
-.feed-post > p {
+.feed-post .swipe-content > p {
   margin: 5px 0 6px 35px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -286,6 +287,97 @@ button.live-note {
   max-height: 360px;
   border-radius: 12px;
   object-fit: cover;
+}
+/* Répondre en glissant : la publication suit le doigt, la flèche apparaît à gauche. */
+.swipe-reply {
+  position: relative;
+  touch-action: pan-y;
+}
+.swipe-content {
+  transform: translateX(var(--swipe, 0));
+  transition: transform 0.2s ease-out;
+}
+.swipe-reply[data-swiping] .swipe-content {
+  transition: none;
+}
+.swipe-hint {
+  position: absolute;
+  left: 2px;
+  top: 50%;
+  width: 32px;
+  height: 32px;
+  margin-top: -16px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+  color: var(--quiet);
+  background: #f1eeeb;
+  opacity: var(--swipe-progress, 0);
+  transform: scale(calc(0.6 + 0.4 * var(--swipe-progress, 0)));
+  pointer-events: none;
+}
+.swipe-reply[data-swiping='armed'] .swipe-hint {
+  background: var(--primary);
+  color: var(--primary-foreground, white);
+}
+.post-quote {
+  display: grid;
+  gap: 1px;
+  width: calc(100% - 35px);
+  margin: 6px 0 2px 35px;
+  padding: 6px 10px;
+  border-left: 3px solid var(--primary);
+  border-radius: 4px 10px 10px 4px;
+  background: #f7f4f6;
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.post-quote strong {
+  font-size: 12px;
+  color: var(--primary-ink);
+}
+.post-quote span,
+.dock-reply span span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--quiet);
+}
+.post-quote.is-deleted span {
+  font-style: italic;
+}
+.post-flash {
+  background: #fbf3d9;
+  transition: background 0.4s ease-out;
+}
+.dock-reply {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px 52px;
+  padding: 6px 6px 6px 10px;
+  border-left: 3px solid var(--primary);
+  border-radius: 4px 10px 10px 4px;
+  background: #f7f4f6;
+  font-size: 13px;
+}
+.dock-reply > span {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+}
+.dock-reply strong {
+  font-size: 12px;
+  color: var(--primary-ink);
+}
+.dock-reply button {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  font-size: 18px;
+  color: var(--quiet);
 }
 .dock-photo {
   position: relative;

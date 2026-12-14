@@ -34,6 +34,7 @@ import LiveIcon from '../components/live/LiveIcon';
 import LiveScoreboard from '../components/live/LiveScoreboard';
 import LiveSheet from '../components/live/LiveSheet';
 import PostReactions from '../components/live/PostReactions';
+import SwipeReply from '../components/live/SwipeReply';
 import FirstServerPicker from '../components/live/FirstServerPicker';
 import LiveRecap from '../components/live/LiveRecap';
 import LiveInterviews from '../components/live/LiveInterviews';
@@ -46,6 +47,7 @@ import {
   livePhotoPath,
   livePhotoUrl,
   removeLivePhoto,
+  replyExcerpt,
   uploadLivePhoto,
 } from '../lib/liveActivity';
 import { countLiveView, readRecap } from '../lib/liveRecap';
@@ -108,6 +110,11 @@ function LiveMatchScreen({
     return () => clearTimeout(timer);
   }, [followToast]);
   const [draft, setDraft] = useState('');
+  // Publication à laquelle on répond ; disparaît d'elle-même si elle est retirée du fil.
+  const [replyId, setReplyId] = useState<string | null>(null);
+  const replyTarget = replyId
+    ? activity.items.find((item) => item.id === replyId)
+    : undefined;
   const [photo, setPhoto] = useState<{
     id: string;
     blob: Blob;
@@ -258,8 +265,12 @@ function LiveMatchScreen({
     const success = await activity.run(options ? 'poll' : 'message', {
       body,
       ...(options ? { options } : {}),
+      ...(!options && replyTarget ? { reply_to: replyTarget.id } : {}),
     });
-    if (success) jumpToLatest();
+    if (success) {
+      if (!options) setReplyId(null);
+      jumpToLatest();
+    }
     else forceFollow.current = false;
     return success;
   }
@@ -311,9 +322,14 @@ function LiveMatchScreen({
       }
     }
     forceFollow.current = true;
-    const success = await activity.run('photo', { id: photo.id, body });
+    const success = await activity.run('photo', {
+      id: photo.id,
+      body,
+      ...(replyTarget ? { reply_to: replyTarget.id } : {}),
+    });
     if (success) {
       setPhoto(null);
+      setReplyId(null);
       jumpToLatest();
     } else forceFollow.current = false;
     return success;
@@ -347,6 +363,20 @@ function LiveMatchScreen({
   const poll = activity.items.find((p) => p.id === pollId);
   const showMemberDock =
     canAnimate && (match.status === 'live' || match.status === 'finished');
+  function replyTo(id: string) {
+    setReplyId(id);
+    input.current?.focus();
+  }
+  // Citation touchée : on amène la publication d'origine à l'écran et on la signale.
+  function showOriginal(id: string) {
+    const el = document.getElementById(`live-post-${id}`);
+    if (!el) return;
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    el.classList.remove('post-flash');
+    void el.offsetWidth;
+    el.classList.add('post-flash');
+    setTimeout(() => el.classList.remove('post-flash'), 1600);
+  }
   const canFollow = canAnimate && !!userId && !!clubId && match.status !== 'finished';
   return (
     <div
@@ -512,7 +542,13 @@ function LiveMatchScreen({
                 </button>
               </article>
             ) : (
-              <article className="feed-post new-feed-item" key={post.id}>
+              <SwipeReply
+                key={post.id}
+                id={`live-post-${post.id}`}
+                className="feed-post new-feed-item"
+                enabled={showMemberDock && canWrite}
+                onReply={() => replyTo(post.id)}
+              >
                 <div className="post-heading">
                   <span className="avatar" aria-hidden="true">
                     {post.author_name.slice(0, 1)}
@@ -524,6 +560,15 @@ function LiveMatchScreen({
                       minute: '2-digit',
                     })}
                   </time>
+                  {showMemberDock && canWrite && (
+                    <button
+                      className="icon-button reply-post"
+                      aria-label={`Répondre à ${post.author_name}`}
+                      onClick={() => replyTo(post.id)}
+                    >
+                      ↩
+                    </button>
+                  )}
                   {canAnimate && (
                     <button
                       className="icon-button delete-post"
@@ -550,6 +595,35 @@ function LiveMatchScreen({
                     </button>
                   )}
                 </div>
+                {post.reply_to &&
+                  (() => {
+                    const quote = post.reply_to;
+                    const loaded =
+                      !quote.deleted &&
+                      activity.items.some((item) => item.id === quote.id);
+                    const content = (
+                      <>
+                        <strong>↩ {quote.author_name}</strong>
+                        <span>{replyExcerpt(quote)}</span>
+                      </>
+                    );
+                    return loaded ? (
+                      <button
+                        type="button"
+                        className="post-quote"
+                        aria-label={`Voir le message de ${quote.author_name}`}
+                        onClick={() => showOriginal(quote.id)}
+                      >
+                        {content}
+                      </button>
+                    ) : (
+                      <div
+                        className={`post-quote${quote.deleted ? ' is-deleted' : ''}`}
+                      >
+                        {content}
+                      </div>
+                    );
+                  })()}
                 {post.image_path && (
                   <a
                     className="post-photo"
@@ -574,7 +648,7 @@ function LiveMatchScreen({
                   pending={activity.reacting.includes(post.id)}
                   onReact={(emoji) => void activity.react(post.id, emoji)}
                 />
-              </article>
+              </SwipeReply>
             ),
           )}
           {recapData && (
@@ -623,6 +697,21 @@ function LiveMatchScreen({
                 }}
               >
                 <LiveIcon kind="photo" /> Ajouter une photo
+              </button>
+            </div>
+          )}
+          {replyTarget && (
+            <div className="dock-reply" role="status">
+              <span>
+                <strong>Réponse à {replyTarget.author_name}</strong>
+                <span>{replyExcerpt(replyTarget)}</span>
+              </span>
+              <button
+                type="button"
+                aria-label="Annuler la réponse"
+                onClick={() => setReplyId(null)}
+              >
+                ×
               </button>
             </div>
           )}
