@@ -200,6 +200,54 @@ body.has-install-banner .pwa-content.live-immersive {
   color: hsl(var(--primary-ink));
   font-weight: 700;
 }
+/* Carte « Suivre ce match jusqu'au bout ? », sous le score. */
+.follow-prompt {
+  flex-shrink: 0;
+  margin: 10px 16px 0;
+  padding: 12px 14px;
+  border: 1px solid hsl(var(--primary-ink) / 0.18);
+  border-radius: 12px;
+  background: hsl(var(--primary) / 0.05);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--quiet);
+}
+.follow-prompt strong {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 14px;
+  color: var(--ink);
+}
+.follow-prompt-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+.follow-prompt-actions button {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.follow-prompt-actions button:disabled {
+  opacity: 0.5;
+}
+.follow-prompt-secondary {
+  border: 1px solid #e2dee3;
+  background: white;
+  color: var(--ink);
+}
+.follow-prompt-primary {
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+}
+.follow-prompt-error {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #b42318;
+}
 .live-note {
   display: block;
   font-size: 12px;

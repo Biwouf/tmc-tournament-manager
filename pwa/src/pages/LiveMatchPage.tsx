@@ -38,7 +38,8 @@ import FirstServerPicker from '../components/live/FirstServerPicker';
 import LiveRecap from '../components/live/LiveRecap';
 import LiveInterviews from '../components/live/LiveInterviews';
 import InterviewInvite from '../components/interviews/InterviewInvite';
-import { LiveFollowButton } from '../components/live/LivePush';
+import { LiveFollowButton, LiveFollowPrompt } from '../components/live/LivePush';
+import { useLiveFollowPrompt } from '../hooks/useLiveFollowPrompt';
 import { announceLiveStart, followToastText } from '../lib/liveFollows';
 import { PollAnswers, PollForm } from '../components/live/LivePoll';
 import {
@@ -107,6 +108,10 @@ function LiveMatchScreen({
     const timer = setTimeout(() => setFollowToast(''), 3000);
     return () => clearTimeout(timer);
   }, [followToast]);
+  // Membre, match non terminé : la carte de proposition remplace le bouton de l'en-tête.
+  const canFollow =
+    canAnimate && !!userId && !!clubId && !!match && match.status !== 'finished';
+  const followPrompt = useLiveFollowPrompt(clubId, userId, id, canFollow);
   const [draft, setDraft] = useState('');
   const [photo, setPhoto] = useState<{
     id: string;
@@ -347,7 +352,6 @@ function LiveMatchScreen({
   const poll = activity.items.find((p) => p.id === pollId);
   const showMemberDock =
     canAnimate && (match.status === 'live' || match.status === 'finished');
-  const canFollow = canAnimate && !!userId && !!clubId && match.status !== 'finished';
   return (
     <div
       className="live-view"
@@ -375,7 +379,7 @@ function LiveMatchScreen({
         >
           <LiveIcon kind="info" />
         </button>
-        {canFollow && (
+        {canFollow && !followPrompt.visible && (
           <LiveFollowButton
             clubId={clubId!}
             userId={userId!}
@@ -437,6 +441,16 @@ function LiveMatchScreen({
             );
         }}
       />
+      {followPrompt.visible && (
+        <LiveFollowPrompt
+          clubId={clubId!}
+          userId={userId!}
+          matchId={match.id}
+          started={match.status === 'live'}
+          onDecline={followPrompt.decline}
+          onChange={(following) => setFollowToast(followToastText(following))}
+        />
+      )}
       {startNotice && <p role="status" className="live-note">{startNotice}</p>}
       {followToast && <p role="status" className="live-toast">{followToast}</p>}
       <div
