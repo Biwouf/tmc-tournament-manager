@@ -51,7 +51,17 @@ body.has-install-banner .pwa-content.live-immersive {
   margin-left: auto;
 }
 /* Bouton « Fins de set + fil » : sur un écran étroit, le titre s'efface (lu par les lecteurs d'écran). */
-@media (max-width: 400px) {
+@media (max-width: 399px) {
+  .live-header:has(.live-follow [aria-pressed="false"]) h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+@media (max-width: 359px) {
   .live-header:has(.live-follow) h1 {
     position: absolute;
     width: 1px;
