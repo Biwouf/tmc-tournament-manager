@@ -8,10 +8,10 @@ import { listTemplates } from '../videoTemplates/registry';
 type MediaType = 'tournoi' | 'equipes' | 'resultats' | 'recap';
 
 const MEDIA_TYPES: { key: MediaType; label: string; description: string }[] = [
-  { key: 'tournoi', label: 'Tournoi', description: 'Programme à venir ou résultats, depuis la feuille de pointage.' },
-  { key: 'equipes', label: 'Matches par équipe', description: 'Affiche des rencontres à venir et sa story vidéo.' },
-  { key: 'resultats', label: 'Résultat de rencontre', description: 'Visuel de fin de rencontre : esprit d’équipe ou résultats détaillés.' },
+  { key: 'equipes', label: 'Annonce du week-end', description: 'Rencontres à venir : affiche, story et vidéo.' },
   { key: 'recap', label: 'Récap du week-end', description: 'Scores de toutes les rencontres d’un week-end, en image et en vidéo.' },
+  { key: 'resultats', label: 'Résultat de rencontre', description: 'Visuel de fin de rencontre : esprit d’équipe ou résultats détaillés.' },
+  { key: 'tournoi', label: 'Tournoi', description: 'Programme à venir ou résultats, depuis la feuille de pointage.' },
 ];
 
 export default function MediaGeneratorPage() {
@@ -21,7 +21,8 @@ export default function MediaGeneratorPage() {
   const withRecap = listTemplates('recap', { superAdmin: isSuperAdmin }).length > 0;
   const types = MEDIA_TYPES.filter((t) => t.key !== 'recap' || withRecap);
   const param = params.get('type');
-  const type: MediaType = types.find((t) => t.key !== 'tournoi' && t.key === param)?.key ?? 'tournoi';
+  // Sans paramètre : l'annonce du week-end, la plus demandée.
+  const type: MediaType = types.find((t) => t.key === param)?.key ?? 'equipes';
 
   return (
     <div className="min-h-screen">
@@ -35,7 +36,7 @@ export default function MediaGeneratorPage() {
               key={key}
               type="button"
               aria-pressed={type === key}
-              onClick={() => setParams(key === 'tournoi' ? {} : { type: key })}
+              onClick={() => setParams({ type: key })}
               className={`rounded-xl border bg-card p-4 text-left transition ${
                 type === key ? 'border-primary-ink ring-2 ring-primary-ink' : 'border-border hover:bg-muted'
               }`}

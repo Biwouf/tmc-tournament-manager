@@ -142,6 +142,8 @@ export function useVideoExport<D extends VideoDomain>({ template, input, options
   return {
     template, tl, storyParts, palette, texts, assets, fontsReady, encoderOk, thumbs: { timelineOf, draw: drawPoster },
     exporting, progress, exportError, setExportError,
+    /** Polices et images du sujet décodées : l'image fixe (`stillImage`) peut se dessiner. */
+    stillReady: !!assets && assetsKey === imagesKey && fontsReady,
     canExport: !!assets && assetsKey === imagesKey && fontsReady && encoderOk === true && !exporting,
     encode, run, download,
     cancel: () => { cancelRef.current = true; },

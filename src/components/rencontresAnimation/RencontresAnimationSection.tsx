@@ -1,42 +1,26 @@
-// Section « Animation vidéo » du type « Matches par équipe » de /medias : lecteur de la story
-// « Prochaines rencontres » et export MP4 dans le navigateur, sur le modèle de la vidéo du
-// programme de tournoi (`ProgrammeAnimationSection`, même worker d'export). La vidéo reprend
-// EXACTEMENT l'affiche générée (rencontres, partenaires tirés) : le panneau ne la rend
-// disponible qu'une fois l'affiche générée avec la sélection courante (`ready`).
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
+// Section « Vidéo » de l'écran Annonce du week-end (/medias?type=equipes) : lecteur de la story
+// « Prochaines rencontres », export MP4 dans le navigateur et publication en story Facebook. Montée
+// seulement au clic « Préparer la vidéo » : aucune vidéo ne se lance sans clic. Le modèle, la compo
+// et le moteur (`useRencontresVideo`) appartiennent au panneau, qui en tire aussi l'image story.
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useClub } from '../../contexts/ClubContext';
 import { ExportCancelled } from '../videoExport/exportMp4';
-import { DEFAULT_TEMPLATE } from '../../videoTemplates/registry';
 import { confirmStories, describeParts, partSuffix, publishLabel, sendStories, useCanPublishStory, type StoryResult } from '../videoExport/storyPublish';
-import { useTemplateChoice } from '../videoExport/useTemplateChoice';
-import VideoTemplatePicker from '../videoExport/VideoTemplatePicker';
-import { useRencontresVideo, type RencontresVideoInput } from './useRencontresVideo';
+import type { useRencontresVideo } from './useRencontresVideo';
 
-type Props = RencontresVideoInput & {
-  ready: boolean;
+type Props = {
+  video: ReturnType<typeof useRencontresVideo>;
+  /** Compo effective (demandée et proposée par le modèle) : décrit la vidéo. */
+  compo: boolean;
   /** Nom du fichier téléchargé, sans extension. */
   fileName: string;
-  /** Incrémenté par le panneau pour lancer l'export dès que la section est prête
-   *  (case « Générer aussi la vidéo » du bouton de l'affiche). */
-  exportRequest: number;
-  /** Modèle par défaut du club (`config.videos.defaults.rencontres`). */
-  defaultTemplateId?: string | null;
+  /** Mémorise le modèle comme défaut du club (`useTemplateChoice.remember`). */
+  remember: () => void;
 };
 
 const PREVIEW_H = 560;
 
-/** Les deux versions de la story, générées chacune à la demande. */
-const VERSIONS = [
-  { compo: false, label: 'Sans la compo' },
-  { compo: true, label: 'Avec la compo' },
-] as const;
-
-export default function RencontresAnimationSection({ ready, fileName, exportRequest, defaultTemplateId, ...input }: Props) {
-  const choice = useTemplateChoice('rencontres', defaultTemplateId);
-  /** Version affichée, téléchargée et publiée ; avec la compo par défaut (modèles qui la montrent). */
-  const [compoWanted, setCompo] = useState(true);
-  const compo = compoWanted && choice.template.compo;
-  const video = useRencontresVideo({ ...input, compo, templateId: choice.template.id });
+export default function RencontresAnimationSection({ video, compo, fileName, remember }: Props) {
   const { template, tl, storyParts, palette, texts, assets, fontsReady, encoderOk, exporting, progress, exportError, canExport, compoLoading } = video;
   const [T, setT] = useState(0);
   const [playing, setPlaying] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -47,8 +31,11 @@ export default function RencontresAnimationSection({ ready, fileName, exportRequ
   const canPublishStory = useCanPublishStory();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
-  /** Dernière demande d'export traitée : celle présente au montage ne déclenche rien. */
-  const handledRequest = useRef(exportRequest);
+
+  // Ouverte au clic « Préparer la vidéo » : on l'amène à l'écran.
+  useEffect(() => {
+    rootRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, []);
 
   // Lecteur : `T` avance en temps réel et boucle ; en pause pendant un export.
   useEffect(() => {
@@ -63,7 +50,7 @@ export default function RencontresAnimationSection({ ready, fileName, exportRequ
     return () => cancelAnimationFrame(raf);
   }, [playing, exporting, tl.total]);
 
-  // Une nouvelle sélection peut raccourcir la vidéo : on ne laisse pas le curseur au-delà.
+  // Un autre modèle ou une nouvelle sélection peut raccourcir la vidéo : on ne laisse pas le curseur au-delà.
   useEffect(() => setT((t) => (t > tl.total ? 0 : t)), [tl.total]);
 
   // Lecteur : la même fonction de rendu que l'export, dans un canvas à la résolution de l'écran.
@@ -77,20 +64,18 @@ export default function RencontresAnimationSection({ ready, fileName, exportRequ
     const g = c.getContext('2d')!;
     g.setTransform(w / tl.W, 0, 0, h / tl.H, 0, 0);
     template.render(g, tl, T, palette, texts, assets);
-  }, [T, template, tl, palette, texts, assets, fontsReady, previewW, ready]);
+  }, [T, template, tl, palette, texts, assets, fontsReady, previewW]);
 
-  // Nom du fichier : le modèle s'il n'est pas celui par défaut, puis la compo.
-  const templateSuffix = template.id === DEFAULT_TEMPLATE.rencontres ? '' : `-${template.id.replace(/^rencontres-/, '')}`;
   const handleExport = () => {
-    choice.remember();
-    void video.download(`${fileName}${templateSuffix}${compo ? '-compo' : ''}`);
+    remember();
+    void video.download(fileName);
   };
 
   async function handlePublishStory() {
     if (!assets || !fontsReady || !clubId) return;
     const n = storyParts.length;
     if (!confirmStories(n)) return;
-    choice.remember();
+    remember();
     video.setExportError('');
     setStoryResult(null);
     await video.run(async () => {
@@ -110,31 +95,6 @@ export default function RencontresAnimationSection({ ready, fileName, exportRequ
     });
   }
 
-  // Export demandé par le panneau : on attend l'affiche, les polices, les images et la détection de
-  // l'encodeur, puis on le lance une fois (ou le message « navigateur non compatible » s'affiche).
-  const settled = ready && !!assets && fontsReady && encoderOk !== null && !exporting && !compoLoading;
-  const runRequestedExport = useEffectEvent(() => {
-    handledRequest.current = exportRequest;
-    if (!encoderOk) return;
-    rootRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    void handleExport();
-  });
-  useEffect(() => {
-    if (settled && exportRequest !== handledRequest.current) runRequestedExport();
-  }, [settled, exportRequest]);
-
-  if (!ready) {
-    return (
-      <div className="rounded-xl border border-border bg-card p-5 space-y-2">
-        <h2 className="text-lg leading-7 font-semibold tracking-tight text-foreground">Animation vidéo</h2>
-        <p className="text-sm text-muted-foreground">
-          Générez d’abord l’affiche : la story reprend exactement ses rencontres et ses partenaires.
-          Si vous modifiez la sélection, il faut régénérer l’affiche.
-        </p>
-      </div>
-    );
-  }
-
   const partsNote = describeParts(tl.total, storyParts.map((p) => p.total));
 
   return (
@@ -150,22 +110,7 @@ export default function RencontresAnimationSection({ ready, fileName, exportRequ
         </p>
       </div>
 
-      {choice.templates.length > 1 && (
-        <VideoTemplatePicker templates={choice.templates} value={template.id} disabled={exporting}
-          onChange={(id) => { choice.setTemplateId(id); setT(0); }} draw={video.thumbs.draw} timelineOf={video.thumbs.timelineOf} />
-      )}
-
       <div className="flex flex-col items-start gap-3">
-        {template.compo && (
-          <div role="group" aria-label="Version de la vidéo" className="inline-flex rounded-lg border border-border p-0.5 text-sm">
-            {VERSIONS.map((v) => (
-              <button key={v.label} type="button" aria-pressed={compo === v.compo} disabled={exporting} onClick={() => setCompo(v.compo)}
-                className={`rounded-md px-3 py-1.5 font-medium transition disabled:opacity-40 ${compo === v.compo ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}>
-                {v.label}
-              </button>
-            ))}
-          </div>
-        )}
         <canvas ref={canvasRef} className="rounded-lg shadow-xl" style={{ width: previewW, height: PREVIEW_H, background: palette.dark }}
           role="img" aria-label="Aperçu de la story des rencontres" />
         <div className="flex w-full max-w-xl items-center gap-3 text-sm">

@@ -11,15 +11,15 @@
 
 | Type | URL | Contenu |
 |---|---|---|
-| **Tournoi** (défaut) | `/medias` | Cette spec : `ProgrammationImagePage`, avec sa bascule Programmation / Résultats après import |
-| **Matches par équipe** | `/medias?type=equipes` | `TeamPosterGenerator` : choix de la saison puis affiche des rencontres à venir (`PosterPanel`, cf. `TEAM_MATCHES.md`) et sa story animée (§ « Story animée des rencontres par équipes ») |
+| **Tournoi** | `/medias?type=tournoi` | Cette spec : `ProgrammationImagePage`, avec sa bascule Programmation / Résultats après import |
+| **Annonce du week-end** (défaut, 1ʳᵉ carte) | `/medias`, `/medias?type=equipes` | `TeamPosterGenerator` : choix de la saison puis annonce des rencontres à venir (`PosterPanel`, cf. `TEAM_MATCHES.md`) : affiche A4, image story et sa story animée (§ « Story animée des rencontres par équipes ») |
 | **Résultat de rencontre** | `/medias?type=resultats` | `TeamPosterGenerator` en mode `resultat` : choix de la saison puis d'une rencontre terminée (`SeasonResultPicker`), et visuel de fin de rencontre (`ResultPosterSection`, monté aussi sur la page rencontre) |
 
 Le type Tournoi est **masqué et non démonté** (prop `hidden`) : changer de type conserve le fichier
 importé et les réglages. La saison est mémorisée par club et partagée avec `/team-matches`
 (`useTeamSaisons`). `TeamPosterGenerator` monte la grille avec `key={saisonId}` : sans cela, le
 hook garderait l'ancienne saison jusqu'à sa réponse et `PosterPanel` présélectionnerait ses
-rencontres. L'action « Générer une affiche » de `/team-matches` reste disponible. Le calendrier n'est pas
+rencontres. L'action « Générer une affiche » de `/team-matches` ouvre cet écran (`&rencontre=<id>`) ; le panneau latéral a disparu le 12/12/2026. `/programmation-image` redirige vers `/medias?type=tournoi`. Le calendrier n'est pas
 dans ce module.
 
 **Résultat de rencontre** (09/11/2026) : génération **en lot**. La liste (cases à cocher, « Tout
@@ -531,19 +531,16 @@ texte, ombres, court, grain) viennent de `videoTemplates/_kit/draw.ts`, et `Expo
 
 ### Disponibilité
 
-- Type **Matches par équipe** de `/medias` uniquement (`PosterPanel` sans `onClose`) ; pas dans le
-  panneau latéral de `/team-matches`.
-- Section active une fois **l'affiche générée** : toute nouvelle sélection (rencontres, fond,
-  partenaires) remet déjà le JPEG à zéro, donc la vidéo reprend toujours l'affiche courante.
-- Case **« Générer aussi la vidéo dans la foulée »** sous « Générer l'affiche » (cochée par défaut,
-  non enregistrée) : après la génération, le panneau incrémente `videoRequest` et la section lance
-  l'export dès qu'elle est prête.
-- **Deux versions**, au choix au-dessus du lecteur (29/11/2026) : **« Sans la compo »** (la story
+- Écran **Annonce du week-end** de `/medias` uniquement (`PosterPanel`). Depuis le 12/12/2026,
+  la section n'est montée qu'au clic **« Préparer la vidéo (MP4) »** et ne lance aucun export
+  seule : plus de dépendance à l'affiche générée ni de case « dans la foulée ». Elle suit la
+  sélection, les partenaires, le modèle et la compo choisis dans la colonne d'export. L'**image
+  story** (même modèle, `stillPng` au `posterTime`) se télécharge sans la vidéo.
+- **Deux versions**, case « Avec la compo » de la colonne d'export (29/11/2026, déplacée le 12/12) : **« Sans la compo »** (la story
   d'origine : écrans de cartes ; `buildRencontresTimeline` sans option `compo` donne la même
   timeline, vérifié par test) et **« Avec la compo »** (par défaut ; un écran par rencontre, §
   « Écrans de compo »). Aperçu, téléchargement et publication suivent la version choisie ; chacune
-  se génère séparément (`story-rencontres-<samedi>.mp4` / `…-compo.mp4`). L'export lancé après
-  l'affiche produit la version sélectionnée. **Aucun garde-fou** : la compo, réservée aux
+  se génère séparément (`story-rencontres-<samedi>.mp4` / `…-compo.mp4`). **Aucun garde-fou** : la compo, réservée aux
   connectés avant le match (migration `2026111901`), devient publique dès que la story est publiée,
   et c'est accepté.
 - **Story uniquement** (1080 × 1920), comme la skill ; pas de titre modifiable.

@@ -96,6 +96,7 @@ export function useRencontresVideo({ matches: rawMatches, partnerLogos, color, s
     compoLoading: !compoReady,
     // Avec la compo, on attend son chargement : la vidéo exportée est celle de l'aperçu.
     canExport: video.canExport && compoReady,
+    stillReady: video.stillReady && compoReady,
     /** Encode une timeline ; `kickerSuffix` (« · 1/2 ») numérote une partie de story. */
     encode: (timeline: BaseTimeline, kickerSuffix = '', bitrate?: number) =>
       video.encode(timeline, { ...texts, kicker: texts.kicker + kickerSuffix }, bitrate),

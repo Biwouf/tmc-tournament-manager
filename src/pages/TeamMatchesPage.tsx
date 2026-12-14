@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { notifyInboxChanged } from '../lib/inboxSignal';
 import { useClub } from '../contexts/ClubContext';
 import { useLocalStorage } from '../hooks/useLocalStorage';
@@ -8,7 +8,6 @@ import SeasonGridView from '../components/teamMatches/SeasonGridView';
 import AgendaView from '../components/teamMatches/AgendaView';
 import ListeView from '../components/teamMatches/ListeView';
 import RencontrePanel from '../components/teamMatches/RencontrePanel';
-import PosterPanel from '../components/teamMatches/poster/PosterPanel';
 import CalendarExportButton from '../components/teamMatches/CalendarExportButton';
 import TenupBatchSync from '../components/teamMatches/TenupBatchSync';
 import TenupFinalBatchSync from '../components/teamMatches/TenupFinalBatchSync';
@@ -41,7 +40,6 @@ export default function TeamMatchesPage() {
   const [view, setView] = useLocalStorage<View>(`tmc:${clubId}:team-matches:view`, 'grille');
   const [showDone, setShowDone] = useState(false);
   const [selection, setSelection] = useState<Selection | null>(null);
-  const [posterMode, setPosterMode] = useState(false);
 
   const grid = useTeamSeasonGrid(saisonId);
   const { blocks, doneBlocks, entries, cellByEtapeId, counters, reload } = grid;
@@ -68,7 +66,13 @@ export default function TeamMatchesPage() {
 
   const select = (etapeId: string) => {
     setSelection({ saisonId, etapeId });
-    setPosterMode(false);
+  };
+
+  // Une seule porte vers l'annonce : l'écran de /medias, avec la rencontre sélectionnée cochée.
+  const navigate = useNavigate();
+  const openPoster = () => {
+    const id = selectedCell?.rencontre?.id;
+    navigate(`/medias?type=equipes${id ? `&rencontre=${encodeURIComponent(id)}` : ''}`);
   };
 
   const handleOpenFromListe = (equipeId: string, done: boolean) => {
@@ -111,7 +115,6 @@ export default function TeamMatchesPage() {
               onChange={(e) => {
                 selectSaison(e.target.value);
                 setSelection(null);
-                setPosterMode(false);
               }}
               className="rounded-lg border border-border bg-background px-3 py-2 text-sm"
             >
@@ -131,7 +134,7 @@ export default function TeamMatchesPage() {
               />
               <TenupBatchSync entries={entries} onDone={() => { notifyInboxChanged(); reload(); }} className={MENU_ITEM_CLASS} />
               <TenupFinalBatchSync blocks={blocks} onDone={() => { notifyInboxChanged(); reload(); }} className={MENU_ITEM_CLASS} />
-              <button type="button" onClick={() => setPosterMode(true)} className={MENU_ITEM_CLASS}>
+              <button type="button" onClick={openPoster} className={MENU_ITEM_CLASS}>
                 Générer une affiche
               </button>
             </ActionsMenu>
@@ -206,15 +209,7 @@ export default function TeamMatchesPage() {
         </main>
 
         <aside className="border-t border-border bg-[#fdf6f7] lg:sticky lg:top-0 lg:h-screen lg:border-l lg:border-t-0">
-          {posterMode ? (
-            <PosterPanel
-              key={saisonId}
-              entries={entries}
-              onClose={() => setPosterMode(false)}
-            />
-          ) : (
-            <RencontrePanel cell={selectedCell} onOpenPoster={() => setPosterMode(true)} />
-          )}
+          <RencontrePanel cell={selectedCell} onOpenPoster={openPoster} />
         </aside>
       </div>
     </div>
