@@ -8,9 +8,11 @@ export async function fetchLiveFollows(clubId: string): Promise<string[]> {
     typeof row === 'string' ? row : (row as { live_my_follows: string }).live_my_follows);
 }
 
-// Confirmation affichée après un clic réussi sur la cloche (liste et page du live).
+// Confirmation affichée après un changement réussi du suivi (liste et page du live).
 export function followToastText(following: boolean): string {
-  return following ? 'Alertes activées pour ce match' : 'Alertes désactivées pour ce match';
+  return following
+    ? 'Fins de set, fin du match et commentaires : vous serez prévenu pour ce match.'
+    : 'Vous ne serez plus prévenu des fins de set ni du fil de ce match.';
 }
 
 export async function setLiveFollow(clubId: string, matchId: string, on: boolean): Promise<boolean> {

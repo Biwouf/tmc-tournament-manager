@@ -14,7 +14,8 @@ export function LivePushSettings({ clubId, userId }: { clubId: string; userId: s
   const { supported, prefs, busy, error, set } = usePush(clubId, userId);
   const enabled = Boolean(prefs?.live);
   return (
-    <PushSwitchRow title="Live" description="Début des matchs du club."
+    <PushSwitchRow title="Live"
+      description="Début des matchs du club. Pour les fins de set et le fil, touchez « Fins de set + fil » sur la carte du match."
       checked={enabled} disabled={!supported || busy} onToggle={() => void set('live', !enabled)} error={error} />
   );
 }
@@ -96,25 +97,14 @@ function Bell({ on, size = 'h-4 w-4' }: { on: boolean; size?: string }) {
   );
 }
 
-// Cloche « Alertes » d'un match : fins de set, fin du match et publications du fil.
-// iconOnly : cloche seule, la zone tactile reste de 44 px. onChange : après un changement réussi.
-export function LiveFollowButton({ clubId, userId, matchId, className = '', iconOnly = false, onChange }: {
-  clubId: string;
-  userId: string;
-  matchId: string;
-  className?: string;
-  iconOnly?: boolean;
-  onChange?: (following: boolean) => void;
-}) {
+// Suivi d'un match par le membre : abonne l'appareil au besoin, puis bascule le suivi.
+function useLiveFollow(clubId: string, userId: string, matchId: string, onChange?: (following: boolean) => void) {
   const queryClient = useQueryClient();
   const push = usePush(clubId, userId);
   const follows = useLiveFollows(clubId, userId);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  if (!push.supported) return null;
   const on = !!follows.data?.includes(matchId);
-  const busy = saving || push.busy || follows.isPending;
-  const label = on ? 'Alertes activées' : 'Alertes';
   async function toggle() {
     setSaving(true);
     setError('');
@@ -126,28 +116,77 @@ export function LiveFollowButton({ clubId, userId, matchId, className = '', icon
         next ? [...new Set([...ids, matchId])] : ids.filter((id) => id !== matchId));
       onChange?.(next);
     } catch (e) {
-      setError(uiMessage(e, 'Impossible de modifier les alertes.'));
+      setError(uiMessage(e, 'Impossible de modifier le suivi de ce match.'));
     } finally {
       setSaving(false);
     }
   }
+  return {
+    push,
+    on,
+    busy: saving || push.busy || follows.isPending,
+    error: error || push.error,
+    toggle,
+  };
+}
+
+// Bouton « Fins de set + fil » d'un match : fins de set, fin du match et publications du fil.
+// short : libellé « Suivre » (en-tête du live, où la place manque). autoFocus : reprend le
+// focus clavier après la carte de proposition. onChange : après un changement réussi.
+export function LiveFollowButton({ clubId, userId, matchId, className = '', short = false, autoFocus = false, onChange }: {
+  clubId: string;
+  userId: string;
+  matchId: string;
+  className?: string;
+  short?: boolean;
+  autoFocus?: boolean;
+  onChange?: (following: boolean) => void;
+}) {
+  const { push, on, busy, error, toggle } = useLiveFollow(clubId, userId, matchId, onChange);
+  if (!push.supported) return null;
   return (
     <span className={`relative z-10 inline-flex flex-col items-end ${className}`}>
       <button
         type="button"
-        aria-pressed={on}
-        aria-label={on ? 'Ne plus recevoir les alertes de ce match' : 'Recevoir les alertes de ce match'}
+        aria-label={on
+          ? 'Activé : ne plus recevoir les fins de set et le fil de ce match'
+          : 'Recevoir les fins de set et le fil de ce match'}
+        autoFocus={autoFocus}
         disabled={busy}
         onClick={() => void toggle()}
-        title={iconOnly ? label : undefined}
-        className={iconOnly
-          ? `inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg disabled:opacity-50 ${on ? 'text-primary-ink' : 'text-muted-foreground'}`
-          : `inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold disabled:opacity-50 ${on ? 'border-primary-ink bg-primary/10 text-primary-ink' : 'border-border text-muted-foreground'}`}
+        className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 text-xs font-semibold disabled:opacity-50 ${on ? 'border-primary-ink bg-primary/10 text-primary-ink' : 'border-border text-muted-foreground'}`}
       >
-        <Bell on={on} size={iconOnly ? 'h-5 w-5' : undefined} />
-        {!iconOnly && label}
+        <Bell on={on} />
+        {on ? 'Activé' : short ? 'Suivre' : 'Fins de set + fil'}
       </button>
-      {(error || push.error) && <span role="alert" className="mt-1 text-xs text-red-600">{error || push.error}</span>}
+      {error && <span role="alert" className="mt-1 text-xs text-red-600">{error}</span>}
     </span>
+  );
+}
+
+// Carte sous le score du live : propose de suivre le match jusqu'au bout.
+export function LiveFollowPrompt({ clubId, userId, matchId, onDecline, onChange }: {
+  clubId: string;
+  userId: string;
+  matchId: string;
+  onDecline: () => void;
+  onChange?: (following: boolean) => void;
+}) {
+  const { busy, error, toggle } = useLiveFollow(clubId, userId, matchId, onChange);
+  return (
+    <section className="follow-prompt" aria-labelledby="follow-prompt-title">
+      <p>
+        <strong id="follow-prompt-title">Suivre ce match jusqu’au bout ?</strong>
+        Activez pour recevoir chaque fin de set, la fin du match et les commentaires du fil.
+      </p>
+      <div className="follow-prompt-actions">
+        <button type="button" className="follow-prompt-secondary" disabled={busy} onClick={onDecline}>Non merci</button>
+        {/* Called directly from the click: iOS only grants permission inside a user gesture. */}
+        <button type="button" className="follow-prompt-primary" disabled={busy} onClick={() => void toggle()}>
+          {busy ? 'En cours…' : 'Activer'}
+        </button>
+      </div>
+      {error && <p role="alert" className="follow-prompt-error">{error}</p>}
+    </section>
   );
 }

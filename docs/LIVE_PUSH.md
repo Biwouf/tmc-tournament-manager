@@ -7,7 +7,7 @@ Extension de l'infra Web Push des cours (`docs/COURSE_PUSH.md`) : même abonneme
 | Alerte | Déclencheur | Destinataires |
 |---|---|---|
 | **Match en direct** — « Alex Dupont - Sam Martin - Le match commence ! » (prénom et nom, « A / B » en double, sans le court). iOS et Android ajoutent d'eux-mêmes le nom de l'app (celui de l'icône sur l'écran d'accueil) : il ne fait pas partie du titre envoyé. | Case « Prévenir les abonnés du club » (cochée par défaut) au démarrage : PWA (choix du serveur), BO (dialog *Démarrer le live*), rencontres d'équipe PWA et BO. Le client appelle `live_push_announce_start` juste après le démarrage. | Appareils du club dont la préférence **Live** est active, sauf la personne qui démarre. |
-| **Fin du 1er / 2e set** — « Alex Dupont remporte le 1er set 6/4 contre Sam Martin » (vainqueur du set d'abord, score de son point de vue) | Trigger `live_push_match` : `set1_ended_at` / `set2_ended_at` passe à non nul (posé par `stamp_live_set_times`). | Membres qui **suivent** le match (cloche), sur tous leurs appareils abonnés au club. |
+| **Fin du 1er / 2e set** — « Alex Dupont remporte le 1er set 6/4 contre Sam Martin » (vainqueur du set d'abord, score de son point de vue) | Trigger `live_push_match` : `set1_ended_at` / `set2_ended_at` passe à non nul (posé par `stamp_live_set_times`). | Membres qui **suivent** le match (bouton « Fins de set + fil » ou carte de proposition du live), sur tous leurs appareils abonnés au club. |
 | **Match terminé** — « Alex Dupont remporte le match 6/4, 7/5 contre Sam Martin » (+ « (abandon) ») | Passage à `finished`. Un set qui termine le match ne produit que cette alerte. | Suiveurs. |
 | **Fil** — « Prénom Nom : message », « Nouveau sondage : … », « … a publié une photo » | Trigger `live_push_post` sur `live_posts`. | Suiveurs, sauf l'auteur. Tant qu'une alerte de fil attend son envoi, les suivantes la regroupent (« 3 nouvelles publications dans le fil »). Sur l'appareil, le tag `live-post-<match>` remplace l'alerte précédente du même match. |
 | **Réponse** — titre = les joueurs (comme le fil), « Paul Martin vous a répondu : … » (« … vous a répondu par une photo », « … par un GIF »), ouvre `/matches/<id>` | Trigger `live_push_post` quand `live_posts.reply_to` est renseigné (`2026121430_live_reply_push.sql`, 14/12/2026). | L'**auteur de la publication citée**, même s'il ne suit pas le match, sur ses appareils du club où la préférence **Live** est active ; club actif, auteur encore membre. Rien si l'on se répond à soi-même ou si l'origine est retirée. Clé `reply:<id de la réponse>`, jamais regroupée : tag `live-<id>`, TTL 15 min. Sur un appareil qui reçoit cette alerte, la réponse ne crée ni n'incrémente l'alerte de fil (pas de doublon pour un auteur qui suit le match). |
@@ -26,10 +26,10 @@ Les suivis (`live_match_follows`) sont par compte : `live_follow(p_club, p_match
 
 ## Côté PWA
 
-- Mon profil → **Notifications** : liste de lignes (`components/PushSwitchRow.tsx`) avec titre, sous-titre court et interrupteur à droite (`role="switch"`) : « Cours — Réponses à vos demandes et nouvelles demandes. », « Live — Début des matchs du club. ». Sur un appareil sans Web Push, les interrupteurs sont grisés et une note invite à ajouter l'application à l'écran d'accueil.
+- Mon profil → **Notifications** : liste de lignes (`components/PushSwitchRow.tsx`) avec titre, sous-titre court et interrupteur à droite (`role="switch"`) : « Cours — Réponses à vos demandes et nouvelles demandes. », « Live — Début des matchs du club. Pour les fins de set et le fil, touchez « Fins de set + fil » sur la carte du match. ». Sur un appareil sans Web Push, les interrupteurs sont grisés et une note invite à ajouter l'application à l'écran d'accueil.
 
 - `lib/coursePush.ts` : `enablePush` (permission demandée dans le geste), `disablePushCategory` (garde l'appareil abonné), `syncPush`, `onPushPreferences` ; `disableCoursePush` révoque tout l'appareil (déconnexion). `hooks/usePush.ts` partage l'état entre les contrôles de la page (une seule synchronisation).
-- `components/live/LivePush.tsx` : `LivePushSettings` (ligne « Live » de Mon profil), `LivePushBanner` (accueil `/matches`, « Plus tard » mémorisé par compte), `LiveFollowButton` (cloche seule, sans bordure, sur les cartes en attente / en live et en haut à droite du live ; pleine quand le match est suivi).
+- `components/live/LivePush.tsx` : `LivePushSettings` (ligne « Live » de Mon profil), `LivePushBanner` (accueil `/matches`, « Plus tard » mémorisé par compte), `LiveFollowButton` (bouton libellé « Fins de set + fil » sur les cartes en attente / en live, « Suivre » en haut à droite du live, puis « Activé » quand le match est suivi ; nom accessible « Recevoir les fins de set et le fil de ce match », puis « Activé : ne plus recevoir les fins de set et le fil de ce match »), `LiveFollowPrompt` (carte « Suivre ce match jusqu’au bout ? » sous le score du live). `hooks/useLiveFollowPrompt.ts` décide de l’affichage de la carte : membre, match non terminé et non suivi, Web Push disponible et notifications non refusées, pas de refus mémorisé. « Non merci » est mémorisé par match (`live-follow-prompt:<compte>:<match>`) et compté par compte (`live-follow-prompt:<compte>`) : après deux refus, plus de carte. Tant que la carte est visible, le bouton de l’en-tête est masqué ; « Activer » ne demande la permission système que si l’appareil n’est pas abonné. Après « Activer » ou « Non merci », le focus clavier passe au bouton de l’en-tête. La carte ne dit pas que la personne a reçu l’alerte de début : rien ne le garantit (elle a pu lancer le live, ou l’alerte n’est pas partie). Sous 340 px environ, le titre de l’en-tête du live se coupe (points de suspension).
 - `lib/liveFollows.ts` : RPC de suivi et `announceLiveStart`.
 - `public/course-push-sw.js` (nom conservé, chargé par `importScripts`) : accepte les URL `/matches/<uuid>`, tag et `renotify` pour le fil.
 
@@ -59,10 +59,11 @@ Prérequis : l'infra Web Push des cours est en service sur le projet (clés VAPI
 6. Recette sur appareil (PWA installée, notifications autorisées) — avec deux comptes membres A (téléphone) et B :
    - accueil des live : bandeau → « Activer » ; dans Mon profil, l'interrupteur Live est activé et celui des Cours inchangé ;
    - B démarre un match en laissant la case cochée → A reçoit « Match en direct » ; démarrer un autre match case décochée → rien ;
-   - A touche « Alertes » sur la carte ; B gagne le 1er set → « Fin du 1er set » ; B publie deux messages vite → une alerte regroupée ; B termine → « Match terminé » ; toucher l'alerte ouvre la page du live ;
+   - A ouvre le live depuis l'alerte de début : la carte « Suivre ce match jusqu’au bout ? » s'affiche, « Activer » → le bouton de l'en-tête passe à « Activé » ; B gagne le 1er set → « Fin du 1er set » ; B publie deux messages vite → une alerte regroupée ; B termine → « Match terminé » ; toucher l'alerte ouvre la page du live ;
    - « Rouvrir pour corriger » puis terminer à nouveau → pas de 2ᵉ alerte ;
    - désactiver Live dans le profil → plus d'alerte de début mais les alertes des matchs suivis continuent ; se déconnecter → plus rien ;
-   - visiteur non connecté : bandeau « Se connecter », aucune cloche.
+   - « Non merci » sur deux matchs → la carte ne revient plus ; « Suivre » reste dans l'en-tête et « Fins de set + fil » sur les cartes ;
+   - visiteur non connecté : bandeau « Se connecter », aucun bouton de suivi.
 7. Contrôler `SELECT dedupe_key,status,attempts,created_at,sent_at FROM live_push_deliveries ORDER BY created_at DESC LIMIT 20;` et les logs Edge (`claimed` / `sent`).
 
 ### Production — `ettausmxxxyfgmxxhvvx`
@@ -76,3 +77,20 @@ Prérequis : l'infra Web Push des cours est en service sur le projet (clés VAPI
 7. Surveiller une journée : logs Edge (réponses 200), `net._http_response` (statuts des réveils), volume de `live_push_deliveries`.
 
 Rollback : redéployer la version précédente de `course-push-dispatch` et du front ; les tables Live peuvent rester (sans client, rien n'est produit hormis par les triggers set/fin/fil, qui n'ont pas de suiveurs). Pour couper totalement : `DROP TRIGGER live_push_match ON live_matches; DROP TRIGGER live_push_post ON live_posts;`.
+
+## Mesure du suivi par match
+
+Mise en ligne de la carte de proposition et du bouton libellé (décembre 2026). Point de départ : 1 membre a suivi 1 match en 7 semaines environ ; 17 membres sur 41 ont activé le push. Relevé à faire 4 semaines après la mise en ligne, en lecture seule, sur le club concerné :
+
+```sql
+-- Membres distincts qui suivent au moins un match, et suivis par match démarré.
+SELECT count(DISTINCT f.user_id) AS membres,
+       count(f.match_id) AS suivis,
+       count(DISTINCT m.id) FILTER (WHERE m.started_at IS NOT NULL) AS matchs_demarres
+FROM live_matches m
+LEFT JOIN live_match_follows f ON f.match_id = m.id
+WHERE m.club_id = '<club>' AND m.started_at >= '<date de mise en ligne>';
+```
+
+Ne se mesure pas aujourd’hui : la part des suivis venus de la carte plutôt que du bouton, le taux de « Non merci » (stocké seulement dans le navigateur) et les suivis désactivés ensuite (`live_follow(..., false)` supprime la ligne). Il faudrait un événement côté client ou un journal des suivis.
+

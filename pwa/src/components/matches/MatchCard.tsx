@@ -305,7 +305,7 @@ export default function MatchCard({
           {actionLabel} →
         </span>
         {!isFinished && canManage && userId && clubId && (
-          <LiveFollowButton clubId={clubId} userId={userId} matchId={match.id} iconOnly onChange={onFollowChange} />
+          <LiveFollowButton clubId={clubId} userId={userId} matchId={match.id} onChange={onFollowChange} />
         )}
         {isFinished && canManage && (
           <button

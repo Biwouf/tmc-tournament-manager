@@ -67,7 +67,9 @@ function harness({ prefs = null, supported = true } = {}) {
     vm.runInThisContext(`(function(require,module,exports){${code}\n})`, { filename: file })(require, module, module.exports);
     return module.exports;
   }
-  return { calls, live: load(resolve(src, 'components/live/LivePush.tsx')) };
+  const live = load(resolve(src, 'components/live/LivePush.tsx'));
+  live.useLiveFollowPrompt = load(resolve(src, 'hooks/useLiveFollowPrompt.ts')).useLiveFollowPrompt;
+  return { calls, live };
 }
 
 const flush = () => act(async () => { await new Promise((r) => setTimeout(r, 15)); });
@@ -86,42 +88,47 @@ async function mount(element) {
   return { close: () => act(async () => root.unmount()) };
 }
 
-test('follow bell subscribes the device first, then toggles the match alerts', async () => {
+test('follow button subscribes the device first, then toggles the match alerts', async () => {
   const { calls, live } = harness();
   const screen = await mount(h(live.LiveFollowButton, { clubId: 'club', userId: 'me', matchId: 'm1' }));
   try {
-    assert.equal(button('Alertes').getAttribute('aria-pressed'), 'false');
-    await click('Alertes');
+    await click('Fins de set + fil');
     assert.deepEqual(calls.filter(([n]) => n !== 'live_my_follows').map(([n]) => n), ['enablePush', 'live_follow']);
     assert.deepEqual(calls.find(([n]) => n === 'enablePush')[1], {}, 'following never changes the device preferences');
-    assert.match(document.body.textContent, /Alertes activées/);
-    await click('Alertes activées');
+    assert.ok(button('Activé'));
+    await click('Activé');
     assert.equal(calls.filter(([n]) => n === 'enablePush').length, 1);
     assert.equal(calls.at(-1)[1].p_on, false);
-    assert.doesNotMatch(document.body.textContent, /Alertes activées/);
+    assert.ok(button('Fins de set + fil'));
   } finally { await screen.close(); }
 });
 
-test('list cards show the bell alone, with an accessible name and tooltip', async () => {
+test('follow button always shows its label; its accessible name follows the state', async () => {
   const { live } = harness();
-  const screen = await mount(h(live.LiveFollowButton, { clubId: 'club', userId: 'me', matchId: 'm1', iconOnly: true }));
+  const screen = await mount(h(live.LiveFollowButton, { clubId: 'club', userId: 'me', matchId: 'm1' }));
   try {
-    const bell = buttons()[0];
-    assert.equal(bell.textContent, '');
-    assert.equal(bell.getAttribute('aria-label'), 'Recevoir les alertes de ce match');
-    assert.equal(bell.getAttribute('title'), 'Alertes');
-    await act(async () => bell.click());
-    await flush();
-    assert.equal(buttons()[0].getAttribute('aria-pressed'), 'true');
-    assert.equal(buttons()[0].getAttribute('title'), 'Alertes activées');
+    assert.equal(buttons()[0].textContent, 'Fins de set + fil');
+    assert.equal(buttons()[0].getAttribute('aria-label'), 'Recevoir les fins de set et le fil de ce match');
+    await act(async () => buttons()[0].click()); await flush();
+    assert.equal(buttons()[0].textContent, 'Activé');
+    assert.equal(buttons()[0].getAttribute('aria-label'), 'Activé : ne plus recevoir les fins de set et le fil de ce match');
   } finally { await screen.close(); }
 });
 
-test('follow bell reports each successful change (live page toast)', async () => {
+test('live header uses the short label « Suivre »', async () => {
+  const { live } = harness();
+  const screen = await mount(h(live.LiveFollowButton, { clubId: 'club', userId: 'me', matchId: 'm1', short: true }));
+  try {
+    assert.equal(buttons()[0].textContent, 'Suivre');
+    assert.equal(buttons()[0].getAttribute('aria-label'), 'Recevoir les fins de set et le fil de ce match');
+  } finally { await screen.close(); }
+});
+
+test('follow button reports each successful change (live page toast)', async () => {
   const { live } = harness();
   const changes = [];
   const screen = await mount(h(live.LiveFollowButton, {
-    clubId: 'club', userId: 'me', matchId: 'm1', iconOnly: true, onChange: (on) => changes.push(on),
+    clubId: 'club', userId: 'me', matchId: 'm1', onChange: (on) => changes.push(on),
   }));
   try {
     await act(async () => buttons()[0].click()); await flush();
@@ -130,7 +137,7 @@ test('follow bell reports each successful change (live page toast)', async () =>
   } finally { await screen.close(); }
 });
 
-test('follow bell is hidden where push is unsupported', async () => {
+test('follow button is hidden where push is unsupported', async () => {
   const { live } = harness({ supported: false });
   const screen = await mount(h(live.LiveFollowButton, { clubId: 'club', userId: 'me', matchId: 'm1' }));
   try { assert.equal(buttons().length, 0); } finally { await screen.close(); }
@@ -166,7 +173,10 @@ test('live home banner: a member turns Live alerts on; nothing shows once they a
 test('profile switch is disabled where push is unsupported', async () => {
   const { live } = harness({ supported: false });
   const screen = await mount(h(live.LivePushSettings, { clubId: 'club', userId: 'me' }));
-  try { assert.equal(document.querySelector('[role="switch"]').disabled, true); } finally { await screen.close(); }
+  try {
+    assert.equal(document.querySelector('[role="switch"]').disabled, true);
+    assert.match(document.body.textContent, /Fins de set \+ fil/, 'the per-match follow is explained even when Live is off');
+  } finally { await screen.close(); }
 });
 
 test('profile switch turns Live alerts on and off without unsubscribing the device', async () => {
@@ -181,8 +191,88 @@ test('profile switch turns Live alerts on and off without unsubscribing the devi
     };
     assert.equal(document.querySelector('[role="switch"]').getAttribute('aria-label'), 'Live');
     assert.match(document.body.textContent, /Début des matchs du club\./);
+    assert.match(document.body.textContent, /touchez « Fins de set \+ fil » sur la carte du match\./);
     assert.equal(await toggle(), 'true');
     assert.equal(await toggle(), 'false');
     assert.deepEqual(calls.map(([n, a]) => [n, a]), [['enablePush', { live: true }], ['disablePushCategory', { live: false }]]);
   } finally { await screen.close(); }
+});
+
+function promptScreen(live, props = {}) {
+  function Page() {
+    const prompt = live.useLiveFollowPrompt('club', 'me', props.matchId ?? 'm1', props.enabled ?? true);
+    const [focus, setFocus] = React.useState(false);
+    return h('div', null,
+      !prompt.visible && h(live.LiveFollowButton, { clubId: 'club', userId: 'me', matchId: props.matchId ?? 'm1', autoFocus: focus }),
+      prompt.visible && h(live.LiveFollowPrompt, {
+        clubId: 'club', userId: 'me', matchId: props.matchId ?? 'm1',
+        onDecline: () => { setFocus(true); prompt.decline(); },
+        onChange: () => setFocus(true),
+      }));
+  }
+  return mount(h(Page));
+}
+
+test('follow prompt: « Activer » follows the match once, then gives way to the header button', async () => {
+  localStorage.clear();
+  const { calls, live } = harness();
+  const screen = await promptScreen(live);
+  try {
+    assert.match(document.body.textContent, /Suivre ce match jusqu’au bout \?/);
+    assert.ok(!button('Fins de set + fil'), 'the header button is hidden while the card shows');
+    assert.equal(calls.filter(([n]) => n === 'enablePush').length, 0, 'no permission asked before the click');
+    await click('Activer');
+    assert.deepEqual(calls.filter(([n]) => n !== 'live_my_follows').map(([n]) => n), ['enablePush', 'live_follow']);
+    assert.doesNotMatch(document.body.textContent, /jusqu’au bout/);
+    assert.equal(document.activeElement, button('Activé'), 'focus moves to the button that replaces the card');
+  } finally { await screen.close(); }
+});
+
+test('follow prompt: never claims the start alert was received', async () => {
+  localStorage.clear();
+  const screen = await promptScreen(harness({ prefs: { courses: false, live: true } }).live);
+  try {
+    assert.doesNotMatch(document.body.textContent, /prévenu du début|aussi/);
+    assert.match(document.body.textContent, /Activez pour recevoir chaque fin de set, la fin du match et les commentaires du fil\./);
+  } finally { await screen.close(); }
+});
+
+test('follow prompt: « Non merci » hides it for the match; after two refusals it never comes back', async () => {
+  localStorage.clear();
+  const { live } = harness();
+  for (const matchId of ['m1', 'm2']) {
+    const screen = await promptScreen(live, { matchId });
+    try {
+      await click('Non merci');
+      assert.doesNotMatch(document.body.textContent, /jusqu’au bout/);
+      assert.equal(document.activeElement, button('Fins de set + fil'));
+    } finally { await screen.close(); }
+  }
+  let screen = await promptScreen(live, { matchId: 'm1' });
+  try { assert.doesNotMatch(document.body.textContent, /jusqu’au bout/); } finally { await screen.close(); }
+  screen = await promptScreen(live, { matchId: 'm3' });
+  try { assert.doesNotMatch(document.body.textContent, /jusqu’au bout/); } finally { await screen.close(); }
+});
+
+test('follow prompt: one refusal of the same match twice counts once', async () => {
+  localStorage.clear();
+  const { live } = harness();
+  localStorage.setItem('live-follow-prompt:me:m1', '1');
+  localStorage.setItem('live-follow-prompt:me', '1');
+  const screen = await promptScreen(live, { matchId: 'm2' });
+  try { assert.match(document.body.textContent, /jusqu’au bout/); } finally { await screen.close(); }
+});
+
+test('follow prompt: absent when not allowed, unsupported or already followed', async () => {
+  localStorage.clear();
+  let screen = await promptScreen(harness().live, { enabled: false });
+  try { assert.doesNotMatch(document.body.textContent, /jusqu’au bout/); } finally { await screen.close(); }
+  screen = await promptScreen(harness({ supported: false }).live);
+  try { assert.doesNotMatch(document.body.textContent, /jusqu’au bout/); } finally { await screen.close(); }
+  const followed = harness();
+  const screen2 = await mount(h(followed.live.LiveFollowButton, { clubId: 'club', userId: 'me', matchId: 'm1' }));
+  await click('Fins de set + fil');
+  await screen2.close();
+  screen = await promptScreen(followed.live);
+  try { assert.doesNotMatch(document.body.textContent, /jusqu’au bout/); } finally { await screen.close(); }
 });
