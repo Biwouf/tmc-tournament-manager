@@ -44,7 +44,9 @@ const TITLE = 'Prochaines rencontres';
  *  une signature refusée ou en échec laisse la silhouette. */
 function useCompos(matches: TeamMatch[], enabled: boolean) {
   const { clubId } = useClub();
-  const key = enabled && clubId ? `${clubId}|${matches.map((m) => m.id).join(',')}` : '';
+  // Compo masquée (`compoHidden`, équipe jeune sans accord) : ni chargée ni photos signées.
+  const ids = matches.filter((m) => !m.compoHidden).map((m) => m.id);
+  const key = enabled && clubId && ids.length ? `${clubId}|${ids.join(',')}` : '';
   const [loaded, setLoaded] = useState<{ key: string; compos: Map<string, TeamMatchPlayer[]> } | null>(null);
   useEffect(() => {
     if (!key) return;

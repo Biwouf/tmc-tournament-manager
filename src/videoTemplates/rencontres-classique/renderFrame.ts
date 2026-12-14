@@ -812,7 +812,7 @@ function lineup(g: Ctx2D, L: LineupScreen, ctx: Ctx) {
   withAlpha(g, 1 - M.draw(T, L.end - 0.4, 0.35), (g) => {
     lineupHead(g, L, ctx);
     if (L.m.players?.length) lineupPlayers(g, L, ctx);
-    else lineupPending(g, L, ctx);
+    else if (L.m.players) lineupPending(g, L, ctx);
   });
 }
 

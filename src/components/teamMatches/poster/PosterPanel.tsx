@@ -10,6 +10,7 @@ import VideoTemplatePicker from '../../videoExport/VideoTemplatePicker';
 import RencontresAnimationSection from '../../rencontresAnimation/RencontresAnimationSection';
 import { useRencontresVideo } from '../../rencontresAnimation/useRencontresVideo';
 import type { RencontreEntry } from '../gridTypes';
+import { isYouthMatch } from '../teamMatchLabels';
 import { weekendFileDate } from '../weekend';
 import { MAX_POSTER_MATCHES, formatRencontreDate } from './posterHelpers';
 import { exportPosterJpeg, posterFileName, usePosterSelection } from './posterSelection';
@@ -46,15 +47,25 @@ export default function PosterPanel({ entries, focusId }: { entries: RencontreEn
   const { groupes, weekend, selectedIds, selected, atMax, toggle, takeAll, selectedMatches } =
     usePosterSelection(entries, focusId);
 
+  // Secondaire du club : accents de la story et case « Déplacement » de l'affiche.
+  const secondary = config.brand.color_secondary || config.brand.color_accent || '';
   // Story : modèle du club (ou celui choisi ici) et compo, partagés par l'image et la vidéo.
   const choice = useTemplateChoice('rencontres', config.videos.defaults.rencontres);
   const [compoWanted, setCompo] = useState(true);
   const compo = compoWanted && choice.template.compo;
+  // Équipes jeunes : compo (noms et photos) masquée pour elles seules, sauf accord coché ici —
+  // jamais mémorisé, à redonner à chaque visite.
+  const [youthConsent, setYouthConsent] = useState(false);
+  const youthCount = useMemo(() => selectedMatches.filter(isYouthMatch).length, [selectedMatches]);
+  const storyMatches = useMemo(
+    () => (youthConsent ? selectedMatches : selectedMatches.map((m) => (isYouthMatch(m) ? { ...m, compoHidden: true } : m))),
+    [selectedMatches, youthConsent]
+  );
   const video = useRencontresVideo({
-    matches: selectedMatches,
+    matches: storyMatches,
     partnerLogos: posterPartnerLogos,
     color: config.brand.color ?? '',
-    secondary: config.brand.color_secondary || config.brand.color_accent || '',
+    secondary,
     logo: config.brand.logo ?? '',
     logoInverse: config.brand.logo_inverse ?? '',
     clubName: config.brand.name,
@@ -198,7 +209,7 @@ export default function PosterPanel({ entries, focusId }: { entries: RencontreEn
             </p>
           ) : (
             <div style={{ width: 1414, transform: `scale(${PREVIEW_SCALE})`, transformOrigin: 'top left' }}>
-              <TeamMatchImagePreview matches={selectedMatches} background={background?.image} color={config.brand.color} partnerLogos={posterPartnerLogos} />
+              <TeamMatchImagePreview matches={selectedMatches} background={background?.image} color={config.brand.color} secondary={secondary} partnerLogos={posterPartnerLogos} />
             </div>
           )}
         </section>
@@ -245,6 +256,18 @@ export default function PosterPanel({ entries, focusId }: { entries: RencontreEn
                 Avec la compo
               </label>
             )}
+            {compo && youthCount > 0 && (
+              <div className="space-y-1.5 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900">
+                <p>
+                  {youthCount > 1 ? `${youthCount} rencontres d’équipes jeunes` : '1 rencontre d’équipe jeune'} : leur compo
+                  (noms et photos) n’apparaît pas. Les autres rencontres gardent la leur.
+                </p>
+                <label className="flex items-start gap-2">
+                  <input type="checkbox" className="mt-0.5" checked={youthConsent} disabled={video.exporting} onChange={(e) => setYouthConsent(e.target.checked)} />
+                  J’ai l’accord des personnes concernées et de leurs représentants légaux
+                </label>
+              </div>
+            )}
           </div>
 
           <div className="space-y-2 border-t border-border pt-3 text-sm">
@@ -289,7 +312,7 @@ export default function PosterPanel({ entries, focusId }: { entries: RencontreEn
       {/* Affiche hors viewport — requise pour html-to-image */}
       <div style={{ position: 'fixed', left: -99999, top: 0, pointerEvents: 'none' }} aria-hidden>
         <div ref={posterRef}>
-          <TeamMatchImagePreview matches={selectedMatches} background={background?.image} color={config.brand.color} partnerLogos={posterPartnerLogos} />
+          <TeamMatchImagePreview matches={selectedMatches} background={background?.image} color={config.brand.color} secondary={secondary} partnerLogos={posterPartnerLogos} />
         </div>
       </div>
     </div>

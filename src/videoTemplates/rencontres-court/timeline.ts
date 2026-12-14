@@ -66,7 +66,9 @@ export function buildCourtTimeline(matches: TeamMatch[], { compo = false }: Cour
     const spot: V3 = [x, 0, z];
     // Rythme varié : premier et dernier écrans plus longs. Avec la compo, la rencontre est plus
     // courte (2,6 / 2,1 / 2,4 s) : la compo a son propre écran juste derrière.
-    const d = compo ? (n === 1 ? 3.0 : i === 0 ? 2.6 : i === n - 1 ? 2.4 : 2.1) : (n === 1 ? 3.4 : i === 0 ? 3.0 : i === n - 1 ? 2.8 : 2.4);
+    // `m.players` est `null` pour une compo masquée (équipe jeune) : pas de carte de compo.
+    const withLineup = compo && m.players !== null;
+    const d = withLineup ? (n === 1 ? 3.0 : i === 0 ? 2.6 : i === n - 1 ? 2.4 : 2.1) : (n === 1 ? 3.4 : i === 0 ? 3.0 : i === n - 1 ? 2.8 : 2.4);
     const s = t, impact = s + FLIGHT, e = s + d;
     arcs.push({ t0: s, t1: impact, p0: ball, p1: spot, h: i === 0 ? 2.5 : 3.2 });
     const k = camFor(spot, i);
@@ -74,7 +76,7 @@ export function buildCourtTimeline(matches: TeamMatch[], { compo = false }: Cour
     cams.push({ t: e, pos: [k.pos[0] - (i % 2 ? 0.6 : -0.6), k.pos[1] - 0.3, k.pos[2] + 0.9], target: k.target, py: k.py, ease: 'sine' });
     t = e;
     let lineup: CourtLineup | null = null;
-    if (compo) {
+    if (withLineup) {
       // Compo : la balle roule vers un second spot et y fait atterrir la carte de compo.
       const [lx, lz] = LINEUP_SPOTS[i % LINEUP_SPOTS.length], lspot: V3 = [lx, 0, lz];
       ball = settle(impact, spot, [lx, lz]);

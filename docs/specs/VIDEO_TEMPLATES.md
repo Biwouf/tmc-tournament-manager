@@ -28,6 +28,12 @@ rendu au moment de générer. L'équipe feelike ajoute de nouveaux modèles au f
 Les variantes d'un modèle (story ou carré, avec ou sans compo) sont des **options de ce modèle**, pas
 des modèles distincts.
 
+**Compo masquée par rencontre (14/12/2026).** Avec l'option `compo`, une rencontre marquée
+`TeamMatch.compoHidden` (équipe jeune sans accord) n'a **aucun écran de compo** : `players` vaut
+`null` (`toTplRencontre`), et Affiche, Court et Broadcast sautent son écran ou sa carte de compo
+(durées et coupes recalculées, écrans retrouvés par l'indice `i` de la rencontre). Classique garde
+son écran de rencontre, sans joueurs ni « Compo à venir ». `[]` reste « Compo à venir ».
+
 ## 3. Ce qui existe et ce qui bloque
 
 Le moteur d'export est déjà commun. `encodeAnimation` (dans un worker, avec un repli sur le thread

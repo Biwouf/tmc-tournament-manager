@@ -120,6 +120,9 @@ export interface TeamMatch {
   stage?: string | null;
   /** Compo de la rencontre, pour la story « Prochaines rencontres » ; absente si non chargée. */
   compo?: TeamMatchPlayer[];
+  /** Compo masquée pour cette rencontre (équipe jeune sans accord, brief « visuels d'annonce » §4) :
+   *  avec l'option `compo`, la story ne lui donne aucun écran de compo, ni noms ni photos. */
+  compoHidden?: boolean;
   /** URL publique du logo du club adverse (Ten'Up, `tenup_clubs.logo_path` dans `content-images`).
    *  Absent ou null : les modèles vidéo passent en typographie (pas de logo inventé). */
   opponentLogo?: string | null;

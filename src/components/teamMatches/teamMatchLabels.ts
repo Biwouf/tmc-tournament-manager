@@ -98,6 +98,17 @@ export function seasonLabel(date: Date): string {
   return `${start}/${start + 1}`;
 }
 
+/**
+ * Rencontre d'une équipe jeune, pour masquer sa compo dans les visuels (brief « visuels d'annonce »
+ * §4) : genre `garcons` / `filles`, catégorie jeune (« 13/14 ans », code `13_14`) ou catégorie
+ * inconnue — dans le doute, on protège.
+ */
+export function isYouthMatch(m: { gender: string; ageCategory: string }): boolean {
+  if (m.gender === 'garcons' || m.gender === 'filles') return true;
+  const cat = formatCategorie(m.ageCategory ?? '').trim();
+  return !cat || CATEGORIES_BY_TYPE.jeunes.includes(cat);
+}
+
 /** Type déduit d'une catégorie : `jeunes` pour les tranches d'âge jeunes, sinon `adultes`. */
 export function inferType(categorie: string): TeamType {
   return CATEGORIES_BY_TYPE.jeunes.includes(categorie) ? 'jeunes' : 'adultes';

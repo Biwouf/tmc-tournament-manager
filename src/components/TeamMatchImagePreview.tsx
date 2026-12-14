@@ -46,13 +46,19 @@ function formatMatchTime(t: string): string {
 // texte (blanc ou encre) posé sur un aplat de la couleur du club.
 const POSTER_FALLBACK_COLOR = '#c8102e';
 
-function posterColorVars(color: string): React.CSSProperties {
+// Case « Déplacement » : la secondaire du club si elle est lisible et distincte de la principale
+// (`clubPalette.hasSecondary`), texte blanc ou encre selon le contraste ; sinon le noir d'origine.
+const POSTER_AWAY = '#1a1416';
+
+function posterColorVars(color: string, secondary: string): React.CSSProperties {
   const brand = hexToHsl(color) ? color : POSTER_FALLBACK_COLOR;
-  const pal = clubPalette({ primary: brand });
+  const pal = clubPalette({ primary: brand, secondary });
   return {
     '--poster-brand': brand,
     '--poster-ink': pal.primaryInk,
     '--poster-on-brand': pal.onPrimary,
+    '--poster-away': pal.hasSecondary ? pal.accent : POSTER_AWAY,
+    '--poster-on-away': pal.hasSecondary ? pal.onAccent : '#ffffff',
     '--poster-soft': clubTint(brand, 100, 98)!,
     '--poster-dash': clubTint(brand, 69, 87)!,
   } as React.CSSProperties;
@@ -153,7 +159,7 @@ const POSTER_STYLES = `
   padding: 18px; color: #fff; text-align: center; gap: 14px;
 }
 .tmc-poster .va-loc.home { background: var(--poster-brand); color: var(--poster-on-brand); }
-.tmc-poster .va-loc.away { background: #1a1416; }
+.tmc-poster .va-loc.away { background: var(--poster-away); color: var(--poster-on-away); }
 .tmc-poster .va-loc .icon  { font-size: 90px; line-height: 1; }
 /* Keep the longest label (DÉPLACEMENT) inside each fixed-width location column. */
 .tmc-poster .va-loc .label { font-size: 26px; font-weight: 800;
@@ -256,11 +262,13 @@ interface TeamMatchImagePreviewProps {
   background?: string;
   /** `config.brand.color` du club, lu par `PosterPanel` pour la même raison que le fond. */
   color?: string;
+  /** Secondaire du club (`brand.color_secondary`, à défaut `brand.color_accent`) : case « Déplacement ». */
+  secondary?: string;
   /** Logos déjà tirés (`drawPosterPartners`), lus par `PosterPanel`. Vide = pas de bandeau. */
   partnerLogos?: string[];
 }
 
-export default function TeamMatchImagePreview({ matches, background, color = '', partnerLogos = [] }: TeamMatchImagePreviewProps) {
+export default function TeamMatchImagePreview({ matches, background, color = '', secondary = '', partnerLogos = [] }: TeamMatchImagePreviewProps) {
   const size = sizeClassFor(matches.length);
   const gap = size === 'hero' ? 0 : size === 'compact' ? 22 : 32;
   const justify =
@@ -271,7 +279,7 @@ export default function TeamMatchImagePreview({ matches, background, color = '',
     <div className="tmc-poster" style={{
       position: 'relative',
       width: POSTER_W, height: POSTER_H,
-      ...posterColorVars(color),
+      ...posterColorVars(color, secondary),
       background: 'var(--poster-brand)', overflow: 'hidden',
       fontFamily: "'Prompt', sans-serif",
     }}>

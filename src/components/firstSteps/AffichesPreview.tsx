@@ -12,7 +12,7 @@ import { setStorySlot, useMediaQuery, usePosterPreview } from './posterSignal';
 const POSTER_W = 1414;
 
 function ScaledPoster() {
-  const { matches, background, color, partnerLogos } = usePosterPreview();
+  const { matches, background, color, secondary, partnerLogos } = usePosterPreview();
   const box = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(440 / POSTER_W);
   useEffect(() => {
@@ -27,7 +27,7 @@ function ScaledPoster() {
   return (
     <div ref={box} className="fs-poster" role="img" aria-label={`Aperçu de l’affiche : ${matches.length} rencontre${matches.length > 1 ? 's' : ''}`}>
       <div style={{ width: POSTER_W, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
-        <TeamMatchImagePreview matches={matches} background={background} color={color} partnerLogos={partnerLogos} />
+        <TeamMatchImagePreview matches={matches} background={background} color={color} secondary={secondary} partnerLogos={partnerLogos} />
       </div>
     </div>
   );

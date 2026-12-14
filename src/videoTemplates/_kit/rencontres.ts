@@ -68,7 +68,8 @@ export type TplRencontre = {
   home: boolean;
   /** Stade de phase finale en majuscules (« 1/4 DE FINALE »), `null` en poule : pastille dorée. */
   stage: string | null;
-  /** Compo (option `compo`) : `null` si elle n'est pas demandée, `[]` si elle n'est pas encore saisie (« Compo à venir »). */
+  /** Compo (option `compo`) : `null` si elle n'est pas demandée ou masquée (`TeamMatch.compoHidden`, aucun écran de compo),
+   *  `[]` si elle n'est pas encore saisie (« Compo à venir »). */
   players: TplPlayer[] | null;
 };
 
@@ -90,7 +91,7 @@ export function toTplRencontre(m: TeamMatch, compo = false): TplRencontre {
     oppLogo: m.opponentLogo?.trim() || null,
     home: m.location === 'home',
     stage: m.stage ? m.stage.toLocaleUpperCase('fr-FR') : null,
-    players: compo ? toTplPlayers(m.compo) : null,
+    players: compo && !m.compoHidden ? toTplPlayers(m.compo) : null,
   };
 }
 

@@ -540,9 +540,12 @@ texte, ombres, court, grain) viennent de `videoTemplates/_kit/draw.ts`, et `Expo
   d'origine : écrans de cartes ; `buildRencontresTimeline` sans option `compo` donne la même
   timeline, vérifié par test) et **« Avec la compo »** (par défaut ; un écran par rencontre, §
   « Écrans de compo »). Aperçu, téléchargement et publication suivent la version choisie ; chacune
-  se génère séparément (`story-rencontres-<samedi>.mp4` / `…-compo.mp4`). **Aucun garde-fou** : la compo, réservée aux
-  connectés avant le match (migration `2026111901`), devient publique dès que la story est publiée,
-  et c'est accepté.
+  se génère séparément (`story-rencontres-<samedi>.mp4` / `…-compo.mp4`). La compo, réservée aux connectés avant le match (migration
+  `2026111901`), devient publique dès que la story est publiée, et c'est accepté pour les adultes.
+  **Équipes jeunes (14/12/2026)** : `isYouthMatch` (genre `garcons` / `filles`, catégorie jeune ou
+  inconnue) marque leurs rencontres `compoHidden` : ni compo chargée, ni écran de compo, ni photos,
+  rencontre par rencontre (les adultes gardent la leur). Un encart le dit et propose la case « J'ai
+  l'accord des personnes concernées et de leurs représentants légaux », jamais mémorisée.
 - **Story uniquement** (1080 × 1920), comme la skill ; pas de titre modifiable.
 - Fichier : `story-rencontres-<samedi du week-end>.mp4`.
 
