@@ -110,6 +110,12 @@ du sondage/match. Les identités des votants ne sont jamais publiques.
   l’empreinte inclut `reply_to`. `live_activity_page` renvoie `reply_to`
   (`{id, sequence, kind, author_name, deleted, body}`, extrait de 140 caractères, `body`
   à `null` si l’origine est retirée), même si l’origine n’est pas dans la page.
+- Notification de réponse (`2026121430_live_reply_push.sql`) : `live_push_on_post`
+  prévient l’auteur de la publication citée (« Paul Martin vous a répondu : … »),
+  sans qu’il suive le match, sur ses appareils du club où `notify_live` est vrai ;
+  ni réponse à soi-même, ni origine retirée, ni ancien membre. Clé `reply:<id>`, jamais
+  regroupée avec `post:%` ; l’appareil prévenu ne reçoit pas en plus l’alerte de fil
+  pour cette réponse. Détail : `docs/LIVE_PUSH.md`.
 - `live_activity_page` : 50 éléments par page, agrégats et capacités de l’utilisateur,
   validation du couple match/club et du statut actif du club.
 - `live_activity_command` : validation serveur, verrou transactionnel du match,
@@ -211,6 +217,12 @@ le client lit `reply_to` et l’envoie dans les commandes. Elle redéfinit enti�
 doit repartir de cette version. Recette : glisser sur iOS et Android (défilement
 vertical intact, photo non ouverte après un glissement), répondre à une photo, réponse
 avec photo, origine supprimée pendant la saisie, citation hors de la page chargée.
+`2026121430_live_reply_push.sql` (notification de réponse) redéfinit entièrement
+`live_push_on_post`, cas `gif` compris ; `2026121420_live_gifs.sql` (PR #346) la
+redéfinit aussi, sans la réponse : en production, appliquer 2026121420 **avant**
+2026121430, sinon reprendre cette version dans une nouvelle migration. Recette :
+répondre au commentaire d’un membre qui ne suit pas le match (alerte reçue), puis
+d’un membre qui le suit (une seule alerte), Live désactivé (rien).
 
 ### Lot récap du match (22/10/2026)
 
@@ -232,7 +244,7 @@ téléphone 320/390 px (encoche, retour arrière Android), réglage « réduire 
   réactions sur les publications (une par compte, retrait, noms masqués aux
   visiteurs, après la fin du match, sélecteur complet et sa recherche, chaque
   emoji du sélecteur accepté par `live_is_emoji`), réponses (même match, ni sondage,
-  rejeu, origine retirée, extrait), score rapide, annulations et conflits,
+  rejeu, origine retirée, extrait, notification à l’auteur cité), score rapide, annulations et conflits,
   ainsi que l’intégration des lives d’équipes, les liens indépendants des cartes
   et les scores provisoires pondérés accessibles aux spectateurs.
 - Régressions : `test:live-score`, `test:team-matches`, `test:pwa-network`,
