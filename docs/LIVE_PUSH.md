@@ -10,11 +10,12 @@ Extension de l'infra Web Push des cours (`docs/COURSE_PUSH.md`) : même abonneme
 | **Fin du 1er / 2e set** — « Alex Dupont remporte le 1er set 6/4 contre Sam Martin » (vainqueur du set d'abord, score de son point de vue) | Trigger `live_push_match` : `set1_ended_at` / `set2_ended_at` passe à non nul (posé par `stamp_live_set_times`). | Membres qui **suivent** le match (cloche), sur tous leurs appareils abonnés au club. |
 | **Match terminé** — « Alex Dupont remporte le match 6/4, 7/5 contre Sam Martin » (+ « (abandon) ») | Passage à `finished`. Un set qui termine le match ne produit que cette alerte. | Suiveurs. |
 | **Fil** — « Prénom Nom : message », « Nouveau sondage : … », « … a publié une photo » | Trigger `live_push_post` sur `live_posts`. | Suiveurs, sauf l'auteur. Tant qu'une alerte de fil attend son envoi, les suivantes la regroupent (« 3 nouvelles publications dans le fil »). Sur l'appareil, le tag `live-post-<match>` remplace l'alerte précédente du même match. |
+| **Réponse** — titre = les joueurs (comme le fil), « Paul Martin vous a répondu : … » (« … vous a répondu par une photo », « … par un GIF »), ouvre `/matches/<id>` | Trigger `live_push_post` quand `live_posts.reply_to` est renseigné (`2026121430_live_reply_push.sql`, 14/12/2026). | L'**auteur de la publication citée**, même s'il ne suit pas le match, sur ses appareils du club où la préférence **Live** est active ; club actif, auteur encore membre. Rien si l'on se répond à soi-même ou si l'origine est retirée. Clé `reply:<id de la réponse>`, jamais regroupée : tag `live-<id>`, TTL 15 min. Sur un appareil qui reçoit cette alerte, la réponse ne crée ni n'incrémente l'alerte de fil (pas de doublon pour un auteur qui suit le match). |
 
 - Une seule alerte `start`, `set1`, `set2`, `finish` par appareil et par match (`dedupe_key`), même après une correction de score ou « Rouvrir pour corriger ».
 - L'annonce de début est refusée hors du club (`live_can_animate`), ignorée sur un match non `live` ou démarré depuis plus de 15 minutes, et n'est faite qu'une fois par match.
 - Membres connectés uniquement. Un visiteur voit sur l'accueil des live une invitation à se connecter.
-- Les alertes de plus de 30 minutes ne sont plus envoyées ; les livraisons envoyées/échouées sont supprimées après 3 jours. TTL Web Push : 10 min (fil), 15 min (début, set), 1 h (fin).
+- Les alertes de plus de 30 minutes ne sont plus envoyées ; les livraisons envoyées/échouées sont supprimées après 3 jours. TTL Web Push : 10 min (fil), 15 min (début, set, réponse), 1 h (fin).
 - Un membre retiré du club perd ses suivis et ses abonnements ; un club suspendu ne reçoit rien.
 
 ## Préférences et suivis
