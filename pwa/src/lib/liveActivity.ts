@@ -11,6 +11,8 @@ export type LivePost = {
   /** Publication citée (réponse) ; `body` null si elle a été retirée. */
   reply_to: LiveReplyTo | null;
   author_name: string;
+  /** Photo de l'auteur (`{user}/{version}`), si le lecteur peut la voir ; sinon l'initiale. */
+  author_avatar?: string | null;
   created_at: string;
   score: Partial<LiveMatch>;
   options: string[];

@@ -17,7 +17,7 @@ export type AvatarPerson = { id: string; prenom?: string | null; nom?: string | 
 export type AvatarSize = 24 | 26 | 32 | 36 | 40 | 72 | 88 | 96;
 
 /** Photo posée sur les initiales : invisible tant qu'elle n'est pas chargée, ou en cas d'erreur. */
-function Photo({ src }: { src: string }) {
+export function AvatarPhoto({ src }: { src: string }) {
   const [loaded, setLoaded] = useState(false);
   return (
     <img src={src} alt="" loading="lazy" decoding="async" draggable={false}
@@ -50,7 +50,7 @@ export default function Avatar({ person, size, src, tone, guest, ring, className
       style={{ ...TONES[tone ?? avatarTone(person.id)], width: size, height: size, fontSize: Math.round(size * 0.4) }}>
       {text}
       {/* Même fichier re-signé (seul le jeton change) : la photo déjà affichée reste en place. */}
-      {src && <Photo key={src.split('?')[0]} src={src} />}
+      {src && <AvatarPhoto key={src.split('?')[0]} src={src} />}
     </span>
   );
 }
