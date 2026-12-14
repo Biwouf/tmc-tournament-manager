@@ -39,11 +39,13 @@ export function buildBroadcastTimeline(matches: TeamMatch[], { compo = false }: 
   // Avec la compo, le face-à-face est plus court : la compo a son propre écran juste derrière.
   const lineups: BroadcastScreen[] = [];
   const screens: BroadcastScreen[] = all.map(({ m, day }, i) => {
-    const d = compo ? (n === 1 ? 3.2 : i === 0 ? 2.5 : i === n - 1 ? 2.4 : 2.0) : (n === 1 ? 3.6 : i === 0 ? 2.9 : i === n - 1 ? 2.8 : 2.3);
+    // `m.players` est `null` pour une compo masquée (équipe jeune) : face-à-face sans écran de compo.
+    const withLineup = compo && m.players !== null;
+    const d = withLineup ? (n === 1 ? 3.2 : i === 0 ? 2.5 : i === n - 1 ? 2.4 : 2.0) : (n === 1 ? 3.6 : i === 0 ? 2.9 : i === n - 1 ? 2.8 : 2.3);
     const s = t;
     t += d;
     const scr = { m, day, i, s, e: t };
-    if (compo) lineups.push({ m, day, i, s: t, e: (t += broadcastLineupSeconds(m)) });
+    if (withLineup) lineups.push({ m, day, i, s: t, e: (t += broadcastLineupSeconds(m)) });
     return scr;
   });
   let recap: BroadcastTimeline['recap'] = null;
@@ -51,10 +53,13 @@ export function buildBroadcastTimeline(matches: TeamMatch[], { compo = false }: 
   const outro = { s: t, e: (t += 3.5) };
   const segs: BroadcastSeg[] = [
     { kind: 'intro', ...intro, from: 0 },
-    ...screens.flatMap((screen, i): BroadcastSeg[] => [
-      { kind: 'match', s: screen.s, e: screen.e, from: screen.s - WIPE_LEAD, screen },
-      ...(lineups[i] ? [{ kind: 'lineup' as const, s: lineups[i].s, e: lineups[i].e, from: lineups[i].s - WIPE_LEAD, screen: lineups[i] }] : []),
-    ]),
+    ...screens.flatMap((screen): BroadcastSeg[] => {
+      const lu = lineups.find((l) => l.i === screen.i);
+      return [
+        { kind: 'match', s: screen.s, e: screen.e, from: screen.s - WIPE_LEAD, screen },
+        ...(lu ? [{ kind: 'lineup' as const, s: lu.s, e: lu.e, from: lu.s - WIPE_LEAD, screen: lu }] : []),
+      ];
+    }),
     ...(recap ? [{ kind: 'recap' as const, ...recap, from: recap.s - WIPE_LEAD }] : []),
     { kind: 'outro', ...outro, from: outro.s - WIPE_LEAD },
   ];

@@ -150,6 +150,7 @@ function Composer({ club, config, state, complete, next, entries, bg, retry, eye
     ?? list.find((b) => b.name === CLUB_BACKGROUND_NAME)
     ?? list[0];
   const color = config.brand.color ?? '';
+  const secondary = config.brand.color_secondary || config.brand.color_accent || '';
   // Partenaires : la règle de `PosterPanel` (10 au plus, tirage fixé pour que l'aperçu soit l'export).
   const partnerLogos = useMemo(
     () => drawPosterPartners(config.partners.map((p) => p.logo).filter(Boolean), newPartnerSeed()),
@@ -168,7 +169,7 @@ function Composer({ club, config, state, complete, next, entries, bg, retry, eye
     matches: selectedMatches,
     partnerLogos,
     color,
-    secondary: config.brand.color_secondary || config.brand.color_accent || '',
+    secondary,
     logo: config.brand.logo ?? '',
     logoInverse: config.brand.logo_inverse ?? '',
     clubName: config.brand.name || club.name,
@@ -198,8 +199,8 @@ function Composer({ club, config, state, complete, next, entries, bg, retry, eye
   const n = selectedMatches.length;
 
   useEffect(() => {
-    setPosterPreview({ matches: selectedMatches, background: background?.image, color, partnerLogos });
-  }, [selectedMatches, background?.image, color, partnerLogos]);
+    setPosterPreview({ matches: selectedMatches, background: background?.image, color, secondary, partnerLogos });
+  }, [selectedMatches, background?.image, color, secondary, partnerLogos]);
 
   const finishStep = async (what: string) => {
     if (done) return;
@@ -424,7 +425,7 @@ function Composer({ club, config, state, complete, next, entries, bg, retry, eye
     {/* Affiche hors viewport — requise pour html-to-image, comme dans `PosterPanel`. */}
     <div style={{ position: 'fixed', left: -99999, top: 0, pointerEvents: 'none' }} aria-hidden>
       <div ref={posterRef}>
-        <TeamMatchImagePreview matches={selectedMatches} background={background?.image} color={color} partnerLogos={partnerLogos} />
+        <TeamMatchImagePreview matches={selectedMatches} background={background?.image} color={color} secondary={secondary} partnerLogos={partnerLogos} />
       </div>
     </div>
   </>;

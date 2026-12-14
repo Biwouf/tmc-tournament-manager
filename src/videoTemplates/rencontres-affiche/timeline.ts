@@ -39,12 +39,14 @@ export function buildAfficheTimeline(matches: TeamMatch[], { compo = false }: Af
   // Avec la compo, chaque écran de rencontre prend un temps de plus (0,5 s) pour rester lisible.
   const lineups: AfficheLineup[] = [];
   const screens: AfficheScreen[] = all.map(({ m, day }, i) => {
-    const d = (n === 1 ? 3 : i === 0 || i === n - 1 ? 2.5 : 2) + (compo ? AFFICHE_BEAT : 0);
+    // `m.players` est `null` pour une compo masquée (équipe jeune) : écran de rencontre sans compo.
+    const withLineup = compo && m.players !== null;
+    const d = (n === 1 ? 3 : i === 0 || i === n - 1 ? 2.5 : 2) + (withLineup ? AFFICHE_BEAT : 0);
     const s = t;
     t += d;
     const scr = { m, day, i, s, e: t, dark: !m.home };
     // Avec la compo : son écran suit la rencontre, même fond, avant la coupe vers la suivante.
-    if (compo) lineups.push({ m, day, i, s: t, e: (t += afficheLineupSeconds(m)), dark: !m.home });
+    if (withLineup) lineups.push({ m, day, i, s: t, e: (t += afficheLineupSeconds(m)), dark: !m.home });
     return scr;
   });
   let recap: AfficheTimeline['recap'] = null;
@@ -53,7 +55,7 @@ export function buildAfficheTimeline(matches: TeamMatch[], { compo = false }: Af
     recap = { s: t, e: (t += d) };
   }
   const outro = { s: t, e: (t += 3) };
-  const cuts = [intro.e, ...screens.flatMap((s, i) => (lineups[i] ? [s.e, lineups[i].e] : [s.e]))];
+  const cuts = [intro.e, ...screens.flatMap((s) => { const lu = lineups.find((l) => l.i === s.i); return lu ? [s.e, lu.e] : [s.e]; })];
   const nHome = all.filter((x) => x.m.home).length;
   return { W, H, days, n, intro, screens, lineups, recap, outro, cuts, total: t, nHome, nAway: n - nHome };
 }

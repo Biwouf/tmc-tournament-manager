@@ -726,8 +726,10 @@ défiler à 1440 px. Rien n'est téléchargé localement sans clic, **pas d'uplo
   pour un club `internal` (`SAAS_ONBOARDING.md` §11). Aucun cas particulier dans le rendu.
 - **Couleur de l'affiche** : `config.brand.color`, lue par `PosterPanel` et passée en prop
   **`color`** pour la même raison que le fond. Elle peint le fond uni, le jour, l'heure (texte +
-  bordure de la pastille), « Équipe n » et son tiret, et la case « Au club » ; la case
-  « Déplacement » reste noire. Le fond de la colonne date et son séparateur pointillé sont
+  bordure de la pastille), « Équipe n » et son tiret, et la case « Au club ». La case
+  « Déplacement » prend la **secondaire** du club (prop `secondary` : `brand.color_secondary`, à
+  défaut `brand.color_accent`), texte blanc ou encre selon le contraste, si `clubPalette` la juge
+  lisible et distincte de la principale ; sinon elle reste noire (`#1a1416`) — 14/12/2026. Le fond de la colonne date et son séparateur pointillé sont
   dérivés par `clubTint` (`lib/theme.ts`), comme l'affiche de `/medias` :
   `clubTint(brand, 100, 98)` et `clubTint(brand, 69, 87)`. Repli **`#c8102e`** si la couleur est
   vide ou illisible ; ces nuances redonnent alors `#fef6f7` / `#f5c7ce` (au lieu de `#fff5f6` /

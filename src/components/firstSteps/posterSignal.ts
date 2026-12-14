@@ -9,6 +9,8 @@ export type PosterPreviewState = {
   matches: TeamMatch[];
   background?: string;
   color: string;
+  /** Secondaire du club : case « Déplacement » de l'affiche. */
+  secondary?: string;
   partnerLogos: string[];
 };
 

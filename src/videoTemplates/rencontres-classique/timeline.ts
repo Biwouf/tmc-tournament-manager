@@ -140,7 +140,8 @@ export function buildRencontresTimeline(matches: TeamMatch[], { compo = false, p
   const W = 1080, H = 1920, OY = 250;
   const days: AnimDay[] = groupByDay(matches, compo).map((ms) => ({
     date: ms[0].date, ...dayParts(ms[0].date), hours: '', start: 0, hit: 0, compact: 0, end: 0,
-    matches: ms.map((tm) => (compo ? { ...toAnimRencontre(tm), players: toAnimPlayers(tm) } : toAnimRencontre(tm))),
+    // Compo masquée (équipe jeune, `compoHidden`) : écran de la rencontre sans `players`, ni compo ni « Compo à venir ».
+    matches: ms.map((tm) => (compo && !tm.compoHidden ? { ...toAnimRencontre(tm), players: toAnimPlayers(tm) } : toAnimRencontre(tm))),
   }));
 
   const all = days.flatMap((d) => d.matches);
@@ -161,7 +162,7 @@ export function buildRencontresTimeline(matches: TeamMatch[], { compo = false, p
       for (const m of d.matches) {
         wipes.push(t);
         t += LINEUP_WIPE;
-        const dur = lineupSeconds(m.players!.length);
+        const dur = lineupSeconds(m.players?.length ?? 0);
         lineups.push({ m, start: t, end: t + dur, dayLabel: d.label });
         t += dur;
         screens++;

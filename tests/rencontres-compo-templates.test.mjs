@@ -166,6 +166,31 @@ test('Compo not entered yet ("Compo à venir"): short placeholder screen, still 
   assert.ok(buildBroadcastTimeline(four(), { compo: true }).segs.some((s) => s.kind === 'lineup'));
 });
 
+// Brief « visuels d'annonce » §4 (14/12/2026) : compo masquée pour une équipe jeune, rencontre par rencontre.
+test('Hidden compo (youth team): no lineup screen for that match only, the others keep theirs', () => {
+  const hide = (ms, k) => ms.map((m, i) => (i === k ? { ...m, compoHidden: true } : m));
+  assert.equal(toTplRencontre({ ...four(SQUAD)[0], compoHidden: true }, true).players, null);
+  for (const [name, build] of BUILDERS) {
+    const all = build(four(SQUAD), { compo: true }), one = build(hide(four(SQUAD), 1), { compo: true }), off = build(four(SQUAD));
+    assert.ok(one.total < all.total && one.total > off.total, `${name} ${off.total} < ${one.total} < ${all.total}`);
+  }
+  const a = buildAfficheTimeline(hide(four(SQUAD), 1), { compo: true });
+  assert.deepEqual(a.lineups.map((l) => l.i), [0, 2, 3]);
+  assert.equal(a.cuts.length, 1 + 7);
+  for (let i = 1; i < a.cuts.length; i++) assert.ok(a.cuts[i] > a.cuts[i - 1]);
+  const b = buildBroadcastTimeline(hide(four(SQUAD), 1), { compo: true });
+  assert.deepEqual(b.segs.map((x) => x.kind), ['intro', 'match', 'lineup', 'match', 'match', 'lineup', 'match', 'lineup', 'recap', 'outro']);
+  b.segs.slice(1).forEach((x, i) => assert.equal(x.s, b.segs[i].e));
+  const c = buildCourtTimeline(hide(four(SQUAD), 1), { compo: true });
+  assert.deepEqual(c.legs.map((l) => !!l.lineup), [true, false, true, true]);
+  for (let i = 1; i < c.arcs.length; i++) assert.ok(c.arcs[i].t0 >= c.arcs[i - 1].t0 - 1e-9, `arc order ${i}`);
+  // Classique : un écran par rencontre, sans joueurs (ni « Compo à venir ») pour celle qui est masquée.
+  const k = buildRencontresTimeline(hide(four(SQUAD), 1), { compo: true });
+  assert.equal(k.lineups.length, 4);
+  assert.equal(k.lineups.filter((l) => l.m.players === undefined).length, 1);
+  assert.equal(k.lineups.filter((l) => l.m.players?.length === 6).length, 3);
+});
+
 test('Compo with 8+ matches: every part ≤ 30 s, every match kept', () => {
   const many = Array.from({ length: 10 }, (_, i) => r(`${8 + (i % 8)}:00`, `CLUB ${i} TC 1`, i % 2 ? 'away' : 'home', i + 1, SQUAD.slice(0, 2 + (i % 5))));
   for (const [name, , parts] of BUILDERS) {
@@ -240,4 +265,15 @@ test('Classique: photo URL reaches the player card, timeline duration identical 
     assert.equal(a.total, b.total);
     assert.deepEqual(a.impacts, b.impacts);
   }
+});
+
+test('Youth match: garcons / filles, youth category (label or legacy code) or unknown category', async () => {
+  const { isYouthMatch } = await import('../src/components/teamMatches/teamMatchLabels.ts');
+  assert.equal(isYouthMatch({ gender: 'hommes', ageCategory: 'Seniors' }), false);
+  assert.equal(isYouthMatch({ gender: 'femmes', ageCategory: '+45 ans' }), false);
+  assert.equal(isYouthMatch({ gender: 'hommes', ageCategory: 'seniors' }), false);
+  assert.equal(isYouthMatch({ gender: 'garcons', ageCategory: 'Seniors' }), true);
+  assert.equal(isYouthMatch({ gender: 'mixte', ageCategory: '13/14 ans' }), true);
+  assert.equal(isYouthMatch({ gender: 'hommes', ageCategory: '15_16' }), true);
+  assert.equal(isYouthMatch({ gender: 'hommes', ageCategory: '' }), true);
 });
