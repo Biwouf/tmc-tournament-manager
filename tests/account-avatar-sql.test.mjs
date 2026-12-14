@@ -270,3 +270,17 @@ run('retrait : droits de la fonction', async (f) => {
   for (const role of ['authenticated', 'anon'])
     assert.equal((await f.db.query("SELECT has_function_privilege($1,'initials_tone(uuid)','execute') x", [role])).rows[0].x, false);
 });
+
+run('2026121402 : déposer et poser une photo exige d’être membre d’un club actif', async (f) => {
+  await f.db.exec(await migration('2026121402_avatar_membre.sql'));
+  // 107 n'est admin que d'un club suspendu : ni dépôt, ni pose.
+  await f.rpc(107, 'profile_set_birth_year', [ADULT]);
+  await assert.rejects(f.put(107, file(107, V1, 512)), RLS);
+  await f.db.query("INSERT INTO storage.objects(bucket_id,name) VALUES('avatars',$1),('avatars',$2)", [file(107, V1, 128), file(107, V1, 512)]);
+  await assert.rejects(f.rpc(107, 'profile_set_avatar', [V1]), /NOT_MEMBER/);
+  // Membre d'un club actif et super-admin : inchangé.
+  assert.equal(await f.photo(103), null);
+  assert.equal(await f.photo(108), null);
+  for (const role of ['authenticated', 'anon'])
+    assert.equal((await f.db.query("SELECT has_function_privilege($1,'is_active_member()','execute') x", [role])).rows[0].x, role === 'authenticated');
+});

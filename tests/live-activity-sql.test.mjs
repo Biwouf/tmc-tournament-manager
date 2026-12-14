@@ -364,6 +364,22 @@ test('Live activity: shared members, private unique votes, permissions, tenant/s
       command('poll', { id: randomUUID(), body: 'Trop tard ?', options: ['Oui', 'Non'] }, 104),
       /pas en cours/,
     );
+    // 2026121401 : réagir et voter exigent d'être membre du club ; retirer sa réaction reste permis.
+    await db.exec(await migration('2026121401_live_participation_membre'));
+    await assert.rejects(
+      command('react', { id: post2, emoji: '👏' }, 109),
+      (e) => e.code === '42501' && /membres/.test(e.message),
+    );
+    await db.exec(`UPDATE live_matches SET status='live' WHERE id='${id(20)}'`);
+    await assert.rejects(command('vote', { id: poll2, option: 1 }, 109), /membres/);
+    await command('vote', { id: poll2, option: 1 }, 104);
+    await db.exec(`UPDATE live_matches SET status='finished' WHERE id='${id(20)}'`);
+    await command('react', { id: post2, emoji: null }, 109);
+    await command('react', { id: post2, emoji: '👏' }, 104);
+    assert.deepEqual(
+      (await page(104)).items.find((p) => p.id === post2).reactions.map((r) => [r.emoji, r.count]),
+      [['👏', 1]],
+    );
     await command('delete', { id: poll2 }, 104);
     await db.exec(`UPDATE clubs SET status='suspended' WHERE id='${id(1)}'`);
     await assert.rejects(command('delete', { id: poll }, 104), /introuvable/);
