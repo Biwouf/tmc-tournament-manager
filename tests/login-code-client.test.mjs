@@ -67,6 +67,7 @@ function fixture() {
 test('code par défaut : envoi sans création de compte, écran 2, vérification au 6ᵉ chiffre, retour ?suite=', async () => {
   const f = fixture(); await f.mount('/login?suite=%2Fcours');
   try {
+    assert.match(f.text(), /Retrouvez les cours et vos inscriptions/);
     assert.match(f.text(), /Recevez un code à 6 chiffres par e-mail\. Pas de mot de passe à retenir\./);
     assert.equal(document.getElementById('login-password'), null, 'pas de mot de passe par défaut');
     const field = document.getElementById('login-email');
@@ -104,15 +105,27 @@ test('erreurs : code faux, 429, réseau, 5 essais épuisés, code expiré ; jama
       await f.type('login-code', '');
       await f.type('login-code', n);
     }
-    assert.equal(f.alert(), CODE_MESSAGES.exhausted, '5 refus : nouveau code imposé');
+    assert.match(f.alert(), /Trop d’essais avec ce code\. Vous pourrez en demander un nouveau à la fin du décompte/, '5 refus : nouveau code imposé, renvoi encore bloqué');
     const verifies = f.calls.filter((c) => c[0] === 'verify').length;
     await f.type('login-code', '888888');
     assert.equal(f.calls.filter((c) => c[0] === 'verify').length, verifies, 'plus de vérification sans nouveau code');
     assert.doesNotMatch(f.text(), /Token has expired/);
   } finally { await f.close(); }
 
-  const g = fixture(); await g.mount();
+  // Décompte terminé : le renvoi est possible, le message le dit.
   const realNow = Date.now;
+  const e = fixture(); await e.mount();
+  try {
+    await e.sendCode();
+    Date.now = () => realNow() + 61 * 1000;
+    for (const n of ['111111', '222222', '333333', '444444', '555555']) {
+      e.replies.verify.push({ error: { status: 403 } });
+      await e.type('login-code', n);
+    }
+    assert.equal(e.alert(), CODE_MESSAGES.exhausted);
+  } finally { Date.now = realNow; await e.close(); }
+
+  const g = fixture(); await g.mount();
   try {
     await g.sendCode();
     Date.now = () => realNow() + 11 * 60 * 1000;
@@ -154,6 +167,6 @@ test('retour : chemin interne seulement', () => {
   assert.equal(loginReturnPath(undefined, '/matches/abc', null), '/matches/abc');
   assert.equal(loginReturnPath('/cours', '/actu', null), '/cours', 'state.from d’abord');
   assert.equal(loginReturnPath(undefined, null, '/cours?view=mine'), '/cours?view=mine');
-  for (const bad of ['//evil.test', 'https://evil.test', '/\\evil.test', 'javascript:alert(1)', '/login', null])
+  for (const bad of ['//evil.test', 'https://evil.test', '/\\evil.test', '/\t/evil.test', '/\n/evil.test', '/\r/evil.test', 'javascript:alert(1)', '/login', null])
     assert.equal(loginReturnPath(undefined, bad, null), '/actu', String(bad));
 });

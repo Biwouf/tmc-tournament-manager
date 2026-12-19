@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { uiMessage } from './uiMessage';
 import type { LiveMatch } from '../types';
 
 export type LivePost = {
@@ -21,7 +22,7 @@ export type LivePost = {
   total: number;
   counts: number[] | null;
   my_reaction: string | null;
-  /** Une entrée par emoji ; `names` est null pour un visiteur non connecté. */
+  /** Une entrée par emoji ; `names` est null pour qui n'est pas membre du club. */
   reactions: { emoji: string; count: number; names: string[] | null }[];
 };
 export type LiveReplyTo = {
@@ -94,6 +95,11 @@ export async function readActivity(
   if (error) throw new Error(error.message);
   return data as LiveActivityPage;
 }
+/** Erreur d'une commande du fil ; `NOT_MEMBER` : réagir et voter sont réservés aux membres. */
+export const activityError = (error: unknown, fallback: string) =>
+  error instanceof Error && error.message === 'NOT_MEMBER'
+    ? 'Réagir et voter sont réservés aux membres du club.'
+    : uiMessage(error, fallback);
 export async function activityCommand(
   match: string,
   club: string,

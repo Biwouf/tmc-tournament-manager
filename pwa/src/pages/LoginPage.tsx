@@ -71,11 +71,16 @@ export default function LoginPage() {
     codeInput.current?.focus(); // Renvoi : le champ est déjà là ; premier envoi : l'effet ci-dessus.
   }
 
+  /** GoTrue refuse un second envoi avant 60 s : le message ne promet pas un renvoi encore bloqué. */
+  const exhaustedMessage = () => resendWait(sentAt) > 0
+    ? 'Trop d’essais avec ce code. Vous pourrez en demander un nouveau à la fin du décompte.'
+    : CODE_MESSAGES.exhausted;
+
   /** Vérifie dès le 6ᵉ chiffre ; le champ n'est jamais désactivé et garde le focus. */
   async function checkCode(value: string) {
     if (loading) return;
     if (value.length !== 6) { setError('Saisissez les 6 chiffres du code.'); codeInput.current?.focus(); return; }
-    if (tries >= MAX_CODE_TRIES) { setError(CODE_MESSAGES.exhausted); setCode(''); codeInput.current?.focus(); return; }
+    if (tries >= MAX_CODE_TRIES) { setError(exhaustedMessage()); setCode(''); codeInput.current?.focus(); return; }
     setLoading(true); setError(null);
     const result = await verifyEmailCode(supabase, email, value, sentAt);
     setLoading(false);
@@ -83,7 +88,7 @@ export default function LoginPage() {
     const refused = tries + (result === 'wrong' ? 1 : 0);
     setTries(refused);
     setError(result === 'expired' ? 'Ce code a expiré. Demandez-en un nouveau.'
-      : result === 'wrong' && refused >= MAX_CODE_TRIES ? CODE_MESSAGES.exhausted : CODE_MESSAGES[result]);
+      : result === 'wrong' && refused >= MAX_CODE_TRIES ? exhaustedMessage() : CODE_MESSAGES[result]);
     if (result !== 'failed') setCode('');
     codeInput.current?.focus();
   }
@@ -118,6 +123,11 @@ export default function LoginPage() {
         className={inputClass} required autoComplete="email" autoCapitalize="none" spellCheck={false} />
     </div>
   );
+  const tagline = (
+    <p className="mb-2 text-sm text-foreground">
+      {/^\/(?:cours|profil)/.test(fromPath) ? 'Retrouvez les cours et vos inscriptions avec votre compte membre.' : 'Retrouvez les actualités, les scores et les cours de votre club.'}
+    </p>
+  );
   const signupLink = (
     <Link to={`/inscription${signupReturn !== '/actu' ? `?returnTo=${encodeURIComponent(signupReturn)}` : ''}`} className={textLink}>Pas encore de compte ? Créer un compte</Link>
   );
@@ -137,6 +147,7 @@ export default function LoginPage() {
 
         {mode === 'password' ? (
           <>
+            {tagline}
             <p className="mb-6 text-sm text-muted-foreground">Connectez-vous avec votre adresse e-mail et votre mot de passe.</p>
             <form onSubmit={handleSubmit} className="space-y-4" aria-busy={loading || undefined}>
               {errorBox}
@@ -181,6 +192,7 @@ export default function LoginPage() {
           </>
         ) : (
           <>
+            {tagline}
             <p className="mb-6 text-sm text-muted-foreground">Recevez un code à 6 chiffres par e-mail. Pas de mot de passe à retenir.</p>
             <form onSubmit={handleSubmit} className="space-y-4" aria-busy={loading || undefined}>
               {errorBox}
