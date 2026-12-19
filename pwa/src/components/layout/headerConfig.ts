@@ -44,6 +44,7 @@ export function resolveHeader(pathname: string): HeaderConfig {
 
 // Internal page to come back to after login or the profile; never the page itself or another origin.
 export function returnPath(value: string | null | undefined): string | null {
-  if (!value || !value.startsWith('/') || value.startsWith('//')) return null;
+  // Le navigateur lit `\` comme `/` et ignore tabulations et sauts de ligne : `/\t/evil.test` vaut `//evil.test`.
+  if (!value || !value.startsWith('/') || value.startsWith('//') || /[\\\t\n\r]/.test(value)) return null;
   return /^\/(?:login|profil)(?:[/?#]|$)/.test(value) ? null : value;
 }

@@ -23,6 +23,7 @@ async function fixture() {
   `);
   await db.exec(await migration('2026112102_account_hub.sql'));
   await db.exec(await migration('2026112201_classement_fft.sql'));
+  await db.exec(await migration('2026121403_profil_partiel.sql'));
   async function rpc(user, name, args) {
     await db.exec(`BEGIN; SET LOCAL ROLE ${user ? 'authenticated' : 'anon'}; SELECT set_config('request.jwt.claim.sub','${user ? id(user) : ''}',true);`);
     try {
@@ -117,5 +118,38 @@ test('inscription : 40/1 et Top acceptés, valeur hors barème refusée', async 
     await fill(105, 'Top');
     assert.deepEqual((await f.db.query('SELECT classement FROM profile_details ORDER BY user_id')).rows.map((r) => r.classement), ['40/1', 'Top']);
     await assert.rejects(fill(103, '-30'), /VALIDATION_ERROR/);
+  } finally { await f.db.close(); }
+});
+
+// Brief accueil, commit 4 (2026121403) : sexe facultatif à l'inscription, enregistrement partiel du profil.
+test('inscription sans sexe : demande pending, sexe nul ; valeur invalide refusée ; rejouer ne change rien', async () => {
+  const f = await fixture();
+  try {
+    await f.db.query('DELETE FROM profile_details WHERE user_id=$1', [id(106)]);
+    const key = id(9991);
+    const signup = () => f.rpc(106, 'course_signup_my_profile', [id(1), 'Alice', 'Dupont', null, null, key]);
+    await signup();
+    const after = await f.context(106);
+    assert.equal(after.signup_status, 'pending');
+    assert.equal(after.profile.sex, null);
+    await signup();
+    assert.equal((await f.context(106)).profile.revision, after.profile.revision, 'rejouer ne touche pas la révision');
+    await assert.rejects(f.db.query('SELECT signup_fill_profile_internal($1,$2,$3,$4,$5)', [id(105), 'A', 'B', 'x', null]), /VALIDATION_ERROR/);
+  } finally { await f.db.close(); }
+});
+
+test('account_save_profile : sexe nul = conserver ; classement seul sur un profil sans sexe', async () => {
+  const f = await fixture();
+  try {
+    await f.db.query('UPDATE profile_details SET sex=NULL, classement=NULL WHERE user_id=$1', [id(103)]);
+    let { revision } = (await f.context(103)).profile;
+    ({ revision } = await f.rpc(103, 'account_save_profile', ['Léa', 'Martin', null, revision, '30/1']));
+    let p = (await f.context(103)).profile;
+    assert.deepEqual([p.sex, p.classement], [null, '30/1'], 'classement enregistré, sexe inchangé');
+    ({ revision } = await f.rpc(103, 'account_save_profile', ['Léa', 'Martin', 'female', revision]));
+    ({ revision } = await f.rpc(103, 'account_save_profile', ['Léa', 'Martin', null, revision, 'NC']));
+    p = (await f.context(103)).profile;
+    assert.deepEqual([p.sex, p.classement, p.revision], ['female', 'NC', revision]);
+    await assert.rejects(f.rpc(103, 'account_save_profile', ['Léa', 'Martin', '', revision]), /VALIDATION_ERROR/);
   } finally { await f.db.close(); }
 });

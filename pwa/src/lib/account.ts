@@ -7,7 +7,8 @@ import { passwordRecoveryRedirect } from './passwordRecoveryRedirect';
 import { ACCOUNT_COPY as T } from '../../../shared/accountCopy.mjs';
 import type { Profile, Sex } from './courses';
 
-export type ProfileFields = { prenom: string; nom: string; sex: Sex; classement?: string | null };
+/** `sex` nul : inchangé (2026121403) ; le classement peut s'enregistrer sur un profil sans sexe. */
+export type ProfileFields = { prenom: string; nom: string; sex: Sex | null; classement?: string | null };
 
 /**
  * Enregistre son propre profil (RPC `account_save_profile`, migration 2026112102), membre ou non.
@@ -34,7 +35,8 @@ export const isConflict = (error: unknown) => error instanceof Error && error.me
  * (délai dépassé) a pu aboutir, la nouvelle tentative ne doit pas passer pour un conflit.
  */
 export function alreadySaved(fields: ProfileFields, profile: Profile | null): profile is Profile {
-  return !!profile && profile.prenom === fields.prenom.trim() && profile.nom === fields.nom.trim() && profile.sex === fields.sex
+  return !!profile && profile.prenom === fields.prenom.trim() && profile.nom === fields.nom.trim()
+    && (fields.sex === null || profile.sex === fields.sex)
     && (fields.classement === undefined || (profile.classement ?? null) === (fields.classement || null));
 }
 

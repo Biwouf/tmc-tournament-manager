@@ -6,13 +6,13 @@ import {
 } from '@tanstack/react-query';
 import {
   activityCommand,
+  activityError,
   mergeActivityHead,
   readActivity,
   type LiveActivityPage,
 } from '../lib/liveActivity';
 import { matchTopic } from '../lib/liveChannel';
 import { LIVE_SAFETY_POLL, useLiveTopic } from './useLiveTopic';
-import { uiMessage } from '../lib/uiMessage';
 
 type Feed = InfiniteData<LiveActivityPage, number | null>;
 
@@ -158,7 +158,7 @@ export function useLiveActivity(
     } catch (error) {
       if (lifetime === generation.current)
         setActionError(
-          uiMessage(error, 'Enregistrement impossible.'),
+          activityError(error, 'Enregistrement impossible.'),
         );
       return false;
     } finally {
@@ -181,7 +181,7 @@ export function useLiveActivity(
     } catch (error) {
       if (lifetime === generation.current)
         setActionError(
-          uiMessage(error, 'Réaction non enregistrée.'),
+          activityError(error, 'Réaction non enregistrée.'),
         );
     } finally {
       if (lifetime === generation.current)

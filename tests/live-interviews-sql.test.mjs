@@ -695,3 +695,23 @@ test('interview club publishing: submitted until an admin publishes the rencontr
     await db.close();
   }
 });
+
+// Brief accueil, commit 1 (2026121401) : un membre retiré du club perd ses interviews ouvertes.
+test('interviews: a member removed from the club loses open interviews, others untouched', async () => {
+  const { db, insertMatch, playLive } = await setup();
+  try {
+    for (const name of ['2026112010_live_interviews', '2026112101_interview_push_channel',
+      '2026120101_interview_my_list', '2026120701_interview_team_context', '2026121401_live_participation_membre'])
+      await db.exec(await migration(name));
+    const m = id(51);
+    await insertMatch(m, ['Alex', 'Martin', '30/1'], ['Élodie', 'Dupré', '15/5']);
+    await playLive(m, `winner='j1'`);
+    const statuses = async () => (await db.query(`SELECT member_id,status FROM live_interviews WHERE live_match_id='${m}' ORDER BY side`)).rows;
+    assert.deepEqual(await statuses(), [{ member_id: id(103), status: 'pending' }, { member_id: id(104), status: 'pending' }]);
+    await db.exec(`UPDATE live_interviews SET status='ready' WHERE member_id='${id(104)}'`);
+    await db.exec(`DELETE FROM club_members WHERE club_id='${C1}' AND user_id='${id(104)}'`);
+    assert.deepEqual(await statuses(), [{ member_id: id(103), status: 'pending' }, { member_id: id(104), status: 'declined' }]);
+  } finally {
+    await db.close();
+  }
+});

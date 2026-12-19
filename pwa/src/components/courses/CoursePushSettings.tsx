@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { usePush } from '../../hooks/usePush';
 import CourseSheet from './CourseSheet';
+import { releaseSolicitationSlot, useSolicitationSlot } from '../../hooks/useSolicitationSlot';
 import PushSwitchRow from '../PushSwitchRow';
 
 function useCoursePush(clubId: string, userId: string) {
@@ -57,7 +58,9 @@ export function CoursePushPrompt({ clubId, userId, reason, onClose }: {
     if (pointless) onClose?.();
   }, [pointless, onClose]);
 
-  if (pointless || !ready) return null;
+  // La feuille suit une demande de la personne (action) ; l'encart de la page est un bandeau d'alertes.
+  const shown = useSolicitationSlot(onClose ? 'action' : 'alerts', !pointless && ready);
+  if (!shown) return null;
   const close = () => { setHidden(true); onClose?.(); };
   const { title, text } = PROMPTS[reason];
   const content = done ? (
@@ -76,7 +79,7 @@ export function CoursePushPrompt({ clubId, userId, reason, onClose }: {
         }}>Plus tard</button>
         {/* Called directly from the click: iOS only grants permission inside a user gesture. */}
         <button type="button" className="booking-button primary" disabled={busy} onClick={() => {
-          void toggle().then((ok) => { if (ok) setDone(true); });
+          void toggle().then((ok) => { if (ok) { setDone(true); releaseSolicitationSlot(); } });
         }}>{busy ? 'En cours…' : 'Activer'}</button>
       </div>
       {error && <p className="booking-error" role="alert">{error}</p>}

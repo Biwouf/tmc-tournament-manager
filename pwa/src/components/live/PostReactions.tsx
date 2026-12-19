@@ -33,8 +33,8 @@ export default function PostReactions({
   const held = useRef(false);
   const navigate = useNavigate();
   const location = useLocation();
-  // Les noms ne sont renvoyés qu'aux comptes connectés.
-  const canSeeWho = signedIn && post.reactions.length > 0;
+  // Les noms ne sont renvoyés qu'aux membres du club.
+  const canSeeWho = signedIn && post.reactions.some((r) => r.names !== null);
   function choose(emoji: string) {
     setOpen(false);
     setPicker(false);
@@ -72,7 +72,7 @@ export default function PostReactions({
           onClick={() => {
             if (held.current) return;
             // Puce d'autrui : on voit qui a réagi ; la sienne se retire.
-            if (signedIn && post.my_reaction !== r.emoji) setWho(true);
+            if (canSeeWho && post.my_reaction !== r.emoji) setWho(true);
             else choose(r.emoji);
           }}
         >

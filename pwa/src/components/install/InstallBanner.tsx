@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { useInstallPrompt } from '../../hooks/useInstallPrompt';
 import { useClubConfig } from '../../hooks/useClubConfig';
+import { useSolicitationSlot } from '../../hooks/useSolicitationSlot';
 
 export default function InstallBanner() {
   const { variant, promptInstall, dismiss } = useInstallPrompt();
   const { config } = useClubConfig();
+  // Jamais avec une autre sollicitation ; pas avant la deuxième visite (brief accueil §2.4).
+  const shown = useSolicitationSlot('install', variant !== null);
   const bannerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (variant === null) return;
+    if (!shown) return;
     const banner = bannerRef.current;
 
     const updateReservedSpace = () => {
@@ -32,9 +35,9 @@ export default function InstallBanner() {
       document.body.classList.remove('has-install-banner');
       document.body.style.removeProperty('--install-banner-height');
     };
-  }, [variant]);
+  }, [shown]);
 
-  if (variant === null) return null;
+  if (!shown || variant === null) return null;
 
   return (
     <div
@@ -74,7 +77,9 @@ export default function InstallBanner() {
 function IosInstructions() {
   return (
     <p className="install-banner__description install-banner__ios">
-      Touchez <ShareIcon /><span className="sr-only">Partager</span> puis « Sur l’écran d’accueil ».
+      {/* iOS 26 : Partager est sous « ⋯ » dans la disposition d'onglets par défaut. La version d'iOS ne se
+          lit pas de façon fiable : un seul texte pour toutes. */}
+      Touchez Partager <ShareIcon /> (ou ⋯ puis Partager), puis « Sur l’écran d’accueil ».
     </p>
   );
 }

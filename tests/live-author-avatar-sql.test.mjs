@@ -86,6 +86,32 @@ test('Live: photo de l’auteur seulement pour qui peut la voir', async () => {
     };
     assert.deepEqual(await avatars(109), [`${id(103)}/${id(9001)}`, null, null]);
     assert.deepEqual(await avatars(null), [null, null, null]);
+
+    // 2026121401 + 2026121901 : réagir, voter et voir les noms, membres du club et super-admins seulement.
+    // 109 : connecté sans club ; 106 : membre d'un autre club ; 108 : super-admin.
+    await command('react', { id: withPhoto, emoji: '👏' }, 109);
+    await db.exec(await migration('2026121401_live_participation_membre'));
+    await db.exec(await migration('2026121901_live_reacteurs_membres'));
+    assert.deepEqual(await avatars(109), [`${id(103)}/${id(9001)}`, null, null], 'photos inchangées');
+    const poll = randomUUID();
+    await command('poll', { id: poll, body: 'Qui gagne ?', options: ['Alex', 'Sam'] }, 103);
+    const notMember = (e) => e.code === '42501' && e.message === 'NOT_MEMBER';
+    for (const user of [109, 106]) {
+      await assert.rejects(command('react', { id: withPhoto, emoji: '🔥' }, user), notMember, `react ${user}`);
+      await assert.rejects(command('vote', { id: poll, option: 0 }, user), notMember, `vote ${user}`);
+    }
+    for (const user of [104, 108]) {
+      await command('react', { id: withPhoto, emoji: '🔥' }, user);
+      await command('vote', { id: poll, option: 0 }, user);
+    }
+    const reactions = async (user) =>
+      (await page(user)).items.find((i) => i.id === withPhoto).reactions;
+    for (const user of [104, 108])
+      assert.deepEqual((await reactions(user)).map((r) => [r.emoji, r.count, r.names?.length]), [['👏', 1, 1], ['🔥', 2, 2]], `noms ${user}`);
+    for (const user of [109, 106, null])
+      assert.deepEqual((await reactions(user)).map((r) => [r.emoji, r.count, r.names]), [['👏', 1, null], ['🔥', 2, null]], `compteurs ${user}`);
+    await command('react', { id: withPhoto, emoji: null }, 109);
+    assert.deepEqual((await reactions(104)).map((r) => r.emoji), ['🔥'], 'retirer sa réaction reste permis');
   } finally {
     await db.close();
   }
